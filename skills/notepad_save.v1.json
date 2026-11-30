@@ -1,0 +1,174 @@
+{
+  "skill_id": "notepad_save",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "Notepad.exe"
+  },
+  "params": {
+    "text": "str",
+    "path": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "runs/bench_20261130-121257_claude-sonnet-5-5_rec/T1_2/record.jsonl",
+  "dropped_seq": [
+    10,
+    29,
+    32,
+    35,
+    40,
+    43,
+    44,
+    45,
+    48
+  ],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "notepad.exe",
+      "src_seq": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Document",
+            "label": "Text editor",
+            "path": [
+              {
+                "role": "Document",
+                "label": "Text editor"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "*Reflex benchmark T1 - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Document",
+        "label": "Text editor",
+        "path": [
+          {
+            "role": "Document",
+            "label": "Text editor"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "*Reflex benchmark T1 - Notepad"
+      },
+      "value": "{text}",
+      "src_seq": [
+        19
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{text}"
+          ]
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+s",
+      "window_app": "Notepad.exe",
+      "window_title": "*Reflex benchmark T1 - Notepad",
+      "src_seq": [
+        20
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "File name:",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "File name:"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "Save as"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "File name:",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "File name:"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "Save as"
+      },
+      "value": "{path}",
+      "src_seq": [
+        24
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{path}"
+          ]
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "Notepad.exe",
+      "src_seq": [
+        24
+      ],
+      "pre": [],
+      "post": [
+        {
+          "file_exists": "{path}"
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "irreversible"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  }
+}

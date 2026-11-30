@@ -68,8 +68,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 验证期 · Week 1 ✅ → Week 2 |
 | **Overall** | 文档 3/3 ✅ · 验证期 Week 1 ✅ · 简历版 0% · 用户版 0% · 已花 API ≈ $3.3 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-11-30 · Sonnet 带录制 9/9，$1.06 |
-| **Next Action** | 写编译器（record.jsonl → skills/*.v1.json）；并行约访谈 |
+| **Last Activity** | 2026-11-30 · 编译器初版：T1 5 步 / T2 24 步 / T3 11 步 |
+| **Next Action** | Haichuan 审 3 个技能步骤表 → 写重放引擎；并行约访谈 |
 
 ---
 
@@ -93,8 +93,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 **Week 2 — 最小重放 + 访谈**
 - [/] 设计文档：技能格式 + 重放算法（Haichuan 写）→ `docs/DESIGN_SKILL_REPLAY.md` — v1 D1–D12 ✅，Haichuan 已通读；口头检查（3 题）待补后勾选
-- [/] 录制：从冷启动轨迹提取步骤 + UIA 目标 — `reflex/recorder.py` + `bench.py --record`；Haiku 冒烟 ✅，Sonnet ×3 9/9 ✅；选定 T1_2 / T2_3 / T3_1 待编译
-- [ ] 编译：参数化 + pre/post 谓词
+- [x] 录制：从冷启动轨迹提取步骤 + UIA 目标 — `reflex/recorder.py` + `bench.py --record`；Sonnet ×3 9/9 ✅ 2026-11-30
+- [/] 编译：参数化 + pre/post 谓词 — `reflex/compiler.py` + `scripts/compile_skill.py`；3 个技能已出，待 Haichuan 审 + 重放验证
 - [ ] 带检查重放：逐步校验，失败即停
 - [ ] 3 个任务热重放各 5 次，对比冷启动
 - [ ] 5 位开发者访谈（见 Interviews）
@@ -102,6 +102,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 2. 简历版（+2–4 周）
 - [ ] 失配回退：单步交回 Claude + 技能修复
+- [ ] 轨迹自动清理（删减步骤 + 重放验证，替代人工审）
 - [ ] 技能存储与匹配（SQLite）
 - [ ] 副作用动作安全检查（含副作用级别自动识别）
 - [ ] 参数扩展：点按钮输入改写为键盘输入（T3 算式可参数化）
@@ -165,6 +166,18 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-11-30 (12:55) — 编译器初版 + D15：3 个技能出炉
+- **决策**：D15 打字编译为 `set_value`（覆盖写值），post 用 `value_equals`；`\n` → 写值 + 回车；不支持时退回窗口级 `type_text`。
+- **做了什么**：`reflex/compiler.py`（丢截图/等待；Win+R / 开始菜单 / Win+E 合并为 `launch`，重试的启动合并成一步；Text/Image、ListItem 内的 Edit 上溯；set_value 前的点击 / Ctrl+A 自动去掉；参数替换值 + 目标名字；串联 post；超时；`--drop` / `--irreversible` 让人工清理可复现）；`scripts/compile_skill.py`（T1–T3 预设参数）。
+- **结果**（人工清理后）：
+  - T1 `notepad_save.v1`：5 步 ← `T1_2`，`--drop 10,29,32,35,40,43,44,45,48 --irreversible 24`
+  - T2 `explorer_rename_move.v1`：24 步 ← `T2_3`，`--drop 2,3,11-22,25,58,59,60,62,65,66,69,72,75`
+  - T3 `calc_to_notepad.v1`：11 步 ← `T3_1`，`--drop 12,15,16,20,23,24,45 --irreversible 65`
+- **发现**：(1) **冷启动的粘贴把 `\n` 当成字符粘进去**（Run 框「找不到 notepad\n」、文件名非法、改名报错）——这是测试框架缺陷，和之前的 0.5s 等待一样会人为拖慢基线，待定是否修复并重跑基线 v3；(2) Explorer 改名框的名字随内容变化，找不回 → 退回窗口级 `type_text`；(3) 录制时前台窗口在窗口切换中不可靠，按键改为只看键本身；(4) T3 写入的 `4053` 是计算器算出的运行时值，算式一旦参数化就需要「读屏取值」步骤；(5) T2 的「快速访问」TreeItem 导航太脆，改用地址栏路线。
+- **验证**：VM 内编译通过，3 个 JSON 已写入 `skills/`；**尚未重放验证**。
+- **下一步**：Haichuan 审步骤表 → 重放引擎。
+- **谁写的**：Haichuan 决策，Claude 写代码与清理建议。
 
 ### 2026-11-30 (12:35) — Sonnet 带录制 9/9：选出编译用轨迹
 - **做了什么**：`bench.py --model claude-sonnet-5-5 --trials 3 --record`。CSV：`benchmarks/results/20261130-121257_claude-sonnet-5-5_cold-rec.csv`。

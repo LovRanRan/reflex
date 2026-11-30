@@ -46,7 +46,7 @@
   - 用户版：未传参数时可选让 Claude 标注（方案 B）；方案 A 保留为默认零模型路径。
 
 ### 1.4 检查（Q4）
-- 受控检查类型（不允许任意代码）：`exists` / `gone` / `focused`（暂缓，D13） / `value_contains` / `window_title_contains` / `file_exists` / `file_absent`（后两者 D8 加入）。
+- 受控检查类型（不允许任意代码）：`exists` / `gone` / `focused`（暂缓，D13） / `value_contains` / `value_equals`（D15） / `window_title_contains` / `file_exists` / `file_absent`（后两者 D8 加入）。
 - pre：按动作类型自动生成（点击 → `exists(目标)`；打字 → 编译时在前面插入一次「点击目标」，再打字）。
 - D13 修订：Cua Driver 查不到焦点，`focused` 暂不实现；打字是否进对了框由 `value_contains` 兜底。
 - 等待实现：用 Cua Driver 自带 `verify_state`（带超时轮询）。
@@ -161,8 +161,8 @@ replay(skill, params, confirm):
 - [x] 参数替换规则（D12）：整段或子串均替换；多次出现全部替换；互相包含先替换长的；两参数值相同 → 编译报错；声明了但未出现 → 警告并移除该参数。
 
 **冒烟发现（2026-11-30，待定）**
-- [ ] 元素有 `set_value` 动作 → 打字可改为直接写值（无需焦点/点击），取代 D13「先点再打字」？
-- [ ] 替换型输入框（如文件名）`value_contains` 会放过「路径接在旧值后面」的错误 → 需 `value_equals`。
+- [x] 打字改为 `set_value` 直接写值（D15）；不支持时退回「先点再粘贴」；文字末尾 `\n` 编译为「写值 + 回车」两步。
+- [x] `set_value` 覆盖原值 → 打字步 post 改用 `value_equals`（D15）。
 - [ ] 复杂窗口快照 0.3–0.4 s（另存为 96 元素），每步检查成本高于 D1 估计。
 - [ ] launch 改写需识别「开始菜单搜索」和「Win+R」两种打开方式。
 
@@ -170,7 +170,14 @@ replay(skill, params, confirm):
 - [x] 参数出现在目标名字里（T2 `ListItem 'scan_001.pdf'`）→ 目标名字也按 D12 规则替换（D14）。
 - [ ] 点中元素过细已实证（`Edit '名称'` 在 ListItem 内、`Text` 在 SplitButton 内）→ 编译时上溯到 ListItem / Button 类祖先；父路径需带名字。
 - [x] 界面语言：不改系统语言（D14）。同机稳定；跨语言鲁棒性留简历版（`uiautomation` AutomationId + 扰动测试）。
+- [ ] 轨迹全脏（9/9 都有重试/重输）→ Week 2 人工清理；长期需自动清理（如编译后逐步删减、重放验证结果不变）。
 - [ ] 计算器接受键盘输入 → T3 算式可参数化（提前于简历版计划）。
+
+**编译发现（2026-11-30）**
+- [ ] 冷启动 `_paste` 把 `\n` 粘成字符 → 基线被拖慢（测试框架缺陷），是否修复 + 重跑基线 v3？
+- [ ] 动态名字的输入框（Explorer 改名框）无法再定位 → 退回 `type_text`；简历版可用父 ListItem 定位。
+- [ ] 运行时值（T3 的 4053）需「读屏取值」步骤，否则算式不能参数化。
+- [ ] `set_value` 目标的父路径只有自身（录制时 `typed_into` 未记路径）→ 录制器可补。
 
 **实现中验证**
 
@@ -199,3 +206,4 @@ replay(skill, params, confirm):
 | D12 | 参数替换规则：全部替换、长者优先、同值报错、未出现则警告移除 | 「可以」 | 有歧义不猜 |
 | D13 | 只用 Cua Driver：去掉 AutomationId 级与 `focused` 检查；打字前先点目标；等待用 `verify_state` | 「A」 | Cua Driver 无 AutomationId/焦点；单一接口写得快；`uiautomation` 补强留简历版 |
 | D14 | 参数替换扩展到目标名字；不改系统语言 | 「A」 | T2 目标名就是文件名；改语言会让已有基线与录制作废 |
+| D15 | 打字编译为 `set_value`（覆盖写值，可后台），post 用 `value_equals`；不支持时退回点击 + 粘贴；`\n` → 写值 + 回车 | 「B」 | 不靠焦点、避免拼接错误；Cua Driver 原生支持 |

@@ -1,0 +1,265 @@
+"""Compiler: record.jsonl (one recorded cold-start run) -> skill JSON (docs/DESIGN_SKILL_REPLAY.md).
+
+Rules implemented (decision ids from the design doc):
+  - drop non-UI actions: screenshot / wait / zoom / mouse_move / cursor_position       (Q1)
+  - collapse app-launch actions (Win+R, Start-menu search, Win+E) into one `launch`      (D6)
+  - target = recorded element, climbed out of Text/Image (and Edit inside a ListItem)    (D2)
+  - typing -> `set_value` on the box the text went into; trailing "\n" -> extra Enter   (D15)
+  - a click / Ctrl+A right before a set_value on the same box is dropped (set_value overwrites)
+  - params replaced in values AND target labels, longest first; equal values = error    (D12, D14)
+  - pre = exists(target); post(i) = pre(i+1); set_value adds value_equals               (D4, D15)
+  - timeouts 3 s / 5 s (next step in another window) / 10 s (launch)                    (D5)
+  - manual clean-up is explicit and reproducible: --drop <seq,...>                       (D10)
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+SKIP = {"screenshot", "wait", "zoom", "mouse_move", "cursor_position"}
+CLICKS = {"left_click": 1, "double_click": 2, "triple_click": 3, "right_click": 1, "middle_click": 1}
+LAUNCHER_APPS = {"searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe"}
+LAUNCHER_TITLES = {"运行", "run", "program manager", "搜索", "search", "开始", "start"}
+CLIMB_FROM = {"Text", "Image"}
+CLIMB_TO = {"ListItem", "Button", "SplitButton", "MenuItem", "TreeItem", "TabItem", "Hyperlink",
+            "CheckBox", "RadioButton", "DataItem"}
+PATH_KEEP = 4
+EDIT_KEYS = {"ctrl+a", "return", "enter", "escape", "backspace"}  # absorbed inside a launch block
+
+
+class CompileError(Exception):
+    pass
+
+
+# ---------------- helpers ----------------
+def _win(r: dict[str, Any]) -> dict[str, Any]:
+    return ((r.get("before") or {}).get("window") or (r.get("after") or {}).get("window") or {})
+
+
+def _is_launcher(r: dict[str, Any]) -> bool:
+    """Keys are judged by the key itself: the recorded foreground window is unreliable during
+    window transitions (seen: 'Program Manager' / '运行' while Explorer was opening)."""
+    w = _win(r)
+    app, title = (w.get("app") or "").lower(), (w.get("title") or "").strip().lower()
+    if r["name"] == "key":
+        return r["args"].get("text", "").lower() in {"super+r", "win+r", "super", "win"}
+    if r["name"] in CLICKS and not (r.get("before") or {}).get("element"):
+        return True  # taskbar / desktop click with no element
+    return app in LAUNCHER_APPS or title in LAUNCHER_TITLES
+
+
+def _exe_from(text: str) -> str:
+    word = text.strip().split()[0] if text.strip() else ""
+    return word if "." in word else f"{word}.exe"
+
+
+def _target_from_click(before: dict[str, Any]) -> dict[str, Any]:
+    el, path = before["element"], before.get("path") or []
+    i = len(path) - 1
+    if path and (path[i]["role"] in CLIMB_FROM or path[i]["role"] == "Edit"):
+        for j in range(i - 1, max(-1, i - 3), -1):
+            if path[j]["role"] in CLIMB_TO and (path[i]["role"] != "Edit" or path[j]["role"] == "ListItem"):
+                i = j
+                break
+    node = path[i] if path else {"role": el["role"], "label": el["label"]}
+    return _target(node["role"], node["label"], path[: i + 1], before["window"])
+
+
+def _target(role: str, label: str | None, path: list[dict[str, Any]], win: dict[str, Any]) -> dict[str, Any]:
+    return {"role": role, "label": label,
+            "path": [{"role": p["role"], "label": p["label"]} for p in path[-PATH_KEEP:]],
+            "window_app": win.get("app"), "window_title": win.get("title")}
+
+
+def _typed_box(after: dict[str, Any]) -> dict[str, Any] | None:
+    into = after.get("typed_into") or []
+    for role in ("Edit", "Document"):
+        for e in into:
+            if e["role"] == role:
+                return e
+    return into[0] if into else None
+
+
+def _same(a: dict[str, Any] | None, b: dict[str, Any] | None) -> bool:
+    return bool(a and b and a["role"] == b["role"] and a["label"] == b["label"]
+                and a.get("window_app") == b.get("window_app"))
+
+
+# ---------------- params (D12 / D14) ----------------
+def _check_params(params: dict[str, str]) -> list[tuple[str, str]]:
+    vals = list(params.values())
+    dup = {v for v in vals if vals.count(v) > 1}
+    if dup:
+        raise CompileError(f"params share a value {sorted(dup)} - ambiguous, record with distinct values")
+    return sorted(params.items(), key=lambda kv: -len(kv[1]))  # longest first
+
+
+def _sub(s: str | None, order: list[tuple[str, str]], used: set[str]) -> str | None:
+    if not s:
+        return s
+    out, i = [], 0
+    while i < len(s):  # single left-to-right pass so a replaced span is never re-replaced
+        for name, val in order:
+            if val and s.startswith(val, i):
+                out.append("{" + name + "}"); used.add(name); i += len(val)
+                break
+        else:
+            out.append("{" if s[i] == "{" else "}" if s[i] == "}" else s[i]); i += 1
+    return "".join(out)
+
+
+# ---------------- main ----------------
+def compile_record(record_path: Path, skill_id: str, params: dict[str, str], drop: set[int] = frozenset(),
+                   irreversible: set[int] = frozenset(), final_post: list[dict] | None = None,
+                   ) -> tuple[dict[str, Any], list[str]]:
+    recs = [json.loads(l) for l in record_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    recs = [r for r in recs if r["name"] not in SKIP and r["seq"] not in drop
+            and str(r.get("status", "ok")).startswith("ok")]
+    notes: list[str] = []
+
+    # 1) raw steps (+ launch collapsing)
+    steps: list[dict[str, Any]] = []
+    i = 0
+    while i < len(recs):
+        r = recs[i]
+        is_win_e = r["name"] == "key" and r["args"].get("text", "").lower() in {"win+e", "super+e"}
+        if is_win_e or _is_launcher(r):
+            block, exe = [], None
+            if is_win_e:
+                block, exe, i = [r], "explorer.exe", i + 1
+            else:
+                while i < len(recs) and (_is_launcher(recs[i]) or (
+                        block and recs[i]["name"] == "key"
+                        and recs[i]["args"].get("text", "").lower() in EDIT_KEYS)):
+                    if recs[i]["name"] == "type":
+                        exe = _exe_from(recs[i]["args"].get("text", ""))
+                    block.append(recs[i]); i += 1
+            if not exe and steps and steps[-1]["action"] == "launch":
+                exe = steps[-1]["value"]  # trailing launcher noise (e.g. Enter in Run) -> same launch
+            if not exe:
+                raise CompileError(f"launch block seq {[b['seq'] for b in block]} has no typed program name")
+            if steps and steps[-1]["action"] == "launch" and steps[-1]["value"] == exe:
+                steps[-1]["src_seq"] += [b["seq"] for b in block]  # retried launch -> one step
+            else:
+                steps.append({"action": "launch", "value": exe, "src_seq": [b["seq"] for b in block]})
+            continue
+
+        n = r["name"]
+        if n in CLICKS:
+            b = r.get("before") or {}
+            if not b.get("element"):
+                raise CompileError(f"seq {r['seq']}: click with no element captured - drop it or re-record")
+            steps.append({"action": "click", "count": CLICKS[n],
+                          "button": "right" if n == "right_click" else "left",
+                          "target": _target_from_click(b), "src_seq": [r["seq"]]})
+        elif n == "type":
+            text = r["args"].get("text", "")
+            enter = text.endswith("\n")
+            box = _typed_box(r.get("after") or {})
+            win = (r.get("after") or {}).get("window") or {}
+            if box and (box["label"] or "").strip() == text.strip():
+                # label == typed text: a dynamic label (e.g. Explorer rename box) cannot be found again
+                notes.append(f"seq {r['seq']}: box label changes with its value -> window-level type_text")
+                box = None
+            if box:
+                tgt = _target(box["role"], box["label"], [{"role": box["role"], "label": box["label"]}], win)
+                steps.append({"action": "set_value", "target": tgt, "value": text.rstrip("\n"),
+                              "src_seq": [r["seq"]]})
+            else:
+                if not any(f"seq {r['seq']}:" in n for n in notes):
+                    notes.append(f"seq {r['seq']}: no box found for typed text -> window-level type_text")
+                steps.append({"action": "type_text", "value": text.rstrip("\n"),
+                              "window_app": win.get("app"), "src_seq": [r["seq"]]})
+            if enter:
+                steps.append({"action": "key", "value": "Return", "window_app": win.get("app"),
+                              "src_seq": [r["seq"]]})
+        elif n == "key":
+            w = (r.get("before") or {}).get("window") or {}
+            steps.append({"action": "key", "value": r["args"]["text"], "window_app": w.get("app"),
+                          "window_title": w.get("title"), "src_seq": [r["seq"]]})
+        else:
+            notes.append(f"seq {r['seq']}: unsupported action {n!r} kept as-is")
+            steps.append({"action": n, "args": r["args"], "src_seq": [r["seq"]]})
+        i += 1
+
+    # 2) drop click / Ctrl+A right before set_value on the same box
+    kept: list[dict[str, Any]] = []
+    for k, s in enumerate(steps):
+        nxt = steps[k + 1] if k + 1 < len(steps) else None
+        if nxt and nxt["action"] == "set_value":
+            if s["action"] == "click" and s["button"] == "left" and (
+                    _same(s["target"], nxt["target"]) or s["target"]["path"][-1:] == nxt["target"]["path"][-1:]):
+                notes.append(f"seq {s['src_seq']}: click before set_value dropped"); continue
+            if s["action"] == "key" and s["value"].lower() == "ctrl+a":
+                notes.append(f"seq {s['src_seq']}: ctrl+a before set_value dropped"); continue
+        kept.append(s)
+    steps = kept
+
+    # 3) params
+    order, used = _check_params(params), set()
+    for s in steps:
+        if "value" in s and s["action"] in {"set_value", "type_text"}:
+            s["value"] = _sub(s["value"], order, used)
+        t = s.get("target")
+        if t:
+            t["label"] = _sub(t["label"], order, used)
+            for p in t["path"]:
+                p["label"] = _sub(p["label"], order, used)
+    unused = [k for k in params if k not in used]
+    for k in unused:
+        notes.append(f"WARNING param {k!r} never appears in values or labels -> removed")
+    out_params = {k: "str" for k in params if k not in unused}
+
+    # 4) pre / post / timeouts / side effects
+    for k, s in enumerate(steps):
+        s["pre"] = [{"exists": "@target"}] if s.get("target") else []
+        nxt = steps[k + 1] if k + 1 < len(steps) else None
+        post: list[dict[str, Any]] = []
+        if s["action"] == "set_value":
+            post.append({"value_equals": ["@target", s["value"]]})
+        if nxt and nxt.get("target"):
+            post.append({"exists": nxt["target"]})
+        if not nxt and final_post:
+            post.extend(final_post)
+        s["post"] = post
+        if s["action"] == "launch":
+            s["timeout_ms"] = 10000
+        elif nxt and nxt.get("target") and s.get("target") and \
+                nxt["target"]["window_title"] != s["target"]["window_title"]:
+            s["timeout_ms"] = 5000
+        else:
+            s["timeout_ms"] = 3000
+        if set(s["src_seq"]) & set(irreversible) and s["action"] not in {"set_value", "type_text"}:
+            s["side_effect"] = "irreversible"
+        else:
+            s["side_effect"] = "reversible" if s["action"] in {"set_value", "type_text"} else "none"
+
+    first_app = next((s["target"]["window_app"] for s in steps if s.get("target")), None)
+    skill = {
+        "skill_id": skill_id, "version": 1,
+        "app_fingerprint": {"process": first_app},
+        "params": out_params, "confirm": "ask",
+        "compiled_from": str(record_path).replace("\\", "/"),
+        "dropped_seq": sorted(drop),
+        "steps": steps,
+        "stats": {"runs": 0, "success": 0, "last_verified": None},
+    }
+    if not steps or steps[-1]["post"] == []:
+        notes.append("WARNING last step has no post check - pass final_post (e.g. file_exists)")
+    return skill, notes
+
+
+def describe(skill: dict[str, Any]) -> str:
+    """One line per step, for manual review."""
+    rows = []
+    for k, s in enumerate(skill["steps"]):
+        t = s.get("target")
+        what = f"{t['role']} {t['label']!r} @ {t['window_title']!r}" if t else (s.get("window_app") or "")
+        val = s.get("value", "")
+        val = (val[:40] + "…") if isinstance(val, str) and len(val) > 40 else val
+        rows.append(f"{k:>2}  seq{str(s['src_seq']):<14} {s['action']:<10} {what}"
+                    f"{'  = ' + repr(val) if val else ''}  [{s['side_effect']}, {s['timeout_ms']}ms]")
+    return "\n".join(rows)

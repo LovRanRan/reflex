@@ -76,7 +76,9 @@ class Replayer:
         self._loop = asyncio.new_event_loop()
         self.d = CuaDriver.create()
         self.fallbacks = 0
-        self.debug = False  # dump UI state + screenshot after every step (diagnosis only)
+        self.debug = False
+        self._cache: dict[str, tuple[float, Any]] = {}  # target json -> (time, (window, element))
+        self.CACHE_S = 0.5  # a hit this fresh is reused instead of re-reading the window  # dump UI state + screenshot after every step (diagnosis only)
 
     def close(self) -> None:
         try:
@@ -124,8 +126,18 @@ class Replayer:
             cur = by_idx.get(cur.parent_index) if cur.parent_index is not None else None
         return list(reversed(out))
 
-    def find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
-        """Return (window, element) for a unique match, None if absent; raise if ambiguous."""
+    def find(self, target: dict[str, Any], reuse: bool = False) -> tuple[Any, Any] | None:
+        """Return (window, element) for a unique match, None if absent; raise if ambiguous.
+        reuse=True: accept a match found < CACHE_S ago (it was just verified) - saves a snapshot."""
+        key = json.dumps(target, sort_keys=True, ensure_ascii=False)
+        if reuse and key in self._cache and time.perf_counter() - self._cache[key][0] < self.CACHE_S:
+            return self._cache[key][1]
+        hit = self._find(target)
+        if hit:
+            self._cache[key] = (time.perf_counter(), hit)
+        return hit
+
+    def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
         for w in self._app_windows(target.get("window_app")):
             els = self._snapshot(w)
             # label None = any label (used for boxes whose name changes, e.g. Explorer rename box)
@@ -275,7 +287,7 @@ class Replayer:
             subprocess.Popen([step["value"], *step.get("args", [])])
             return
         if a in ("click", "set_value"):
-            hit = self.find(step["target"])
+            hit = self.find(step["target"], reuse=True)
             if not hit:
                 raise StepFailed("act", "target vanished between pre-check and action")
             w, e = hit
@@ -332,6 +344,8 @@ class Replayer:
         run_dir.mkdir(parents=True, exist_ok=True)
         t_start = time.perf_counter()
         k = -1
+        last_post: set[str] = set()
+        self._cache.clear()
         try:
             if missing:
                 raise StepFailed("params", f"missing params {missing}")
@@ -342,7 +356,13 @@ class Replayer:
                     s["focus"] = True
                 tgt, to = s.get("target"), s.get("timeout_ms", 3000) / 1000
                 rec: dict[str, Any] = {"step": k, "action": s["action"]}
-                rec["pre_s"] = round(self.wait_for(s.get("pre", []), tgt, to, "pre"), 3)
+                # skip pre when the previous step's post verified the very same thing just now
+                pre = [c for c in s.get("pre", [])
+                       if json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},
+                                     sort_keys=True, ensure_ascii=False) not in last_post]
+                if len(pre) < len(s.get("pre", [])):
+                    rec["pre_skipped"] = True
+                rec["pre_s"] = round(self.wait_for(pre, tgt, to, "pre"), 3)
                 if s.get("side_effect") == "irreversible" and confirm == "ask":
                     if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
                         raise StepFailed("confirm", "user declined")
@@ -352,6 +372,8 @@ class Replayer:
                 if self.fallbacks:
                     rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
                 rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to, "post"), 3)
+                last_post = {json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},
+                                        sort_keys=True, ensure_ascii=False) for c in s.get("post", [])}
                 if s["action"] == "launch":
                     self._front_after_launch(skill["steps"][k + 1:], rec)
                 r.step_times.append(rec)

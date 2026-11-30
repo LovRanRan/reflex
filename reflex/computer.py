@@ -108,9 +108,17 @@ class ScreenshotComputer:
             previous = pyperclip.paste()
         except Exception:
             previous = None
-        pyperclip.copy(text)
-        self._pg.hotkey("ctrl", "v")
-        time.sleep(0.05)  # let the target app read the clipboard before restoring it
+        # Claude's `type` follows xdotool semantics: "\n" means pressing Enter. Pasting it raw put a
+        # newline CHARACTER into single-line fields ("notepad\n" in Run -> "cannot find", invalid
+        # file names, rename errors) and slowed the baseline (bug found 2026-11-30, baseline v3).
+        parts = text.replace("\r\n", "\n").split("\n")
+        for i, part in enumerate(parts):
+            if part:
+                pyperclip.copy(part)
+                self._pg.hotkey("ctrl", "v")
+                time.sleep(0.05)  # let the target app read the clipboard before the next change
+            if i < len(parts) - 1:
+                self._pg.press("enter")
         if previous is not None:
             pyperclip.copy(previous)
 

@@ -1,0 +1,16 @@
+task,trial,mode,skill,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,model_calls,cost_usd,run_dir
+T1,1,warm,notepad_save,1,ok,1,,,2.8,2,0,0,runs\replay_20261130-132650\T1_1
+T2,1,warm,explorer_rename_move,1,ok,1,,,6.238,18,0,0,runs\replay_20261130-132650\T2_1
+T3,1,warm,calc_to_notepad,1,ok,1,,,4.329,6,0,0,runs\replay_20261130-132650\T3_1
+T1,2,warm,notepad_save,1,ok,1,,,2.681,2,0,0,runs\replay_20261130-132650\T1_2
+T2,2,warm,explorer_rename_move,1,ok,1,,,6.209,18,0,0,runs\replay_20261130-132650\T2_2
+T3,2,warm,calc_to_notepad,1,ok,1,,,4.325,6,0,0,runs\replay_20261130-132650\T3_2
+T1,3,warm,notepad_save,1,ok,1,,,2.853,2,0,0,runs\replay_20261130-132650\T1_3
+T2,3,warm,explorer_rename_move,1,ok,1,,,6.205,18,0,0,runs\replay_20261130-132650\T2_3
+T3,3,warm,calc_to_notepad,1,ok,1,,,4.359,6,0,0,runs\replay_20261130-132650\T3_3
+T1,4,warm,notepad_save,1,ok,1,,,2.82,2,0,0,runs\replay_20261130-132650\T1_4
+T2,4,warm,explorer_rename_move,1,ok,1,,,6.237,18,0,0,runs\replay_20261130-132650\T2_4
+T3,4,warm,calc_to_notepad,1,ok,1,,,4.188,6,0,0,runs\replay_20261130-132650\T3_4
+T1,5,warm,notepad_save,1,ok,1,,,2.832,2,0,0,runs\replay_20261130-132650\T1_5
+T2,5,warm,explorer_rename_move,1,ok,1,,,6.226,18,0,0,runs\replay_20261130-132650\T2_5
+T3,5,warm,calc_to_notepad,1,ok,1,,,4.172,6,0,0,runs\replay_20261130-132650\T3_5

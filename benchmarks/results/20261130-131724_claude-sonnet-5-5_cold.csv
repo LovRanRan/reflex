@@ -1,0 +1,10 @@
+task,trial,mode,model,success,check,agent_status,elapsed_s,model_calls,actions,action_errors,cost_usd,run_dir
+T1,1,cold,claude-sonnet-5-5,1,ok,done,16.51,4,14,0,0.04143,runs\bench_20261130-131724_claude-sonnet-5-5\T1_1
+T2,1,cold,claude-sonnet-5-5,1,ok,done,58.8,10,56,0,0.0876,runs\bench_20261130-131724_claude-sonnet-5-5\T2_1
+T3,1,cold,claude-sonnet-5-5,1,ok,done,63.75,11,53,0,0.08106,runs\bench_20261130-131724_claude-sonnet-5-5\T3_1
+T1,2,cold,claude-sonnet-5-5,1,ok,done,17.3,4,14,0,0.03068,runs\bench_20261130-131724_claude-sonnet-5-5\T1_2
+T2,2,cold,claude-sonnet-5-5,1,ok,done,40.32,7,40,0,0.05405,runs\bench_20261130-131724_claude-sonnet-5-5\T2_2
+T3,2,cold,claude-sonnet-5-5,1,ok,done,51.98,9,50,0,0.05885,runs\bench_20261130-131724_claude-sonnet-5-5\T3_2
+T1,3,cold,claude-sonnet-5-5,1,ok,done,16.68,4,14,0,0.03108,runs\bench_20261130-131724_claude-sonnet-5-5\T1_3
+T2,3,cold,claude-sonnet-5-5,1,ok,done,43.63,7,46,0,0.05693,runs\bench_20261130-131724_claude-sonnet-5-5\T2_3
+T3,3,cold,claude-sonnet-5-5,1,ok,done,53.4,8,45,0,0.05946,runs\bench_20261130-131724_claude-sonnet-5-5\T3_3

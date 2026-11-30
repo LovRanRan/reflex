@@ -106,7 +106,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [ ] 扰动测试（弹窗、窗口移位、参数变化）
 - [ ] 5–10 任务 Benchmark + 分析脚本
 - [ ] README（demo GIF + 数据表 + 架构图）
-- [ ] repo 转 Public（先 secret scan）
+- [ ] repo 转 Public（先 secret scan + 删 V0.1 §18 个人背景）— 已有私有仓库 LovRanRan/reflex
 
 ### 3. 用户版（+6–8 周）
 - [ ] Python SDK 稳定接口 + `pip install`
@@ -154,6 +154,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-11-30 (01:25) — 首次提交并推送 GitHub
+- **做了什么**：装 GitHub CLI 并登录（LovRanRan）；git 身份设为 Haichuan Zhou + GitHub 隐私邮箱；首次提交 `d0abbd7`（22 个文件）；`gh repo create reflex --private --source=. --push`。
+- **验证**：推送成功，私有仓库 https://github.com/LovRanRan/reflex 。提交前检查：`.venv` / `runs` / `sandbox` / `Claude outputs` 未入库，代码中无 API Key。
+- **决策**：仓库保持 Private，简历版里程碑转 Public；公开前删除 `docs/REFLEX_PROJECT_V0.1.md` §18 个人背景。
+- **谁写的**：Haichuan 操作，Claude 指导。
 
 ### 2026-11-30 (01:06) — 正式冷启动基线 v2：9/9 · Week 1 完成
 - **做了什么**：截图前等待 0.5s 后重跑 `bench.py --model claude-sonnet-5-5 --trials 3`。

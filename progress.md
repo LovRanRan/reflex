@@ -47,6 +47,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 2. **Dashboard** 同步
 3. **Roadmap** 勾选：`[x]` + 日期；进行中用 `[/]`
 4. 有实验结果 → 填 **Experiments**；有方向性决定 → 填 **Decisions**
+5. **最后才 commit + push**：progress.md 的改动与对应代码放在同一个提交里（先改 progress，再提交）
 
 ## ✍️ Ownership Protocol
 

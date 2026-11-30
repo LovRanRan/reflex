@@ -1,0 +1,183 @@
+# Reflex — 技能格式 + 重放算法设计（Week 2）
+
+> 状态：🟢 初稿完成（D1–D9），待 Haichuan 审阅 · Owner：Haichuan（决策）· Claude（整理）
+> 依据：`docs/REFLEX_V0.3.md` §6–7（草案）；冷启动基线 v2（`progress.md` Experiments）
+> 范围：Week 2 最小版（录制 → 编译 → 带检查重放，失败即停）。回退修复、SQLite 存储属简历版，只记接口。
+
+---
+
+## 0. 问题清单（一次一题）
+
+| # | 问题 | 状态 |
+|---|---|---|
+| Q1 | 一「步」的粒度 | ✅ 一个原始动作 = 一步 |
+| Q2 | 目标定位：坐标 → UIA 元素 | ✅ 分级查找，唯一命中 |
+| Q3 | 参数化：哪些值变成参数 | ✅ 调用方声明，只替换打字值 |
+| Q4 | pre/post 检查的种类 | ✅ 模板 + 串联规则 + 任务判定兜底 |
+| Q5 | 等待与超时 | ✅ 固定默认值 + 记录实际等待，简历版改为学习 |
+| Q6 | 起始状态 / 应用指纹 | ✅ launch 改写 + 调用方备环境 + 指纹检查 |
+| Q7 | 失败时怎么办（Week 2） | ✅ 不重试、不撤销、停下并出报告 |
+| Q8 | 副作用分级 | ✅ 3 级 + 手标 + 不可逆步额外检查 + 文件检查 |
+| Q9 | 技能存哪、怎么命名 | ✅ 每技能一个 JSON，带版本号，进 git |
+
+## 1. 技能格式
+
+### 1.1 步粒度（Q1）
+- 一个原始动作 = 一步（点击 / 打字 / 按键各一步）；T1 约 5–6 步。
+- 录制时丢掉不改变界面的动作：截图、失败后的重试（默认，待 Haichuan 确认）。
+- 时间成本：每步多一次 UIA 检查。参考 hello 实验（快照 42 元素 / 96 ms），6 步 ≈ 0.6 s，相对冷启动 80–130 s 可忽略；状态已满足的检查立即返回。
+
+### 1.2 目标定位（Q2）
+- 录制：每次点击前按坐标取 UIA 元素，存 AutomationId、名字、类型、所在窗口、父元素路径；坐标也存，仅供 debug。
+- 重放按级查找，每级必须**唯一命中**才采用：
+  1. AutomationId
+  2. 名字 + 类型 + 所在窗口
+  3. 类型 + 父元素路径
+- 全部失败或命中多个 → 停（不退回坐标点击，原则 2「绝不盲点」）。
+- 升级路径：若实测常认不出，简历版改为多属性打分（方案 B）。
+
+### 1.3 参数化（Q3）
+- 调用方在任务定义里声明参数：`params={"path": ..., "text": ...}`。
+- 编译器在录到的**打字内容**里查找参数值，替换为 `{参数名}`；不调用模型。
+- Week 2 限制：点按钮输入的值不参数化（T3 只换保存路径，算式固定）；步数固定（T2 固定 3 个文件）。
+- 升级路径：
+  - 简历版：点按钮输入改写为键盘输入 → T3 算式可参数化。
+  - 简历版后期 / 用户版：`for_each` 循环步骤 → 文件数可变。
+  - 用户版：未传参数时可选让 Claude 标注（方案 B）；方案 A 保留为默认零模型路径。
+
+### 1.4 检查（Q4）
+- 受控检查类型（不允许任意代码）：`exists` / `gone` / `focused` / `value_contains` / `window_title_contains` / `file_exists` / `file_absent`（后两者 D8 加入）。
+- pre：按动作类型自动生成（点击 → `exists(目标)`；打字/按键 → `focused(目标)`）。
+- post 串联规则：第 i 步的 post = 第 i+1 步的 pre（下一步要用的东西出现 = 本步成功）；打字步另加 `value_contains`。
+- 结束：全部步骤后跑任务判定（Week 2 复用 `bench.py` 的 checker）。
+- 顺带解决基线问题：不再固定等待，等到下一个目标出现才继续。
+
+### 1.5 等待与超时（Q5）
+- 轮询：每 100 ms 检查一次 post（单次 UIA 读取约 0.1 s，更快无意义）。
+- Week 2 默认超时（Claude 拟定，Haichuan 授权）：
+  - 点击 / 打字 / 按键：3 s
+  - 本步 post 目标在新窗口（对话框弹出）：5 s——基线显示 Notepad 另存为对话框偏慢
+  - 启动应用：10 s
+- 每步记录实际等待时间（写入重放日志），作 Experiments / README 数据。
+- 升级路径（简历版）：超时 = 历史实际最长 × 3，上下限 [1 s, 15 s]；前几次用宽松 10 s。
+
+### 1.6 起始状态（Q6）
+- 打开应用：编译时把录到的开始菜单/搜索操作改写成一步 `launch <exe>`（稳定、快；与录制过程不完全一致）。
+- 起始状态由调用方准备（Week 2 复用 `bench.py` 的 `setup()`）。
+- 技能开头检查应用指纹：进程名 + 主窗口存在；不符即停。
+
+### 1.7 存储与命名（Q9）
+- Week 2：`skills/<skill_id>.v<版本>.json`，一个技能一个文件，进 git；SQLite 留简历版（做匹配时）。
+- 修复后生成新版本，旧版本保留。
+- 调用方直接指定 `skill_id`，不做自动匹配。
+- 失败报告、截图写入 `runs/`（已 gitignore）。
+
+### 1.8 完整示例：T1（`skills/notepad_save.v1.json`，UIA 字段为示意）
+
+```json
+{
+  "skill_id": "notepad_save", "version": 1,
+  "app_fingerprint": {"process": "notepad.exe"},
+  "params": {"text": "str", "path": "path"},
+  "confirm": "ask",
+  "steps": [
+    {"action": "launch", "value": "notepad.exe", "timeout_ms": 10000, "side_effect": "none",
+     "post": [{"exists": {"role": "Document", "window": "Notepad"}}]},
+    {"action": "type", "target": {"automation_id": "", "role": "Document", "name": "Text editor", "window": "Notepad"},
+     "value": "{text}", "timeout_ms": 3000, "side_effect": "reversible",
+     "pre":  [{"focused": "@target"}],
+     "post": [{"value_contains": ["@target", "{text}"]}]},
+    {"action": "key", "value": "ctrl+s", "timeout_ms": 5000, "side_effect": "none",
+     "post": [{"exists": {"role": "Edit", "name": "File name:", "window": "Save as"}}]},
+    {"action": "type", "target": {"role": "Edit", "name": "File name:", "window": "Save as"},
+     "value": "{path}", "timeout_ms": 3000, "side_effect": "reversible",
+     "pre":  [{"focused": "@target"}],
+     "post": [{"value_contains": ["@target", "{path}"]}]},
+    {"action": "key", "value": "enter", "timeout_ms": 5000, "side_effect": "irreversible",
+     "pre":  [{"value_contains": [{"role": "Edit", "name": "File name:"}, "{path}"]}],
+     "post": [{"file_exists": "{path}"}, {"gone": {"window": "Save as"}}]}
+  ],
+  "stats": {"runs": 0, "success": 0, "last_verified": null}
+}
+```
+- `target` 只存查找所需属性；`@target` 指本步目标。录制坐标存于同目录调试文件，不进技能。
+
+## 2. 录制 → 编译
+
+**录制**（改造冷启动循环）
+1. 每次点击前：按坐标取 UIA 元素（上溯到可点击祖先），记录 Q2 的属性。
+2. 每次打字/按键前：记录当前焦点元素。
+3. 写入 `trace.jsonl`（现有 trace 只有动作 + 坐标，无 UIA 信息）。
+
+**编译**
+1. 丢弃：`screenshot`、`wait`、失败后的重试。
+2. 打开应用的动作（如 `super+r` → `notepad\n`）改写为 `launch <exe>`。
+3. 打字值中出现的参数值 → `{参数名}`。
+4. 按动作类型生成 pre；按串联规则生成 post；打字步加 `value_contains`。
+5. 套默认超时；标注 `side_effect`（Week 2 手标）。
+6. 输出 `skills/<id>.v1.json`；重放一次并通过任务判定才算编译成功。
+
+## 3. 重放算法
+
+```text
+replay(skill, params, confirm):
+  检查 params 齐全；检查 app_fingerprint（launch 步除外）
+  for step in skill.steps:
+      值代入 {参数}
+      target = 分级查找(step.target)          # 唯一命中，否则失败
+      等待 pre 成立（≤ timeout，每 100 ms）    # 否则失败
+      if step.side_effect == irreversible and confirm == ask:
+          询问用户；拒绝 → 停
+      执行 step.action（打字走剪贴板，与冷启动一致）
+      等待 post 成立（≤ timeout，每 100 ms）   # 否则失败
+      记录本步实际等待时间
+  跑任务判定 → 成功 / 失败
+  失败 → 停在原处，写失败报告到 runs/
+```
+
+## 4. 失败与边界
+
+### 4.1 失败处理（Q7，Week 2）
+- 超时 = 失败，不额外重试（超时本身已在等待）。
+- 不撤销已执行步骤，界面停在失败处；恢复干净环境由调用方重跑 `setup()`。
+- 输出失败报告：步号、未通过的检查、目标命中数（0 / 多个）、截图 1 张、当时 UIA 结构。
+- 简历版 Fallback 直接以失败报告为输入，只把当前步交给 Claude。
+### 4.2 副作用（Q8）
+- 3 级：`none`（开菜单、切焦点）/ `reversible`（打字、改名）/ `irreversible`（覆盖保存、删除、发送）。
+- Week 2 在技能文件中手动标注；自动识别留简历版。
+- `irreversible` 步执行前额外检查目标与参数（如保存前 `value_contains(文件名框, {path})`）。
+- 确认开关 `confirm: ask | auto`：面向用户默认 `ask`；bench 用 `auto`（无人值守）。
+- 保存 / 移动类最后一步用 `file_exists` / `file_absent` 作 post，任务判定作最终兜底。
+
+- 术语：「回退」= 交回 AI，不是撤销操作（已同步 `progress.md` 原则 2）。
+
+## 5. 缺口 / 待定
+
+**Week 2 实现前要解决**
+- [ ] 现有冷启动 trace 无 UIA 信息 → 需带录制器重跑一次冷启动（3 个任务各 1 次，共约 $0.4）。
+- [ ] 冷启动轨迹含 agent 的错误操作和自我纠正，「丢弃重试」不足以清理 → 建议从 3 次里选最干净的一次，或编译后人工审一遍。
+- [ ] 重放执行层：沿用 pyautogui，还是改用 Cua Driver 的 UIA 调用（后台、不抢鼠标）？
+- [ ] 参数值在打字内容中出现多次或互相包含时的替换规则。
+
+**实现中验证**
+
+- [ ] 每步检查的实际耗时需在 Week 2 实测（复杂窗口如 Explorer 的 UIA 树可能远大于计算器）。
+- [x] 作用于焦点的动作（打字、快捷键）可能无目标元素 → 用 `focused` 检查（D4 已定）。
+- [ ] 坐标取到的元素可能过细（如按钮内的文字子元素），需上溯到可点击祖先——实现时验证。
+- [x] 最后一步没有「下一步」→ 加入 `file_exists` / `file_absent` 受控检查（D8）。
+- [ ] 应用自带的状态记忆（如 Notepad 会话恢复）指纹查不出 → 只能由调用方 setup 关闭/清理。
+- [ ] 编译器需识别「哪几步属于打开应用」才能改写为 `launch`——识别规则实现时定。
+
+## 6. 决策记录
+
+| # | 决策 | Haichuan 原话 | 理由 |
+|---|---|---|---|
+| D1 | 一个原始动作 = 一步 | 「精确一点比较好」 | 失败能定位到具体动作；检查开销毫秒级 |
+| D2 | 目标定位用分级查找（方案 C），唯一命中，失败即停 | 「那就C」 | 简单、可解释、不盲点；B 留作升级 |
+| D3 | 参数由调用方声明，编译器替换打字值（方案 A） | 「好的」 | 确定、零模型；后续扩展都建在 `{参数名}` 格式上 |
+| D4 | post 用模板 + 串联规则（方案 C），结束跑任务判定 | 「C」 | 全自动；以 UI 状态代替固定等待 |
+| D5 | Week 2 固定超时 + 记录实际等待；简历版改为从重放学习（方案 C） | 「C 秒数按照你觉得最合适的来」 | 先跑通并攒数据；冷启动轨迹无法得出就绪时间 |
+| D6 | 打开应用改写为 `launch`；调用方备环境；开头查指纹，不符即停 | 「同意」 | 绕开开始菜单的不确定性；从中途接续留到以后 |
+| D7 | 失败即停：不重试、不撤销、出失败报告；「回退」定义为交回 AI | 「按照你的来」 | 很多操作不可撤销；报告复用为 Fallback 输入 |
+| D8 | 副作用 3 级、Week 2 手标；不可逆步额外检查 + `confirm` 开关；新增文件检查 | 「按照你的来」 | 手标最准；bench 需无人值守 |
+| D9 | 每技能一个带版本号的 JSON，进 git；调用方指定 skill_id；SQLite 留简历版 | 「确认」 | 可读、可 diff；匹配尚不需要 |

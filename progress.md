@@ -27,7 +27,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 🔒 Core Principles
 
 1. **Don't think twice.** 同一工作流第二次起不调用模型；能本地验证的不交给模型。
-2. **Verify every step.** 每步执行前后都校验状态，对不上就停、就回退，绝不盲点。
+2. **Verify every step.** 每步执行前后都校验状态，对不上就停、交回 AI（「回退」= 交回 AI，不是撤销操作），绝不盲点。
 3. **Reuse the commodity, own the differentiator.** 底层用 Cua Driver；精力只花在编译、重放、回退、Benchmark。
 4. **Numbers or it didn't happen.** 所有性能结论来自可复现实验，失败数据同样记录。
 
@@ -68,8 +68,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 验证期 · Week 1 ✅ → Week 2 |
 | **Overall** | 文档 3/3 ✅ · 验证期 Week 1 ✅ · 简历版 0% · 用户版 0% · 已花 API ≈ $2.2 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-11-30 · 正式冷启动基线 v2：9/9（T1 83s / T2 121s / T3 131s，13–17 次调用，$0.10–0.13/次） |
-| **Next Action** | Week 2：Haichuan 写技能格式 + 重放算法设计文档（引导式问答，Claude 整理） |
+| **Last Activity** | 2026-11-30 · 技能格式 + 重放算法设计初稿（D1–D9） |
+| **Next Action** | Haichuan 审阅设计初稿 → 定 4 个实现前缺口（§5）→ 开始录制器 |
 
 ---
 
@@ -92,7 +92,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] 每个任务冷启动跑 3 次，记录耗时 / 调用次数 / 成本 / 成功率 — 正式基线 v2（9/9）✅ 2026-11-30
 
 **Week 2 — 最小重放 + 访谈**
-- [ ] 设计文档：技能格式 + 重放算法（Haichuan 写）
+- [/] 设计文档：技能格式 + 重放算法（Haichuan 写）→ `docs/DESIGN_SKILL_REPLAY.md` — 初稿 D1–D9 ✅，待审阅
 - [ ] 录制：从冷启动轨迹提取步骤 + UIA 目标
 - [ ] 编译：参数化 + pre/post 谓词
 - [ ] 带检查重放：逐步校验，失败即停
@@ -103,7 +103,10 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ### 2. 简历版（+2–4 周）
 - [ ] 失配回退：单步交回 Claude + 技能修复
 - [ ] 技能存储与匹配（SQLite）
-- [ ] 副作用动作安全检查
+- [ ] 副作用动作安全检查（含副作用级别自动识别）
+- [ ] 参数扩展：点按钮输入改写为键盘输入（T3 算式可参数化）
+- [ ] 超时自适应：按重放实测等待时间 ×3 设置
+- [ ] 循环步骤 `for_each`（文件数可变，可推到用户版）
 - [ ] 扰动测试（弹窗、窗口移位、参数变化）
 - [ ] 5–10 任务 Benchmark + 分析脚本
 - [ ] README（demo GIF + 数据表 + 架构图）
@@ -112,6 +115,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ### 3. 用户版（+6–8 周）
 - [ ] Python SDK 稳定接口 + `pip install`
 - [ ] MCP server（可接 Claude Code / Codex）
+- [ ] 未传参数时可选由 Claude 自动标注参数
 - [ ] 文档 + quickstart（首次跑通 ≤10 分钟）
 - [ ] 发布推广（Reddit / HN / Discord）
 - [ ] 首批外部用户 + 反馈记录
@@ -149,12 +153,26 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-11-29 | 底层复用 Cua Driver，接口预留 HCU | 后台操作、已被主流产品集成 | V0.3 |
 | 2026-11-29 | 交付 Python SDK + MCP server 优先；首批用户为开发者 | 开源 + BYOK 契合，获客容易 | V0.3 |
 | 2026-11-29 | 双里程碑：简历版 → 用户版；2 周验证期 go/no-go | 兼顾求职与真实用户 | V0.3 |
+| 2026-11-30 | 技能格式 + 重放算法 v1（D1–D9）：一动作一步、分级 UIA 定位、串联 post、失败即停 | 精确定位失败、零模型、不盲点 | DESIGN_SKILL_REPLAY |
 
 ---
 
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-11-30 (11:05) — 设计文档初稿完成（D1–D9）
+- **做了什么**：引导式问答 9 题，Haichuan 决策、Claude 整理成 `docs/DESIGN_SKILL_REPLAY.md`：步粒度、分级 UIA 定位、参数化、串联 post 检查、超时、launch 改写、失败报告、副作用 3 级、JSON 存储；含 T1 技能示例 + 重放伪代码。
+- **决策**：原则 2 明确「回退」= 交回 AI，不是撤销；Roadmap 新增参数扩展、`for_each`、超时自适应、自动标注参数。
+- **发现**：现有 trace 无 UIA 信息 → 需带录制器重跑冷启动。
+- **下一步**：Haichuan 审阅；定 §5 四个实现前缺口；写录制器。
+- **谁写的**：Haichuan 决策，Claude 整理。
+
+### 2026-11-30 (08:15) — Week 2 开始：设计文档骨架
+- **做了什么**：建 `docs/DESIGN_SKILL_REPLAY.md` 骨架，列出 9 个待决问题（步粒度、目标定位、参数化、pre/post、等待、起始状态、失败、副作用、存储）。
+- **验证**：文件已落盘。
+- **下一步**：逐题问答，Haichuan 决策、Claude 整理。
+- **谁写的**：Claude 起草骨架。
 
 ### 2026-11-30 (01:25) — 首次提交并推送 GitHub
 - **做了什么**：装 GitHub CLI 并登录（LovRanRan）；git 身份设为 Haichuan Zhou + GitHub 隐私邮箱；首次提交 `d0abbd7`（22 个文件）；`gh repo create reflex --private --source=. --push`。

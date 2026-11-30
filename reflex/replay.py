@@ -1,0 +1,431 @@
+"""Replay engine: run a compiled skill with step-by-step checks and zero model calls.
+
+Per step (docs/DESIGN_SKILL_REPLAY.md §3):
+  substitute {params} -> wait for pre -> (confirm if irreversible) -> act -> wait for post
+Failure = a check not met within the step's timeout, or a target not found exactly once (D2).
+On failure: stop where we are (no undo, no retry - D7) and write report.json + fail.png.
+
+Target lookup (D2 as revised by D13): windows of the target's app, front-most first; the first
+window that contains a match decides: level 1 role + label, level 2 role + label + parent path.
+Exactly one match is required, otherwise the step fails ("绝不盲点").
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import subprocess
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import sys
+
+if sys.platform == "win32":  # element frames are physical pixels; match them for real clicks
+    try:
+        import ctypes as _ct
+        _ct.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        pass
+
+POLL_S = 0.1
+_PG_KEYS = {"return": "enter", "escape": "esc", "win": "win", "ctrl": "ctrl", "alt": "alt", "shift": "shift"}          # D5: poll every 100 ms (a snapshot itself takes ~0.1-0.4 s)
+SKIP_TITLES = {"", "program manager"}
+
+
+class StepFailed(Exception):
+    def __init__(self, phase: str, detail: str, extra: dict[str, Any] | None = None):
+        super().__init__(f"{phase}: {detail}")
+        self.phase, self.detail, self.extra = phase, detail, extra or {}
+
+
+@dataclass
+class ReplayResult:
+    skill_id: str
+    ok: bool = False
+    elapsed_s: float = 0.0
+    steps_done: int = 0
+    steps_total: int = 0
+    failed_step: int | None = None
+    error: str = ""
+    step_times: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _norm(v: str | None) -> str:
+    return (v or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def substitute(obj: Any, params: dict[str, str]) -> Any:
+    """Replace {name} for declared params everywhere in a step (values, labels, checks)."""
+    if isinstance(obj, str):
+        return re.sub(r"\{(\w+)\}", lambda m: params.get(m.group(1), m.group(0)), obj)
+    if isinstance(obj, list):
+        return [substitute(x, params) for x in obj]
+    if isinstance(obj, dict):
+        return {k: substitute(v, params) for k, v in obj.items()}
+    return obj
+
+
+class Replayer:
+    def __init__(self) -> None:
+        from cua_driver import CuaDriver
+
+        self._loop = asyncio.new_event_loop()
+        self.d = CuaDriver.create()
+        self.fallbacks = 0
+        self.debug = False  # dump UI state + screenshot after every step (diagnosis only)
+
+    def close(self) -> None:
+        try:
+            self._run(self.d.shutdown())
+        finally:
+            self._loop.close()
+
+    def _run(self, coro):
+        return self._loop.run_until_complete(coro)
+
+    # ---------------- windows / snapshots ----------------
+    def _app_windows(self, app: str | None) -> list[Any]:
+        from cua_driver import ListWindowsInput
+
+        wins = self._run(self.d.list_windows(ListWindowsInput(pid=None, on_screen_only=True))).windows
+        wins = [w for w in wins if (w.title or "").strip().lower() not in SKIP_TITLES
+                and (app is None or (w.app_name or "").lower() == app.lower())]
+        wins = sorted(wins, key=lambda w: w.z_index if w.z_index is not None else 1 << 30)
+        # Cua's z_index order was wrong once (inbox listed before the archive window that was
+        # actually in front) -> the real foreground window, if it belongs to this app, goes first
+        if sys.platform == "win32":
+            import ctypes
+
+            u32 = ctypes.windll.user32
+            u32.GetForegroundWindow.restype = ctypes.c_void_p
+            fg = u32.GetForegroundWindow()
+            wins.sort(key=lambda w: 0 if w.window_id == fg else 1)
+        return wins
+
+    def _snapshot(self, w: Any) -> list[Any]:
+        from cua_driver import GetWindowStateInput
+
+        st = self._run(self.d.get_window_state(GetWindowStateInput(
+            pid=w.pid, window_id=w.window_id, session=None, query=None,
+            include_accessibility_tree=True, include_screenshot=False, screenshot_out_file=None,
+            max_elements=None, max_depth=None, max_dimension=None, max_image_dimension=None)))
+        return list(st.elements or [])
+
+    # ---------------- D2 lookup ----------------
+    @staticmethod
+    def _path_of(e: Any, by_idx: dict[int, Any], n: int) -> list[tuple[str, str | None]]:
+        out, cur = [], e
+        while cur is not None and len(out) < n:
+            out.append((cur.role, cur.label))
+            cur = by_idx.get(cur.parent_index) if cur.parent_index is not None else None
+        return list(reversed(out))
+
+    def find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
+        """Return (window, element) for a unique match, None if absent; raise if ambiguous."""
+        for w in self._app_windows(target.get("window_app")):
+            els = self._snapshot(w)
+            # label None = any label (used for boxes whose name changes, e.g. Explorer rename box)
+            hits = [e for e in els if e.role == target["role"]
+                    and (target["label"] is None or e.label == target["label"])]
+            if not hits:
+                continue
+            if len(hits) == 1:
+                return w, hits[0]
+            want = [(p["role"], p["label"]) for p in target.get("path") or []]
+            by_idx = {e.element_index: e for e in els}
+            def path_ok(e):
+                got = self._path_of(e, by_idx, len(want))
+                return len(got) == len(want) and all(
+                    gr == wr and (wl is None or gl == wl) for (gr, gl), (wr, wl) in zip(got, want))
+            narrowed = [e for e in hits if path_ok(e)] if want else []
+            if len(narrowed) == 1:
+                return w, narrowed[0]
+            raise StepFailed("find", f"{len(hits)} matches for {target['role']} {target['label']!r} "
+                                     f"in '{w.title}' ({len(narrowed)} after path)",
+                             {"matches": len(hits), "after_path": len(narrowed)})
+        return None
+
+    # ---------------- checks ----------------
+    def _check(self, chk: dict[str, Any], step_target: dict[str, Any] | None) -> bool:
+        (kind, arg), = chk.items()
+        resolve = lambda t: step_target if t == "@target" else t  # noqa: E731
+        if kind == "exists":
+            return self.find(resolve(arg)) is not None
+        if kind == "gone":
+            return self.find(resolve(arg)) is None
+        if kind in ("value_equals", "value_contains"):
+            t, want = resolve(arg[0]), _norm(arg[1])
+            hit = self.find(t)
+            if not hit:
+                return False
+            got = _norm(hit[1].value)
+            return got == want if kind == "value_equals" else want in got
+        if kind == "file_exists":
+            return os.path.exists(arg)
+        if kind == "file_absent":
+            return not os.path.exists(arg)
+        if kind == "folder_open":  # D17: an Explorer window titled after the folder is in front
+            name = re.split(r"[\\/]", arg.rstrip("\\/"))[-1].lower()
+            wins = self._app_windows("explorer.exe")
+            return bool(wins) and (wins[0].title or "").lower().startswith(name)
+        if kind == "window_title_contains":
+            return any(arg in (w.title or "") for w in self._app_windows(None))
+        raise StepFailed("check", f"unknown check {kind!r}")
+
+    def wait_for(self, checks: list[dict[str, Any]], target: dict[str, Any] | None,
+                 timeout_s: float, phase: str) -> float:
+        t0 = time.perf_counter()
+        while True:
+            pending = [c for c in checks if not self._check(c, target)]
+            if not pending:
+                return time.perf_counter() - t0
+            if time.perf_counter() - t0 > timeout_s:
+                raise StepFailed(phase, f"not met within {timeout_s:.0f}s: {json.dumps(pending, ensure_ascii=False)[:300]}")
+            time.sleep(POLL_S)
+
+    # ---------------- actions ----------------
+    def _window_target(self, app: str | None):
+        from cua_driver import ActionTarget
+
+        wins = self._app_windows(app)
+        if not wins:
+            raise StepFailed("act", f"no window for app {app!r}")
+        return ActionTarget.WINDOW(pid=wins[0].pid, window_id=wins[0].window_id), wins[0]
+
+    # ---------------- D16 foreground fallback ----------------
+    @staticmethod
+    def _bring_front(w: Any) -> None:
+        """Put the window in front WITHOUT synthetic key presses when possible.
+        (The old ALT-tap trick cancelled Explorer's rename box - T2 replay 3.)"""
+        import ctypes
+
+        u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+        u32.GetForegroundWindow.restype = ctypes.c_void_p
+        hwnd = ctypes.c_void_p(w.window_id)
+        if u32.GetForegroundWindow() == w.window_id:
+            return  # already in front: touch nothing
+        fg = u32.GetForegroundWindow()
+        fg_tid = u32.GetWindowThreadProcessId(ctypes.c_void_p(fg), None) if fg else 0
+        me = k32.GetCurrentThreadId()
+        attached = bool(fg_tid) and fg_tid != me and u32.AttachThreadInput(me, fg_tid, True)
+        try:
+            u32.BringWindowToTop(hwnd)
+            u32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                u32.AttachThreadInput(me, fg_tid, False)
+        t0 = time.perf_counter()
+        while u32.GetForegroundWindow() != w.window_id:
+            if time.perf_counter() - t0 > 1.0:
+                raise StepFailed("act", f"could not bring '{w.title}' to the front for foreground input")
+            time.sleep(0.02)
+
+    def _front_after_launch(self, rest: list[dict[str, Any]], rec: dict[str, Any]) -> None:
+        """A newly launched window may open BEHIND the terminal (explorer.exe hands off to the
+        running shell, which may not take focus). Bring it to the front right away, so a later
+        foreground fallback never has to switch focus mid-task - that switch ended Explorer's
+        rename box in T2 replays 3-4."""
+        app = next((st.get("target", {}).get("window_app") or st.get("window_app")
+                    for st in rest if st.get("target") or st.get("window_app")), None)
+        wins = self._app_windows(app) if app else []
+        if wins:
+            try:
+                self._bring_front(wins[0])
+                rec["front"] = True
+            except StepFailed:
+                rec["front"] = False
+
+    def _foreground_keys(self, w: Any, keys: list[str]) -> None:
+        import pyautogui
+
+        self._bring_front(w)
+        pyautogui.hotkey(*[_PG_KEYS.get(k, k) for k in keys])
+
+    def _foreground_paste(self, w: Any, text: str) -> None:
+        import pyautogui
+        import pyperclip
+
+        self._bring_front(w)
+        prev = None
+        try:
+            prev = pyperclip.paste()
+        except Exception:
+            pass
+        pyperclip.copy(text)
+        pyautogui.hotkey("ctrl", "v")
+        time.sleep(0.05)
+        if prev is not None:
+            pyperclip.copy(prev)
+
+    @staticmethod
+    def _ok(res: Any, what: str) -> None:
+        if getattr(res, "is_error", False):
+            raise StepFailed("act", f"{what} refused: {getattr(res, 'error_code', '')} {getattr(res, 'text', '')[:200]}")
+
+    def act(self, step: dict[str, Any]) -> None:
+        from cua_driver import (ActionTarget, ClickButton, ClickInput, ClickPosition,
+                                InputDeliveryMode)
+
+        a = step["action"]
+        if a == "launch":
+            subprocess.Popen([step["value"], *step.get("args", [])])
+            return
+        if a in ("click", "set_value"):
+            hit = self.find(step["target"])
+            if not hit:
+                raise StepFailed("act", "target vanished between pre-check and action")
+            w, e = hit
+            if a == "click" and step.get("focus"):
+                # D21 corollary: a click that hands over to keyboard steps must move keyboard focus;
+                # a background UIA click only selects (Explorer kept focus in the folder tree,
+                # so F2 never opened the file's rename box) -> real click at the element's
+                # CURRENT centre (read just now, never a recorded coordinate - D11)
+                import pyautogui
+
+                fr = e.frame
+                self._bring_front(w)
+                self.fallbacks += 1
+                pyautogui.click(int(fr.x + fr.w / 2), int(fr.y + fr.h / 2),
+                                clicks=step.get("count", 1),
+                                button="right" if step.get("button") == "right" else "left")
+                return
+            if a == "click":
+                self._ok(self._run(self.d.click(ClickInput(
+                    target=ActionTarget.WINDOW(pid=w.pid, window_id=w.window_id),
+                    position=ClickPosition.ELEMENT(element_token=e.element_token),
+                    delivery_mode=InputDeliveryMode.BACKGROUND, session=None,
+                    button=ClickButton.RIGHT if step.get("button") == "right" else ClickButton.LEFT,
+                    count=step.get("count", 1)))), "click")
+            else:
+                self._ok(self._run(self.d.call_tool("set_value", json.dumps(
+                    {"pid": w.pid, "window_id": w.window_id, "element_token": e.element_token,
+                     "value": step["value"]}))), "set_value")
+            return
+        if a == "type_text":
+            # D21 (was D20): window-level typing goes to "whatever has focus", which only the foreground
+            # knows reliably (background text landed in Explorer's file list, not the rename box)
+            _, w = self._window_target(step.get("window_app"))
+            self.fallbacks += 1
+            self._foreground_paste(w, step["value"])
+            return
+        if a == "key":
+            # D21: keyboard input depends on focus, which Cua can neither see nor set (D13) ->
+            # every key goes foreground. Background keys failed 4 ways in T2 (ignored Return,
+            # dropped Ctrl, misplaced text, flaky F2).
+            _, w = self._window_target(step.get("window_app"))
+            keys = [{"enter": "return", "super": "win", "control": "ctrl", "esc": "escape"}
+                    .get(k.strip().lower(), k.strip().lower()) for k in step["value"].split("+")]
+            self.fallbacks += 1
+            self._foreground_keys(w, keys)
+            return
+        raise StepFailed("act", f"unsupported action {a!r}")
+
+    # ---------------- main loop ----------------
+    def replay(self, skill: dict[str, Any], params: dict[str, str], run_dir: Path,
+               confirm: str = "ask") -> ReplayResult:
+        missing = [k for k in skill["params"] if k not in params]
+        r = ReplayResult(skill_id=skill["skill_id"], steps_total=len(skill["steps"]))
+        run_dir.mkdir(parents=True, exist_ok=True)
+        t_start = time.perf_counter()
+        k = -1
+        try:
+            if missing:
+                raise StepFailed("params", f"missing params {missing}")
+            for k, raw in enumerate(skill["steps"]):
+                s = substitute(raw, params)
+                nxt = skill["steps"][k + 1] if k + 1 < len(skill["steps"]) else None
+                if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text"):
+                    s["focus"] = True
+                tgt, to = s.get("target"), s.get("timeout_ms", 3000) / 1000
+                rec: dict[str, Any] = {"step": k, "action": s["action"]}
+                rec["pre_s"] = round(self.wait_for(s.get("pre", []), tgt, to, "pre"), 3)
+                if s.get("side_effect") == "irreversible" and confirm == "ask":
+                    if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
+                        raise StepFailed("confirm", "user declined")
+                ta, self.fallbacks = time.perf_counter(), 0
+                self.act(s)
+                rec["act_s"] = round(time.perf_counter() - ta, 3)
+                if self.fallbacks:
+                    rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
+                rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to, "post"), 3)
+                if s["action"] == "launch":
+                    self._front_after_launch(skill["steps"][k + 1:], rec)
+                r.step_times.append(rec)
+                if self.debug:
+                    self._dump(run_dir, k, s)
+                r.steps_done = k + 1
+            r.ok = True
+        except StepFailed as e:
+            r.failed_step, r.error = k, str(e)
+            self._report(run_dir, skill, k, e)
+            if self.debug and 0 <= k < len(skill["steps"]):
+                try:
+                    self._dump(run_dir, k, substitute(skill["steps"][k], params))
+                except Exception:
+                    pass
+        except Exception as e:  # driver errors etc. - still stop and report
+            r.failed_step, r.error = k, f"{type(e).__name__}: {e}"
+            self._report(run_dir, skill, k, StepFailed("crash", r.error))
+        finally:
+            r.elapsed_s = round(time.perf_counter() - t_start, 3)
+            (run_dir / "replay.json").write_text(json.dumps(asdict(r), indent=2, ensure_ascii=False),
+                                                 encoding="utf-8")
+        return r
+
+    def _dump(self, run_dir: Path, k: int, s: dict[str, Any]) -> None:
+        """Debug: foreground window + every Edit / focused-looking element of the step's app."""
+        import ctypes
+
+        app = (s.get("target") or {}).get("window_app") or s.get("window_app") or "explorer.exe"
+        out: dict[str, Any] = {"step": k, "action": s["action"], "value": s.get("value")}
+        try:
+            u32 = ctypes.windll.user32
+            u32.GetForegroundWindow.restype = ctypes.c_void_p
+            fg = u32.GetForegroundWindow()
+            buf = ctypes.create_unicode_buffer(256)
+            u32.GetWindowTextW(ctypes.c_void_p(fg), buf, 256)
+            out["foreground"] = buf.value
+        except Exception as e:
+            out["foreground"] = f"? {e}"
+        wins = self._app_windows(app)
+        if wins:
+            w = wins[0]
+            els = self._snapshot(w)
+            out["front_window"] = w.title
+            out["edits"] = [{"label": e.label, "value": e.value, "enabled": e.enabled}
+                            for e in els if e.role == "Edit"]
+            out["selected"] = [e.label for e in els if e.selected]
+        with (run_dir / "debug.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(out, ensure_ascii=False) + "\n")
+        try:
+            import mss
+            import mss.tools
+
+            with mss.mss() as sct:
+                shot = sct.grab(sct.monitors[1])
+                mss.tools.to_png(shot.rgb, shot.size, output=str(run_dir / f"step_{k:02d}.png"))
+        except Exception:
+            pass
+
+    def _report(self, run_dir: Path, skill: dict[str, Any], k: int, e: StepFailed) -> None:
+        rep = {"skill_id": skill["skill_id"], "step": k,
+               "step_def": skill["steps"][k] if 0 <= k < len(skill["steps"]) else None,
+               "phase": e.phase, "detail": e.detail, **e.extra}
+        try:
+            rep["windows"] = [{"app": w.app_name, "title": w.title} for w in self._app_windows(None)][:15]
+        except Exception:
+            pass
+        (run_dir / "report.json").write_text(json.dumps(rep, indent=2, ensure_ascii=False), encoding="utf-8")
+        try:
+            import mss
+            import mss.tools
+
+            with mss.mss() as sct:
+                shot = sct.grab(sct.monitors[1])
+                mss.tools.to_png(shot.rgb, shot.size, output=str(run_dir / "fail.png"))
+        except Exception:
+            pass

@@ -1,0 +1,2 @@
+task,trial,mode,skill,success,check,replay_ok,failed_step,error,elapsed_s,model_calls,cost_usd,run_dir
+T1,1,warm,notepad_save,0,note.txt not found,0,2,"act: key ctrl+s refused: None hotkey on a modern XAML / UWP target (pid 39804, hwnd 4196892) could not find a UIA AcceleratorKey or `(Ctrl+X)`-style name hint matching `ctrl+s` (scanned 45 element(s))",1.335,0,0,runs\replay_20261130-124641\T1_1

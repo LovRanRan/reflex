@@ -1,0 +1,2 @@
+task,trial,mode,skill,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,model_calls,cost_usd,run_dir
+T2,1,warm,explorer_rename_move,0,"inbox not empty: ['scan_001.pdf', 'scan_002.pdf', 'scan_003.pdf']",0,5,"post: not met within 3s: [{""exists"": {""role"": ""ListItem"", ""label"": ""scan_002.pdf"", ""path"": [{""role"": ""List"", ""label"": ""项目视图""}, {""role"": ""ListItem"", ""label"": ""scan_002.pdf""}], ""window_app"": ""explorer.e",5.917,1,0,0,runs\replay_20261130-125521\T2_1

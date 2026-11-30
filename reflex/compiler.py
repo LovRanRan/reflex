@@ -27,6 +27,7 @@ CLIMB_FROM = {"Text", "Image"}
 CLIMB_TO = {"ListItem", "Button", "SplitButton", "MenuItem", "TreeItem", "TabItem", "Hyperlink",
             "CheckBox", "RadioButton", "DataItem"}
 PATH_KEEP = 4
+ADDRESS_LABELS = {"地址栏", "address", "address bar"}
 EDIT_KEYS = {"ctrl+a", "return", "enter", "escape", "backspace"}  # absorbed inside a launch block
 
 
@@ -86,6 +87,37 @@ def _typed_box(after: dict[str, Any]) -> dict[str, Any] | None:
 def _same(a: dict[str, Any] | None, b: dict[str, Any] | None) -> bool:
     return bool(a and b and a["role"] == b["role"] and a["label"] == b["label"]
                 and a.get("window_app") == b.get("window_app"))
+
+
+def _rewrite_explorer_nav(steps: list[dict[str, Any]], notes: list[str]) -> list[dict[str, Any]]:
+    """[ctrl+l] [ctrl+a] (set_value on address bar | type_text in explorer) Return -> launch.
+    Background Return is silently ignored when the address bar has no keyboard focus (T2 replay)."""
+    def is_addr_write(s):
+        if s["action"] == "set_value":
+            return (s["target"]["label"] or "").lower() in ADDRESS_LABELS
+        return s["action"] == "type_text" and (s.get("window_app") or "").lower() == "explorer.exe" \
+            and re.match(r"^[A-Za-z]:\\", s["value"] or "")
+
+    out: list[dict[str, Any]] = []
+    k = 0
+    while k < len(steps):
+        j = k
+        while j < len(steps) and steps[j]["action"] == "key" and steps[j]["value"].lower() in {"ctrl+l", "ctrl+a"} \
+                and (steps[j].get("window_app") or "").lower() == "explorer.exe":
+            j += 1
+        if j + 1 < len(steps) and is_addr_write(steps[j]) and steps[j + 1]["action"] == "key" \
+                and steps[j + 1]["value"].lower() in {"return", "enter"}:
+            path = steps[j]["value"]
+            seqs = [q for st in steps[k:j + 2] for q in st["src_seq"]]
+            if out and out[-1]["action"] == "launch" and out[-1]["value"] == "explorer.exe" and not out[-1].get("args"):
+                out[-1]["args"] = [path]; out[-1]["src_seq"] += seqs   # Win+E then navigate -> one launch
+            else:
+                out.append({"action": "launch", "value": "explorer.exe", "args": [path], "src_seq": seqs})
+            notes.append(f"seq {seqs}: explorer address-bar navigation -> launch explorer.exe <path> (D17)")
+            k = j + 2
+            continue
+        out.append(steps[k]); k += 1
+    return out
 
 
 # ---------------- params (D12 / D14) ----------------
@@ -185,6 +217,9 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             steps.append({"action": n, "args": r["args"], "src_seq": [r["seq"]]})
         i += 1
 
+    # 1b) D17: Explorer address-bar navigation -> `launch explorer.exe <path>` (one background step)
+    steps = _rewrite_explorer_nav(steps, notes)
+
     # 2) drop click / Ctrl+A right before set_value on the same box
     kept: list[dict[str, Any]] = []
     for k, s in enumerate(steps):
@@ -198,13 +233,28 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         kept.append(s)
     steps = kept
 
+    # 2b) D19: F2 after clicking a ListItem opens a rename box asynchronously -> the next steps
+    #     must wait for it (T2 replays 3-5 raced: Ctrl+A hit the file list before the box existed)
+    for k in range(1, len(steps)):
+        s, prev = steps[k], steps[k - 1]
+        if s["action"] == "key" and s["value"].lower() == "f2" and prev["action"] == "click" \
+                and prev["target"]["role"] == "ListItem":
+            # the rename box is an Edit whose name = its current text = the old file name
+            # (the always-present name cell is Edit '名称', so it cannot satisfy this check)
+            s["expect"] = _target("Edit", prev["target"]["label"],
+                                  [{"role": "Edit", "label": prev["target"]["label"]}],
+                                  {"app": prev["target"]["window_app"], "title": prev["target"]["window_title"]})
+
     # 3) params
     order, used = _check_params(params), set()
     for s in steps:
         if "value" in s and s["action"] in {"set_value", "type_text"}:
             s["value"] = _sub(s["value"], order, used)
-        t = s.get("target")
-        if t:
+        if s.get("args"):
+            s["args"] = [_sub(x, order, used) for x in s["args"]]
+        for t in (s.get("target"), s.get("expect")):
+            if not t:
+                continue
             t["label"] = _sub(t["label"], order, used)
             for p in t["path"]:
                 p["label"] = _sub(p["label"], order, used)
@@ -220,6 +270,10 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         post: list[dict[str, Any]] = []
         if s["action"] == "set_value":
             post.append({"value_equals": ["@target", s["value"]]})
+        if s["action"] == "launch" and s.get("args") and s["value"] == "explorer.exe":
+            post.append({"folder_open": s["args"][0]})  # D17: wait for the folder window itself
+        if s.get("expect"):
+            post.append({"exists": s.pop("expect")})
         if nxt and nxt.get("target"):
             post.append({"exists": nxt["target"]})
         if not nxt and final_post:
@@ -258,7 +312,7 @@ def describe(skill: dict[str, Any]) -> str:
     for k, s in enumerate(skill["steps"]):
         t = s.get("target")
         what = f"{t['role']} {t['label']!r} @ {t['window_title']!r}" if t else (s.get("window_app") or "")
-        val = s.get("value", "")
+        val = s.get("value", "") + (" " + " ".join(s["args"]) if s.get("args") else "")
         val = (val[:40] + "…") if isinstance(val, str) and len(val) > 40 else val
         rows.append(f"{k:>2}  seq{str(s['src_seq']):<14} {s['action']:<10} {what}"
                     f"{'  = ' + repr(val) if val else ''}  [{s['side_effect']}, {s['timeout_ms']}ms]")

@@ -1,0 +1,2 @@
+task,trial,mode,skill,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,model_calls,cost_usd,run_dir
+T1,1,warm,notepad_save,1,ok,1,,,4.365,1,0,0,runs\replay_20261130-124904\T1_1

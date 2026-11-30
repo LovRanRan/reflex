@@ -1,0 +1,2 @@
+task,trial,mode,skill,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,model_calls,cost_usd,run_dir
+T2,1,warm,explorer_rename_move,0,"inbox not empty: ['scan_001.pdf', 'scan_002.pdf', 'scan_003.pdf']",0,6,"pre: not met within 3s: [{""exists"": ""@target""}]",6.59,1,0,0,runs\replay_20261130-130104\T2_1

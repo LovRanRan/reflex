@@ -47,72 +47,19 @@
       "action": "launch",
       "value": "explorer.exe",
       "src_seq": [
-        0
-      ],
-      "pre": [],
-      "post": [
-        {
-          "exists": {
-            "role": "Edit",
-            "label": "地址栏",
-            "path": [
-              {
-                "role": "Edit",
-                "label": "地址栏"
-              }
-            ],
-            "window_app": "explorer.exe",
-            "window_title": "主文件夹 - 文件资源管理器"
-          }
-        }
-      ],
-      "timeout_ms": 10000,
-      "side_effect": "none"
-    },
-    {
-      "action": "set_value",
-      "target": {
-        "role": "Edit",
-        "label": "地址栏",
-        "path": [
-          {
-            "role": "Edit",
-            "label": "地址栏"
-          }
-        ],
-        "window_app": "explorer.exe",
-        "window_title": "主文件夹 - 文件资源管理器"
-      },
-      "value": "{src_dir}",
-      "src_seq": [
-        7
-      ],
-      "pre": [
-        {
-          "exists": "@target"
-        }
-      ],
-      "post": [
-        {
-          "value_equals": [
-            "@target",
-            "{src_dir}"
-          ]
-        }
-      ],
-      "timeout_ms": 3000,
-      "side_effect": "reversible"
-    },
-    {
-      "action": "key",
-      "value": "Return",
-      "window_app": "explorer.exe",
-      "window_title": "主文件夹 - 文件资源管理器",
-      "src_seq": [
+        0,
+        6,
+        7,
         8
       ],
+      "args": [
+        "{src_dir}"
+      ],
       "pre": [],
       "post": [
+        {
+          "folder_open": "{src_dir}"
+        },
         {
           "exists": {
             "role": "ListItem",
@@ -132,7 +79,7 @@
           }
         }
       ],
-      "timeout_ms": 3000,
+      "timeout_ms": 10000,
       "side_effect": "none"
     },
     {
@@ -176,7 +123,22 @@
         29
       ],
       "pre": [],
-      "post": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "{old1}",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "{old1}"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "inbox - 文件资源管理器"
+          }
+        }
+      ],
       "timeout_ms": 3000,
       "side_effect": "none"
     },
@@ -278,7 +240,22 @@
         36
       ],
       "pre": [],
-      "post": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "{old2}",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "{old2}"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "inbox - 文件资源管理器"
+          }
+        }
+      ],
       "timeout_ms": 3000,
       "side_effect": "none"
     },
@@ -380,7 +357,22 @@
         42
       ],
       "pre": [],
-      "post": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "{old3}",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "{old3}"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "inbox - 文件资源管理器"
+          }
+        }
+      ],
       "timeout_ms": 3000,
       "side_effect": "none"
     },
@@ -449,41 +441,23 @@
       "side_effect": "none"
     },
     {
-      "action": "key",
-      "value": "ctrl+l",
-      "window_app": "explorer.exe",
-      "window_title": "inbox - 文件资源管理器",
-      "src_seq": [
-        49
+      "action": "launch",
+      "value": "explorer.exe",
+      "args": [
+        "{dst_dir}"
       ],
-      "pre": [],
-      "post": [],
-      "timeout_ms": 3000,
-      "side_effect": "none"
-    },
-    {
-      "action": "type_text",
-      "value": "{dst_dir}",
-      "window_app": "explorer.exe",
       "src_seq": [
-        50
-      ],
-      "pre": [],
-      "post": [],
-      "timeout_ms": 3000,
-      "side_effect": "reversible"
-    },
-    {
-      "action": "key",
-      "value": "Return",
-      "window_app": "explorer.exe",
-      "window_title": "inbox - 文件资源管理器",
-      "src_seq": [
+        49,
+        50,
         51
       ],
       "pre": [],
-      "post": [],
-      "timeout_ms": 3000,
+      "post": [
+        {
+          "folder_open": "{dst_dir}"
+        }
+      ],
+      "timeout_ms": 10000,
       "side_effect": "none"
     },
     {

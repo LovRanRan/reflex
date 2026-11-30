@@ -1,0 +1,2 @@
+task,trial,mode,skill,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,model_calls,cost_usd,run_dir
+T2,1,warm,explorer_rename_move,0,"inbox not empty: ['invoice_01.pdf', 'invoice_02.pdf', 'invoice_03.pdf']",0,18,"post: not met within 10s: [{""folder_open"": ""D:\\Reflex\\sandbox\\archive""}]",20.883,17,0,0,runs\replay_20261130-130834\T2_1

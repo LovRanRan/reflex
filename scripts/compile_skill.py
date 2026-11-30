@@ -11,28 +11,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from reflex import bench  # noqa: E402
 from reflex.compiler import CompileError, compile_record, describe  # noqa: E402
-
-
-def presets() -> dict[str, dict]:
-    sb = PureWindowsPath(str(bench.sandbox()))
-    t2_old, t2_new = list(bench.T2_MAP), list(bench.T2_MAP.values())
-    return {
-        "T1": {"id": "notepad_save", "params": {"text": bench.T1_TEXT, "path": str(sb / "note.txt")},
-               "final_post": [{"file_exists": "{path}"}]},
-        "T2": {"id": "explorer_rename_move",
-               "params": {"src_dir": str(sb / "inbox"), "dst_dir": str(sb / "archive"),
-                          **{f"old{i + 1}": v for i, v in enumerate(t2_old)},
-                          **{f"new{i + 1}": v for i, v in enumerate(t2_new)}},
-               "final_post": [{"file_exists": "{dst_dir}\\{new3}"}]},
-        "T3": {"id": "calc_to_notepad", "params": {"path": str(sb / "result.txt")},
-               "final_post": [{"file_exists": "{path}"}]},
-    }
 
 
 def ints(s: str) -> set[int]:
@@ -48,7 +32,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("skills"))
     a = ap.parse_args()
 
-    p = presets()[a.task]
+    p = bench.skill_preset(a.task)
     try:
         skill, notes = compile_record(a.record, p["id"], p["params"], ints(a.drop),
                                       ints(a.irreversible), p["final_post"])

@@ -1,0 +1,2 @@
+task,trial,mode,model,success,check,agent_status,elapsed_s,model_calls,actions,action_errors,cost_usd,run_dir
+T1,1,cold-rec,claude-haiku-5-5,1,ok,done,31.53,7,29,0,0.00332,runs\bench_20261130-120915_claude-haiku-5-5_rec\T1_1

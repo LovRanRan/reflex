@@ -1,6 +1,6 @@
 # Reflex — 技能格式 + 重放算法设计（Week 2）
 
-> 状态：🟢 v1（D1–D12），实现前缺口已全部定；口头检查待补 · Owner：Haichuan（决策）· Claude（整理）
+> 状态：🟢 v1（D1–D13），实现前缺口已全部定；口头检查待补 · Owner：Haichuan（决策）· Claude（整理）
 > 依据：`docs/REFLEX_V0.3.md` §6–7（草案）；冷启动基线 v2（`progress.md` Experiments）
 > 范围：Week 2 最小版（录制 → 编译 → 带检查重放，失败即停）。回退修复、SQLite 存储属简历版，只记接口。
 
@@ -29,10 +29,9 @@
 
 ### 1.2 目标定位（Q2）
 - 录制：每次点击前按坐标取 UIA 元素，存 AutomationId、名字、类型、所在窗口、父元素路径；坐标也存，仅供 debug。
-- 重放按级查找，每级必须**唯一命中**才采用：
-  1. AutomationId
-  2. 名字 + 类型 + 所在窗口
-  3. 类型 + 父元素路径
+- 重放按级查找，每级必须**唯一命中**才采用（D13 修订：Cua Driver 无 AutomationId，去掉原第 1 级）：
+  1. 名字 + 类型 + 所在窗口
+  2. 类型 + 父元素路径
 - 全部失败或命中多个 → 停（不退回坐标点击，原则 2「绝不盲点」）。
 - 升级路径：若实测常认不出，简历版改为多属性打分（方案 B）。
 
@@ -46,8 +45,10 @@
   - 用户版：未传参数时可选让 Claude 标注（方案 B）；方案 A 保留为默认零模型路径。
 
 ### 1.4 检查（Q4）
-- 受控检查类型（不允许任意代码）：`exists` / `gone` / `focused` / `value_contains` / `window_title_contains` / `file_exists` / `file_absent`（后两者 D8 加入）。
-- pre：按动作类型自动生成（点击 → `exists(目标)`；打字/按键 → `focused(目标)`）。
+- 受控检查类型（不允许任意代码）：`exists` / `gone` / `focused`（暂缓，D13） / `value_contains` / `window_title_contains` / `file_exists` / `file_absent`（后两者 D8 加入）。
+- pre：按动作类型自动生成（点击 → `exists(目标)`；打字 → 编译时在前面插入一次「点击目标」，再打字）。
+- D13 修订：Cua Driver 查不到焦点，`focused` 暂不实现；打字是否进对了框由 `value_contains` 兜底。
+- 等待实现：用 Cua Driver 自带 `verify_state`（带超时轮询）。
 - post 串联规则：第 i 步的 post = 第 i+1 步的 pre（下一步要用的东西出现 = 本步成功）；打字步另加 `value_contains`。
 - 结束：全部步骤后跑任务判定（Week 2 复用 `bench.py` 的 checker）。
 - 顺带解决基线问题：不再固定等待，等到下一个目标出现才继续。
@@ -83,15 +84,15 @@
   "steps": [
     {"action": "launch", "value": "notepad.exe", "timeout_ms": 10000, "side_effect": "none",
      "post": [{"exists": {"role": "Document", "window": "Notepad"}}]},
-    {"action": "type", "target": {"automation_id": "", "role": "Document", "name": "Text editor", "window": "Notepad"},
+    {"action": "type", "target": {"role": "Document", "name": "Text editor", "window": "Notepad"},
      "value": "{text}", "timeout_ms": 3000, "side_effect": "reversible",
-     "pre":  [{"focused": "@target"}],
+     "pre":  [{"exists": "@target"}],
      "post": [{"value_contains": ["@target", "{text}"]}]},
     {"action": "key", "value": "ctrl+s", "timeout_ms": 5000, "side_effect": "none",
      "post": [{"exists": {"role": "Edit", "name": "File name:", "window": "Save as"}}]},
     {"action": "type", "target": {"role": "Edit", "name": "File name:", "window": "Save as"},
      "value": "{path}", "timeout_ms": 3000, "side_effect": "reversible",
-     "pre":  [{"focused": "@target"}],
+     "pre":  [{"exists": "@target"}],
      "post": [{"value_contains": ["@target", "{path}"]}]},
     {"action": "key", "value": "enter", "timeout_ms": 5000, "side_effect": "irreversible",
      "pre":  [{"value_contains": [{"role": "Edit", "name": "File name:"}, "{path}"]}],
@@ -158,10 +159,16 @@ replay(skill, params, confirm):
 - [x] 重放执行层 → Cua Driver UIA 直接操作（后台、不抢鼠标）；元素不支持 invoke 时点其**当前**中心点（重放时实时查得，非录制坐标）（D11）。
 - [x] 参数替换规则（D12）：整段或子串均替换；多次出现全部替换；互相包含先替换长的；两参数值相同 → 编译报错；声明了但未出现 → 警告并移除该参数。
 
+**冒烟发现（2026-11-30，待定）**
+- [ ] 元素有 `set_value` 动作 → 打字可改为直接写值（无需焦点/点击），取代 D13「先点再打字」？
+- [ ] 替换型输入框（如文件名）`value_contains` 会放过「路径接在旧值后面」的错误 → 需 `value_equals`。
+- [ ] 复杂窗口快照 0.3–0.4 s（另存为 96 元素），每步检查成本高于 D1 估计。
+- [ ] launch 改写需识别「开始菜单搜索」和「Win+R」两种打开方式。
+
 **实现中验证**
 
 - [ ] 每步检查的实际耗时需在 Week 2 实测（复杂窗口如 Explorer 的 UIA 树可能远大于计算器）。
-- [x] 作用于焦点的动作（打字、快捷键）可能无目标元素 → 用 `focused` 检查（D4 已定）。
+- [x] 作用于焦点的动作（打字、快捷键）可能无目标元素 → 打字前插入点击 + `value_contains`（D13，原 `focused` 方案取消）。
 - [ ] 坐标取到的元素可能过细（如按钮内的文字子元素），需上溯到可点击祖先——实现时验证。
 - [x] 最后一步没有「下一步」→ 加入 `file_exists` / `file_absent` 受控检查（D8）。
 - [ ] 应用自带的状态记忆（如 Notepad 会话恢复）指纹查不出 → 只能由调用方 setup 关闭/清理。
@@ -183,3 +190,4 @@ replay(skill, params, confirm):
 | D10 | 带录制器每任务重跑冷启动 3 次，选最干净一次编译 + 人工审 | 「B」 | 单次轨迹波动大，人工清理易错 |
 | D11 | 重放执行用 Cua Driver，invoke 不支持时点元素当前中心 | 「B」 | 原则 3；后台运行是 demo 卖点；不盲点 |
 | D12 | 参数替换规则：全部替换、长者优先、同值报错、未出现则警告移除 | 「可以」 | 有歧义不猜 |
+| D13 | 只用 Cua Driver：去掉 AutomationId 级与 `focused` 检查；打字前先点目标；等待用 `verify_state` | 「A」 | Cua Driver 无 AutomationId/焦点；单一接口写得快；`uiautomation` 补强留简历版 |

@@ -68,8 +68,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 验证期 · Week 1 ✅ → Week 2 |
 | **Overall** | 文档 3/3 ✅ · 验证期 Week 1 ✅ · 简历版 0% · 用户版 0% · 已花 API ≈ $2.2 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-11-30 · 设计 v1 定稿（D1–D12），实现前缺口全部解决 |
-| **Next Action** | 写录制器（UIA 捕获）→ 每任务带录制重跑冷启动 3 次（≈$1.1）；并行约访谈 |
+| **Last Activity** | 2026-11-30 · 录制器 Haiku 冒烟通过（T1 PASS，捕获正常） |
+| **Next Action** | Sonnet ×3 带录制：`bench.py --model claude-sonnet-5-5 --trials 3 --record`（≈$1.1）；并行约访谈 |
 
 ---
 
@@ -93,7 +93,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 **Week 2 — 最小重放 + 访谈**
 - [/] 设计文档：技能格式 + 重放算法（Haichuan 写）→ `docs/DESIGN_SKILL_REPLAY.md` — v1 D1–D12 ✅，Haichuan 已通读；口头检查（3 题）待补后勾选
-- [ ] 录制：从冷启动轨迹提取步骤 + UIA 目标
+- [/] 录制：从冷启动轨迹提取步骤 + UIA 目标 — `reflex/recorder.py` + `bench.py --record`；Haiku 冒烟 ✅，待 Sonnet ×3
 - [ ] 编译：参数化 + pre/post 谓词
 - [ ] 带检查重放：逐步校验，失败即停
 - [ ] 3 个任务热重放各 5 次，对比冷启动
@@ -105,6 +105,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [ ] 技能存储与匹配（SQLite）
 - [ ] 副作用动作安全检查（含副作用级别自动识别）
 - [ ] 参数扩展：点按钮输入改写为键盘输入（T3 算式可参数化）
+- [ ] 定位补强：接入 `uiautomation` 读 AutomationId + 焦点（D13 方案 B）
 - [ ] 超时自适应：按重放实测等待时间 ×3 设置
 - [ ] 循环步骤 `for_each`（文件数可变，可推到用户版）
 - [ ] 扰动测试（弹窗、窗口移位、参数变化）
@@ -126,6 +127,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 任务 | 模式 | 次数 | 成功 | 平均耗时 | 模型调用 | 成本 | 备注 |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | T1 Notepad 保存 | cold-rec（Haiku）录制冒烟 | 1 | 1 | 31.5 s | 7 | $0.0033 | 含捕获开销，不计入基线；record.jsonl 29 行 |
 | 2026-11-30 | T1 Notepad 保存 | **cold（Sonnet）基线 v2 · 正式** | 3 | 3 | 均 83.4 s / 中 79.3 s | 13.0 | $0.104 | 截图前等 0.5s |
 | 2026-11-30 | T2 Explorer 改名移动 | **cold（Sonnet）基线 v2 · 正式** | 3 | 3 | 均 121.4 s / 中 120.7 s | 16.3 | $0.133 | 区间 78–165 s，波动大 |
 | 2026-11-30 | T3 计算器→Notepad | **cold（Sonnet）基线 v2 · 正式** | 3 | 3 | 均 130.7 s / 中 123.0 s | 17.3 | $0.122 | 合计 $1.08 |
@@ -160,6 +162,21 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-11-30 (12:15) — 录制器 Haiku 冒烟：T1 PASS
+- **做了什么**：`bench.py --model claude-haiku-5-5 --tasks T1 --trials 1 --record`。
+- **验证**：PASS 31.5s / 7 次 / $0.0033；`record.jsonl` 29 行。Cua `window_id` = HWND（全部 hwnd 匹配）；元素 frame 是屏幕坐标；Notepad 编辑区、另存为文件名框、OK 按钮均捕获到且同名同类型唯一（dup=1）；打字后能定位文字进入的框。
+- **发现**：(1) 元素自带 `set_value` 动作 → 重放可直接写值，不需要焦点也不用先点击，比 D13「先点再打字」更稳，待定；(2) agent 三连击没选中文件名，路径接在默认名后面 → 报错 → 重来：典型脏轨迹，印证 D10；(3) 这种错误下 `value_contains(path)` 仍成立 → 文件名框应改用「值等于」检查；(4) 另存为窗口 96 个元素，单次快照 0.3–0.4 s，比计算器（96 ms）慢 3–4 倍，影响 D1 的耗时估计；(5) Haiku 走开始菜单搜索而非 Win+R，launch 改写需覆盖两种路径。
+- **下一步**：Sonnet × 3 带录制。
+- **谁写的**：Haichuan 实跑，Claude 分析。
+
+### 2026-11-30 (12:20) — 录制器初版 + D13
+- **发现**：Cua Driver 0.58.1 元素只有 role/label/value/frame/父子关系，**无 AutomationId、无焦点**；动作只能指定到窗口。
+- **决策**：D13 只用 Cua Driver——D2 去掉 AutomationId 级；`focused` 暂缓，打字前插入点击 + `value_contains` 兜底；等待用 `verify_state`。`uiautomation` 补强列入简历版。
+- **做了什么**：`reflex/recorder.py`（`RecordingComputer`：点击前取点下元素 + 祖先路径 + 窗口；打字后找值含输入文字的元素；按键记前台窗口；写 `record.jsonl`，捕获出错不影响运行）；`bench.py --record`（mode=cold-rec，单独 CSV）。
+- **验证**：仅语法编译通过；未在 Windows 实跑。未确认：Cua window_id 是否等于 HWND、frame 是屏幕还是窗口坐标（两种都试并记录）。
+- **下一步**：Haiku 冒烟 T1 × 1 检查 record.jsonl；通过后 Sonnet × 3。
+- **谁写的**：Haichuan 决策，Claude 写代码。
 
 ### 2026-11-30 (12:02) — 设计 v1：实现前 4 个缺口定稿（D10–D12）
 - **决策**：D10 带录制器每任务重跑冷启动 3 次，选最干净一次编译 + 人工审；D11 重放执行用 Cua Driver（后台），invoke 不支持时点元素当前中心；D12 参数替换规则（长者优先、同值报错、未出现则警告移除）。

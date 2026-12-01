@@ -12,6 +12,7 @@ Rules implemented (decision ids from the design doc):
   - manual clean-up is explicit and reproducible: --drop <seq,...>                       (D10)
   - last step inside a dialog also waits for the dialog to close (window_gone)           (D28)
   - a typed number seen on screen -> `read` step + {$var} (spec found by --probe-reads)  (D37)
+  - foreground keyboard steps -> background routes (reflex/background.py)             (D39-D41)
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import background as bg_mod
 from . import reads as reads_mod
 
 SKIP = {"screenshot", "wait", "zoom", "mouse_move", "cursor_position"}
@@ -150,7 +152,7 @@ def _sub(s: str | None, order: list[tuple[str, str]], used: set[str]) -> str | N
 # ---------------- main ----------------
 def compile_record(record_path: Path, skill_id: str, params: dict[str, str], drop: set[int] = frozenset(),
                    irreversible: set[int] = frozenset(), final_post: list[dict] | None = None,
-                   reads: list[dict[str, Any]] | None = None,
+                   reads: list[dict[str, Any]] | None = None, background: bool = True,
                    ) -> tuple[dict[str, Any], list[str]]:
     recs = [json.loads(l) for l in record_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     recs = [r for r in recs if r["name"] not in SKIP and r["seq"] not in drop
@@ -268,6 +270,11 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         notes.append(f"WARNING param {k!r} never appears in values or labels -> removed")
     out_params = {k: "str" for k in params if k not in unused}
 
+    # 3a) D39-D41: foreground keyboard steps -> background routes (menu / command-bar clicks,
+    #     window-level single keys, set_value into the rename box, calculator keypad)
+    if background:
+        steps = bg_mod.rewrite(steps, notes)
+
     # 3b) D37: typed numbers that came off the screen -> read step + {$var}
     if reads:
         steps = reads_mod.insert(steps, reads, notes)
@@ -277,7 +284,11 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         s["pre"] = [{"exists": "@target"}] if s.get("target") else []
         nxt = steps[k + 1] if k + 1 < len(steps) else None
         post: list[dict[str, Any]] = []
-        if s["action"] == "set_value":
+        if s["action"] == "set_value" and s.get("rename_box"):
+            # D19: the rename box is named after its text -> after the write it is found by the new name
+            post.append({"exists": {**s["target"], "label": s["value"],
+                                    "path": [{"role": s["target"]["role"], "label": s["value"]}]}})
+        elif s["action"] == "set_value":
             post.append({"value_equals": ["@target", s["value"]]})
         if s["action"] == "launch" and s.get("args") and s["value"] == "explorer.exe":
             post.append({"folder_open": s["args"][0]})  # D17: wait for the folder window itself
@@ -291,7 +302,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             post.append({"exists": steps[k + 2]["target"]})
         if not nxt and final_post:
             post.extend(final_post)
-        s["post"] = post
+        s["post"] = [c for i, c in enumerate(post) if c not in post[:i]]  # same check twice = 2 snapshots
         if s["action"] == "launch":
             s["timeout_ms"] = 10000
         elif nxt and nxt.get("target") and s.get("target") and \
@@ -299,10 +310,10 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             s["timeout_ms"] = 5000
         else:
             s["timeout_ms"] = 3000
-        if set(s["src_seq"]) & set(irreversible) and s["action"] not in {"set_value", "type_text", "read"}:
+        if set(s["src_seq"]) & set(irreversible) and s["action"] not in {"set_value", "type_text", "read", "keypad"}:
             s["side_effect"] = "irreversible"
         else:
-            s["side_effect"] = "reversible" if s["action"] in {"set_value", "type_text"} else "none"
+            s["side_effect"] = "reversible" if s["action"] in {"set_value", "type_text", "keypad"} else "none"
 
     add_dialog_gone(steps)
 
@@ -336,10 +347,14 @@ def add_dialog_gone(steps: list[dict[str, Any]]) -> list[str]:
     """D28: the last step done inside a dialog must also see the dialog close.
     A dialog = a window title of an app that is not the first title seen for that app.
     Without it T1's final Enter passed on file_exists alone while a 'replace?' dialog sat open.
-    Steps without a title inherit the previous step's title (same app). Idempotent."""
+    Steps without a title inherit the previous step's title (same app). Idempotent.
+    The first title seen right after a launch is a main window too (T2's second Explorer window is
+    not a dialog: a window_gone on it would fail every replay)."""
     first: dict[str, str] = {}
+    mains: dict[str, set[str]] = {}
     titles: list[str | None] = []
     prev_t, prev_app = None, None
+    after_launch = False
     for s in steps:
         t, app = _title(s), _app(s)
         if t is None and s["action"] != "launch" and app and app == prev_app:
@@ -347,11 +362,17 @@ def add_dialog_gone(steps: list[dict[str, Any]]) -> list[str]:
         titles.append(t)
         if t and app and app not in first:
             first[app] = t
+        if t and app and after_launch:
+            mains.setdefault(app, set()).add(t)
+        if s["action"] == "launch":
+            after_launch = True
+        elif t:
+            after_launch = False
         prev_t, prev_app = (t, app) if s["action"] != "launch" else (None, None)
     added = []
     for k, s in enumerate(steps):
         t, app = titles[k], _app(s)
-        if not t or not app or first.get(app) == t:
+        if not t or not app or first.get(app) == t or t in mains.get(app, ()):
             continue
         nxt_t = titles[k + 1] if k + 1 < len(steps) else None
         if nxt_t == t:
@@ -373,6 +394,7 @@ def describe(skill: dict[str, Any]) -> str:
         if s["action"] == "read":
             val = "-> {" + reads_mod.VAR_PREFIX + s["var"] + "}"
         val = (val[:40] + "…") if isinstance(val, str) and len(val) > 40 else val
-        rows.append(f"{k:>2}  seq{str(s['src_seq']):<14} {s['action']:<10} {what}"
+        act = s["action"] + ("·bg" if s.get("bg") else "")
+        rows.append(f"{k:>2}  seq{str(s['src_seq']):<14} {act:<10} {what}"
                     f"{'  = ' + repr(val) if val else ''}  [{s['side_effect']}, {s['timeout_ms']}ms]")
     return "\n".join(rows)

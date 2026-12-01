@@ -398,6 +398,58 @@ class Probe:
                  lambda: all((self.archive / f).exists() for f in moved), EXPL, 4,
                  note=f"moving {moved}", diag=lambda: self.labels(aw()))
 
+    def select_probes(self) -> None:
+        """Run 5 (T2 compile verify): a background element click on a ListItem is a UIA *Invoke* =
+        open the file (scan_001.pdf opened in Chrome). Which background route only SELECTS it?"""
+        print("Explorer select without opening (T2: click ListItem before 重命名)")
+
+        def try_route(name: str, action: Callable[[], tuple[bool, str]], diag=None) -> None:
+            self.explorer()
+            seen = self.run(name, action, lambda: self.selected([FILES[0]]), EXPL, diag=diag)
+            time.sleep(1.5)
+            opened = bench.running("notepad.exe")  # .txt opens in Notepad
+            row = self.rows[-1]
+            row["worked"] = seen and not opened
+            row["note"] = (row.get("note", "") + f" opened_file={opened}").strip()
+            print(f"        -> selected={seen} opened_file={opened} => {'OK' if row['worked'] else 'NO'}")
+
+        def children():
+            hit = self.item()
+            if not hit:
+                return []
+            w, it = hit
+            return [e for e in self.rp._snapshot(w) if e.parent_index == it.element_index]
+
+        def child_click():
+            kids = children()
+            desc = ", ".join(f"{e.role}:{e.label}" for e in kids)
+            print(f"        S2 children of {FILES[0]}: {desc}")
+            k = next((e for e in kids if e.role in ("Edit", "Text") and e.element_token), None)
+            if not k:
+                return False, f"no Edit/Text child ({desc})"
+            w = self.win_in()
+            return self.click(lambda: (w, k))
+
+        def right_then_escape():
+            hit = self.item()
+            if not hit:
+                return False, "element not found"
+            ok, txt = self.tool("click", element_token=hit[1].element_token, button="right", delivery_mode="background")
+            time.sleep(0.5)
+            self.key_win(self.win_in(), "escape")
+            return ok, txt
+
+        def type_ahead():
+            w = self.win_in()
+            return self.tool("type_text", pid=w.pid, window_id=w.window_id, text="p1", delivery_mode="background")
+
+        try_route("S0 element click (today = Invoke?)", lambda: self.click(self.item))
+        try_route("S1 click action=select", lambda: self.tool("click", element_token=self.item()[1].element_token,
+                                                              action="select", delivery_mode="background"))
+        try_route("S2 click a child cell (PostMessage fallback)", child_click)
+        try_route("S3 right-click + escape", right_then_escape)
+        try_route("S4 type-ahead 'p1' (window-level type_text)", type_ahead)
+
     def calc_probes(self) -> None:
         print("Calculator (T3: typing digits)")
         btn = lambda lbl: (lambda: self.find("Button", lbl, CALC))  # noqa: E731
@@ -424,7 +476,7 @@ def main() -> None:
     import argparse
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["notepad", "explorer", "calc"])
+    ap.add_argument("--only", choices=["notepad", "explorer", "calc", "select"])
     a = ap.parse_args()
     if bench.running("notepad.exe"):
         sys.exit("Notepad is open. Close it yourself first (the probe closes Notepad).")
@@ -432,9 +484,10 @@ def main() -> None:
     out = Path("runs") / f"probe_bg_{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.parent.mkdir(exist_ok=True)
     try:
-        groups = {"notepad": p.notepad_probes, "explorer": p.explorer_probes, "calc": p.calc_probes}
+        groups = {"notepad": p.notepad_probes, "explorer": p.explorer_probes, "calc": p.calc_probes,
+                  "select": p.select_probes}
         for name, group in groups.items():
-            if a.only and name != a.only:
+            if (a.only and name != a.only) or (not a.only and name == "select"):
                 continue
             try:
                 group()

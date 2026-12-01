@@ -93,17 +93,26 @@ class Calc:
         return f"Display is {int(self.cur):,}"
 
 
+DIGITS = dict(zip(["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"], "0123456789"))
+
+
 class FakeUI:
+    """Calculator + Notepad driven only through the replay engine's lowest driver calls, so the real
+    act() runs: keypad (D40), menu clicks for Ctrl+S and the background Return (D39), read (D37)."""
+
     def __init__(self, path: Path):
         self.path, self.calc, self.windows, self.doc, self.fname = path, None, [], "", ""
+        self.menu_open = False
         self.display = None  # force a display text (error message)
 
     def elements(self, title):
         if title == "Calculator":
-            spec_ = [("Group", "Display", None), ("Text", self.display or self.calc.label(), 0), ("Button", "Clear", None),
-                     ("Button", "Multiply by", None), ("Button", "Equals", None)]
+            spec_ = [("Group", "Display", None), ("Text", self.display or self.calc.label(), 0),
+                     ("Button", "Clear", None), ("Button", "Multiply by", None), ("Button", "Plus", None),
+                     ("Button", "Equals", None)] + [("Button", n, None) for n in DIGITS]
         elif title == "Untitled - Notepad":
-            spec_ = [("Document", "Text editor", None)]
+            spec_ = [("Document", "Text editor", None), ("MenuItem", "File", None)] + \
+                    ([("MenuItem", "Save", None), ("MenuItem", "Save as", None)] if self.menu_open else [])
         elif title == "Save as":
             spec_ = [("Edit", "File name:", None), ("Button", "Save", None)]
         else:
@@ -113,30 +122,40 @@ class FakeUI:
                    element_token=f"{title}/{i}", frame=NS(x=0, y=0, w=10, h=10))
                 for i, (r, l, par) in enumerate(spec_)]
 
-    def act(self, step):
-        a, t = step["action"], step.get("target") or {}
-        if a == "launch" and step["value"] == "calc.exe":
+    def launch(self, exe):
+        if exe == "calc.exe":
             self.calc = self.calc or Calc()
             self.windows.append(("Calculator", "ApplicationFrameHost.exe"))
-        elif a == "launch" and step["value"] == "notepad.exe":
+        elif exe == "notepad.exe":
             self.windows.insert(0, ("Untitled - Notepad", "Notepad.exe"))
-        elif a == "click" and t.get("window_app") == "ApplicationFrameHost.exe":
-            {"Clear": lambda: setattr(self, "calc", Calc()), "Multiply by": lambda: self.calc.press("*"),
-             "Equals": lambda: self.calc.press("=")}[t["label"]]()
-        elif a == "type_text" and step.get("window_app") == "ApplicationFrameHost.exe":
-            for ch in step["value"]:
-                self.calc.press(ch)
-        elif a == "set_value" and t["label"] == "Text editor":
-            self.doc = step["value"]
-        elif a == "set_value" and t["label"] == "File name:":
-            self.fname = step["value"]
-        elif a == "key" and step["value"].lower() == "ctrl+s":
-            self.windows.insert(0, ("Save as", "Notepad.exe"))
-        elif a == "key" and step["value"].lower() == "return":
-            Path(self.fname).write_text(self.doc)
-            self.windows.remove(("Save as", "Notepad.exe"))
         else:
-            raise AssertionError(f"unexpected action {step}")
+            raise AssertionError(exe)
+
+    def click(self, title, label):
+        if title == "Calculator":
+            ops = {"Clear": lambda: setattr(self, "calc", Calc()), "Multiply by": lambda: self.calc.press("*"),
+                   "Plus": lambda: self.calc.press("+"), "Equals": lambda: self.calc.press("=")}
+            (ops.get(label) or (lambda: self.calc.press(DIGITS[label])))()
+        elif label == "File":
+            self.menu_open = True
+        elif label == "Save" and self.menu_open:
+            self.menu_open = False
+            self.windows.insert(0, ("Save as", "Notepad.exe"))
+        else:
+            raise AssertionError(f"unexpected click {title} {label}")
+
+    def set_value(self, label, value):
+        if label == "Text editor":
+            self.doc = value
+        elif label == "File name:":
+            self.fname = value
+        else:
+            raise AssertionError(label)
+
+    def key(self, title, key):
+        assert (title, key) == ("Save as", "return"), (title, key)
+        Path(self.fname).write_text(self.doc)
+        self.windows.remove(("Save as", "Notepad.exe"))
 
 
 class FakeReplayer(Replayer):
@@ -152,10 +171,23 @@ class FakeReplayer(Replayer):
     def _snapshot(self, w):
         return self.ui.elements(w.title)
 
-    def act(self, step):
-        if step["action"] == "read":
-            return Replayer.act(self, step)  # the real read path (no Cua call in it)
-        self.ui.act(step)
+    def _launch(self, step):
+        self.ui.launch(step["value"])
+
+    def _bg_click(self, w, e, step):
+        self.ui.click(w.title, e.label)
+
+    def _set_value(self, w, e, value):
+        self.ui.set_value(e.label, value)
+
+    def _bg_key(self, w, key):
+        self.ui.key(w.title, key)
+
+    def _foreground_keys(self, w, keys):
+        raise AssertionError(f"foreground keys {keys} - every T3 step should be background (D39/D40)")
+
+    def _foreground_paste(self, w, text):
+        raise AssertionError(f"foreground paste {text!r}")
 
     def _front_after_launch(self, rest, rec):
         pass
@@ -249,6 +281,7 @@ def test_replay_types_what_the_calculator_shows(tmp_path, a, b, c, want):
     assert r.ok, r.error
     assert (tmp_path / "result.txt").read_text() == want
     assert [t["read"] for t in r.step_times if "read" in t] == [want]
+    assert not any(t.get("fallback") for t in r.step_times)  # no foreground step left (D39 / D40)
 
 
 def test_without_read_the_literal_is_typed(tmp_path):

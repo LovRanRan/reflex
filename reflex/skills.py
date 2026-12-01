@@ -40,6 +40,14 @@ def load(skills_dir: Path, skill_id: str) -> tuple[dict[str, Any], Path, bool]:
     return json.loads(pick[2].read_text(encoding="utf-8")), pick[2], pick[1]
 
 
+def latest(skills_dir: Path, skill_id: str) -> tuple[dict[str, Any], Path]:
+    """The newest promoted version (candidates ignored)."""
+    vs = [v for v in _versions(skills_dir, skill_id) if not v[1]]
+    if not vs:
+        raise FileNotFoundError(f"no promoted skill {skill_id!r} in {skills_dir}")
+    return json.loads(vs[-1][2].read_text(encoding="utf-8")), vs[-1][2]
+
+
 def write_candidate(skill: dict[str, Any], steps: list[dict[str, Any]], repaired: dict[str, Any],
                     skills_dir: Path) -> Path:
     """Write the repaired steps as version n+1 candidate (n = highest version on disk)."""

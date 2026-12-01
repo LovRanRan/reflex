@@ -40,6 +40,12 @@ if sys.platform == "win32":  # element frames are physical pixels; match them fo
 POLL_S = 0.1
 _PG_KEYS = {"return": "enter", "escape": "esc", "win": "win", "ctrl": "ctrl", "alt": "alt", "shift": "shift"}          # D5: poll every 100 ms (a snapshot itself takes ~0.1-0.4 s)
 SKIP_TITLES = {"", "program manager"}
+# Explorer's command-bar names carry invisible zero-width spaces ('重命名\u200b\u200b', ③b T2 verify)
+_ZW = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
+
+
+def label_eq(got: str | None, want: str | None) -> bool:
+    return _ZW.sub("", got or "") == _ZW.sub("", want or "")
 
 
 class StepFailed(Exception):
@@ -153,7 +159,7 @@ class Replayer:
     def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
         for w in self._app_windows(target.get("window_app")):
             els = self._snapshot(w)
-            same = reads.glob_match if target.get("glob") else (lambda got, want: got == want)
+            same = (lambda got, want: reads.glob_match(_ZW.sub("", got or ""), want)) if target.get("glob") else label_eq
             # label None = any label (used for boxes whose name changes, e.g. Explorer rename box)
             hits = [e for e in els if e.role == target["role"]
                     and (target["label"] is None or same(e.label, target["label"]))]
@@ -170,6 +176,8 @@ class Replayer:
             narrowed = [e for e in hits if path_ok(e)] if want else []
             if len(narrowed) == 1:
                 return w, narrowed[0]
+            if want and not narrowed:
+                continue  # several of that role + label, none under the wanted parents: not here (yet)
             raise StepFailed("find", f"{len(hits)} matches for {target['role']} {target['label']!r} "
                                      f"in '{w.title}' ({len(narrowed)} after path)",
                              {"matches": len(hits), "after_path": len(narrowed)})
@@ -309,47 +317,108 @@ class Replayer:
             raise StepFailed("act", f"read: {text!r} is not a number")
         self.last_read = v
 
-    def act(self, step: dict[str, Any]) -> None:
-        if step["action"] == "read":
-            return self._read(step)
-        from cua_driver import (ActionTarget, ClickButton, ClickInput, ClickPosition,
-                                InputDeliveryMode)
+    # ---------------- driver calls (overridden by the offline tests) ----------------
+    def _launch(self, step: dict[str, Any]) -> None:
+        subprocess.Popen([step["value"], *step.get("args", [])])
 
+    def _bg_click(self, w: Any, e: Any, step: dict[str, Any]) -> None:
+        from cua_driver import ActionTarget, ClickButton, ClickInput, ClickPosition, InputDeliveryMode
+
+        self._ok(self._run(self.d.click(ClickInput(
+            target=ActionTarget.WINDOW(pid=w.pid, window_id=w.window_id),
+            position=ClickPosition.ELEMENT(element_token=e.element_token),
+            delivery_mode=InputDeliveryMode.BACKGROUND, session=None,
+            button=ClickButton.RIGHT if step.get("button") == "right" else ClickButton.LEFT,
+            count=step.get("count", 1)))), "click")
+
+    def _set_value(self, w: Any, e: Any, value: str) -> None:
+        self._ok(self._run(self.d.call_tool("set_value", json.dumps(
+            {"pid": w.pid, "window_id": w.window_id, "element_token": e.element_token, "value": value}))),
+            "set_value")
+
+    def _bg_key(self, w: Any, key: str) -> None:
+        """D39: one key, no modifiers, posted to this window (PostMessage) - the window is not
+        activated; the key goes to whatever the app itself focused (dialog file name, rename box)."""
+        self._ok(self._run(self.d.call_tool("press_key", json.dumps(
+            {"pid": w.pid, "window_id": w.window_id, "key": key, "delivery_mode": "background"}))), "press_key")
+
+    @staticmethod
+    def _stale(x: Any) -> bool:
+        return "stale" in str(x).lower()
+
+    def _key_window(self, step: dict[str, Any]) -> Any:
+        """The recorded window of the app (e.g. 'Save as'), else its front-most window."""
+        wins = self._app_windows(step.get("window_app"))
+        title = (step.get("window_title") or "").strip().lower()
+        pick = next((w for w in wins if (w.title or "").strip().lower() == title), None) if title else None
+        if pick is None and not wins:
+            raise StepFailed("act", f"no window for app {step.get('window_app')!r}")
+        return pick or wins[0]
+
+    def _keypad(self, step: dict[str, Any]) -> None:
+        """D40: type by clicking one button per character (Calculator ignores background keys).
+        One snapshot, then the clicks: element tokens stay valid until the next snapshot."""
+        labels = []
+        for ch in step["value"]:
+            if ch not in step["keys"]:
+                raise StepFailed("act", f"keypad: no button for {ch!r}")
+            labels.append(step["keys"][ch])
+        title = step.get("window_title")
+        wins = self._app_windows(step.get("window_app"))
+        wins = [w for w in wins if not title or (w.title or "") == title] or wins
+        for w in wins:
+            by: dict[str, list[Any]] = {}
+            for e in self._snapshot(w):
+                if e.role == "Button" and e.label:
+                    by.setdefault(_ZW.sub("", e.label), []).append(e)
+            if all(len(by.get(lb, [])) == 1 for lb in set(labels)):
+                self._cache.clear()  # this snapshot made older tokens of the app stale
+                for lb in labels:
+                    self._bg_click(w, by[lb][0], {"count": 1})
+                return
+        raise StepFailed("act", f"keypad: buttons {sorted(set(labels))} not found exactly once")
+
+    def act(self, step: dict[str, Any]) -> None:
         a = step["action"]
+        if a == "read":
+            return self._read(step)
         if a == "launch":
-            subprocess.Popen([step["value"], *step.get("args", [])])
+            self._launch(step)
+            return
+        if a == "keypad":
+            self._keypad(step)
             return
         if a in ("click", "set_value"):
-            hit = self.find(step["target"], reuse=True)
-            if not hit:
-                raise StepFailed("act", "target vanished between pre-check and action")
-            w, e = hit
-            if a == "click" and step.get("focus"):
-                # D21 corollary: a click that hands over to keyboard steps must move keyboard focus;
-                # a background UIA click only selects (Explorer kept focus in the folder tree,
-                # so F2 never opened the file's rename box) -> real click at the element's
-                # CURRENT centre (read just now, never a recorded coordinate - D11)
-                import pyautogui
+            for attempt in (0, 1):
+                hit = self.find(step["target"], reuse=attempt == 0)
+                if not hit:
+                    raise StepFailed("act", "target vanished between pre-check and action")
+                w, e = hit
+                if a == "click" and step.get("focus"):
+                    # D21 corollary: a click that hands over to FOREGROUND keyboard steps must move
+                    # keyboard focus; a background UIA click only selects (Explorer kept focus in the
+                    # folder tree, so F2 never opened the file's rename box) -> real click at the
+                    # element's CURRENT centre (read just now, never a recorded coordinate - D11)
+                    import pyautogui
 
-                fr = e.frame
-                self._bring_front(w)
-                self.fallbacks += 1
-                pyautogui.click(int(fr.x + fr.w / 2), int(fr.y + fr.h / 2),
-                                clicks=step.get("count", 1),
-                                button="right" if step.get("button") == "right" else "left")
-                return
-            if a == "click":
-                self._ok(self._run(self.d.click(ClickInput(
-                    target=ActionTarget.WINDOW(pid=w.pid, window_id=w.window_id),
-                    position=ClickPosition.ELEMENT(element_token=e.element_token),
-                    delivery_mode=InputDeliveryMode.BACKGROUND, session=None,
-                    button=ClickButton.RIGHT if step.get("button") == "right" else ClickButton.LEFT,
-                    count=step.get("count", 1)))), "click")
-            else:
-                self._ok(self._run(self.d.call_tool("set_value", json.dumps(
-                    {"pid": w.pid, "window_id": w.window_id, "element_token": e.element_token,
-                     "value": step["value"]}))), "set_value")
-            return
+                    fr = e.frame
+                    self._bring_front(w)
+                    self.fallbacks += 1
+                    pyautogui.click(int(fr.x + fr.w / 2), int(fr.y + fr.h / 2),
+                                    clicks=step.get("count", 1),
+                                    button="right" if step.get("button") == "right" else "left")
+                    return
+                try:
+                    if a == "click":
+                        self._bg_click(w, e, step)
+                    else:
+                        self._set_value(w, e, step["value"])
+                    return
+                except Exception as ex:  # a token is bound to the app's latest snapshot -> re-find once
+                    if attempt == 0 and self._stale(ex):
+                        self._cache.clear()
+                        continue
+                    raise
         if a == "type_text":
             # D21 (was D20): window-level typing goes to "whatever has focus", which only the foreground
             # knows reliably (background text landed in Explorer's file list, not the rename box)
@@ -358,12 +427,15 @@ class Replayer:
             self._foreground_paste(w, step["value"])
             return
         if a == "key":
-            # D21: keyboard input depends on focus, which Cua can neither see nor set (D13) ->
-            # every key goes foreground. Background keys failed 4 ways in T2 (ignored Return,
-            # dropped Ctrl, misplaced text, flaky F2).
-            _, w = self._window_target(step.get("window_app"))
             keys = [{"enter": "return", "super": "win", "control": "ctrl", "esc": "escape"}
                     .get(k.strip().lower(), k.strip().lower()) for k in step["value"].split("+")]
+            if step.get("bg") and len(keys) == 1:
+                self._bg_key(self._key_window(step), keys[0])  # D39
+                return
+            # D21: keyboard input depends on focus, which Cua can neither see nor set (D13) ->
+            # keys without a background route go foreground. Background keys failed 4 ways in T2
+            # (ignored Return, dropped Ctrl, misplaced text, flaky F2) before §11 mapped them.
+            _, w = self._window_target(step.get("window_app"))
             self.fallbacks += 1
             self._foreground_keys(w, keys)
             return
@@ -395,7 +467,7 @@ class Replayer:
             while k < len(steps):
                 s = substitute(steps[k], params)
                 nxt = steps[k + 1] if k + 1 < len(steps) else None
-                if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text"):
+                if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text") and not nxt.get("bg"):
                     s["focus"] = True
                 tgt, to = s.get("target"), s.get("timeout_ms", 3000) / 1000
                 rec: dict[str, Any] = {"step": k, "action": s["action"]}

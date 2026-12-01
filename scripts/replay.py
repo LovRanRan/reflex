@@ -47,16 +47,17 @@ def _relabel(x, old: str, new: str):
 
 
 def prepare_scenario(scenario: str, skill_id: str, src: Path, dst: Path, learn: bool = True) -> None:
-    """Fresh skill folder for one trial: a copy of v1 (+ its timeout stats, §9), mutated for 'rename'."""
+    """Fresh skill folder for one trial: a copy of the newest promoted version (+ its timeout stats,
+    §9), mutated for 'rename'. (Was always v1 until ③b compiled background versions.)"""
     if dst.exists():
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
-    s = json.loads((src / f"{skill_id}.v1.json").read_text(encoding="utf-8"))
+    s, spath = store.latest(src, skill_id)
     if scenario == "rename":
         s = _relabel(s, RENAME_FROM, RENAME_TO)
-    (dst / f"{skill_id}.v1.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
-    st = src / ".stats" / f"{skill_id}.v1.json"
-    if learn and st.exists():  # same v1 steps -> same history; the mutation is what the UI changed
+    (dst / spath.name).write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
+    st = src / ".stats" / spath.name
+    if learn and st.exists():  # same steps -> same history; the mutation is what the UI changed
         (dst / ".stats").mkdir()
         shutil.copy(st, dst / ".stats" / st.name)
 

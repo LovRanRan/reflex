@@ -109,7 +109,28 @@ def t2_check() -> tuple[bool, str]:
 
 
 # ---------------- T3: Calculator -> Notepad ----------------
-T3_EXPR, T3_EXPECTED = "(123 + 456) * 7", "4053"
+# (a + b) * c with params a, b, c (D36). The defaults are the recorded values (cold baseline + compile).
+T3_DEFAULT = ("123", "456", "7")
+_t3 = list(T3_DEFAULT)
+
+
+def t3_use(a: int | str, b: int | str, c: int | str) -> None:
+    """Pick the operands for the next T3 run (prompt, check and skill params follow)."""
+    _t3[:] = [str(int(a)), str(int(b)), str(int(c))]
+
+
+def t3_args() -> tuple[str, str, str]:
+    return _t3[0], _t3[1], _t3[2]
+
+
+def t3_expr() -> str:
+    a, b, c = _t3
+    return f"({a} + {b}) * {c}"
+
+
+def t3_expected() -> str:
+    a, b, c = map(int, _t3)
+    return str((a + b) * c)
 
 
 def t3_setup() -> None:
@@ -119,7 +140,7 @@ def t3_setup() -> None:
 
 def t3_prompt() -> str:
     return (
-        f"Open the Windows Calculator app and compute {T3_EXPR} with it. Then open Notepad, put "
+        f"Open the Windows Calculator app and compute {t3_expr()} with it. Then open Notepad, put "
         f"only the numeric result in it, and save the file as {sandbox() / 'result.txt'}. "
         "Do not use a terminal."
     )
@@ -130,7 +151,8 @@ def t3_check() -> tuple[bool, str]:
     if not f.exists():
         return False, "result.txt not found"
     got = f.read_text(encoding="utf-8-sig", errors="replace").strip().replace(",", "")
-    return (got == T3_EXPECTED), ("ok" if got == T3_EXPECTED else f"got {got[:40]!r}")
+    want = t3_expected()
+    return (got == want), ("ok" if got == want else f"got {got[:40]!r}, want {want}")
 
 
 TASKS: dict[str, Task] = {
@@ -182,6 +204,7 @@ def skill_preset(tid: str) -> dict:
                           **{f"old{i + 1}": v for i, v in enumerate(t2_old)},
                           **{f"new{i + 1}": v for i, v in enumerate(t2_new)}},
                "final_post": [{"file_exists": "{dst_dir}\\{new3}"}]},
-        "T3": {"id": "calc_to_notepad", "params": {"path": str(sb / "result.txt")},
+        "T3": {"id": "calc_to_notepad",
+               "params": {"path": str(sb / "result.txt"), **dict(zip("abc", t3_args()))},  # D36
                "final_post": [{"file_updated": "{path}"}]},
     }[tid]

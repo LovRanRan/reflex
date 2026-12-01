@@ -5,6 +5,7 @@ Examples (from D:\\Reflex, venv active; close Notepad first):
   python scripts\\replay.py --tasks T1,T2,T3 --trials 5            # warm numbers (pure replay)
   python scripts\\replay.py --tasks T1 --trials 3 --scenario rename # fallback test, D26
   python scripts\\replay.py --tasks T1 --trials 3 --scenario exists # fallback test, D26
+  python scripts\\replay.py --tasks T3 --trials 3 --t3 1,2,3 --t3 999,1,12   # new operands, D38
 
 Skills: the newest candidate (skills/<id>.v<n>.candidate.json) newer than the current version
 runs first; passing with no fallback promotes it, anything else rejects it (D24).
@@ -28,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from reflex import bench  # noqa: E402
 from reflex import skills as store  # noqa: E402
 from reflex import timeouts as tmo  # noqa: E402
 from reflex.bench import TASKS, close_test_apps, running, sandbox, skill_preset  # noqa: E402
@@ -76,7 +78,12 @@ def main() -> None:
     ap.add_argument("--model", default="claude-sonnet-5-5")
     ap.add_argument("--no-learn", action="store_true", help="compiled timeouts only; do not update stats (§9)")
     ap.add_argument("--debug", action="store_true", help="dump UI state + screenshot after every step")
+    ap.add_argument("--t3", action="append", metavar="A,B,C",
+                    help="T3 operands for (A+B)*C, repeatable (D36/D38); default: the recorded 123,456,7")
     a = ap.parse_args()
+    t3_sets = [tuple(x.split(",")) for x in a.t3] if a.t3 else [bench.T3_DEFAULT]
+    if any(len(t) != 3 or not all(v.strip().isdigit() for v in t) for t in t3_sets):
+        sys.exit("--t3 takes three non-negative integers, e.g. --t3 999,1,12")
 
     if running("notepad.exe"):
         sys.exit("Notepad is open. Close it yourself first (trials close Notepad between runs).")
@@ -92,14 +99,15 @@ def main() -> None:
 
         fb = Fallback(anthropic.Anthropic(), model=a.model, confirm=a.confirm)
 
-    plan = [(i, tid) for i in range(1, a.trials + 1) for tid in ids]
+    plan = [(i, tid, ps) for ps in t3_sets for i in range(1, a.trials + 1) for tid in ids
+            if tid == "T3" or ps == t3_sets[0]]  # other tasks run once per trial
     stamp = time.strftime("%Y%m%d-%H%M%S")
     base = Path("runs") / f"replay_{stamp}"
     results_dir = Path("benchmarks") / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     mode = f"fallback-{a.scenario}" if a.scenario else ("warm+fb" if use_fb else "warm")
     csv_path = results_dir / f"{stamp}_replay_{mode}.csv"
-    fields = ["task", "trial", "run", "mode", "skill", "version", "candidate", "success", "check",
+    fields = ["task", "params", "trial", "run", "mode", "skill", "version", "candidate", "success", "check",
               "replay_ok", "failed_step", "error", "elapsed_s", "fg_steps", "repairs", "repair_kind",
               "fb_turns", "takeover", "model_calls", "cost_usd", "skill_action", "run_dir"]
     rp = Replayer()
@@ -111,7 +119,9 @@ def main() -> None:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         try:
-            for n, (trial, tid) in enumerate(plan, start=1):
+            for n, (trial, tid, ps) in enumerate(plan, start=1):
+                bench.t3_use(*ps)
+                pstr = ",".join(ps) if tid == "T3" else ""
                 pre = skill_preset(tid)
                 task = TASKS[tid]
                 sdir = a.skills
@@ -124,7 +134,8 @@ def main() -> None:
                     task.setup()
                     setup_scenario(a.scenario, tid)
                     time.sleep(1.5)
-                    run_dir = base / f"{tid}_{trial}" / f"run{run}"
+                    tag = f"{tid}_{'-'.join(ps)}" if pstr and len(t3_sets) > 1 else tid  # one dir per operand set
+                    run_dir = base / f"{tag}_{trial}" / f"run{run}"
                     # scenario run 2 verifies the candidate: no fallback allowed (D24)
                     this_fb = fb if (use_fb and not (a.scenario and run == 2)) else None
                     spath_stats = tmo.stats_path(sdir, skill)
@@ -146,7 +157,7 @@ def main() -> None:
                         rep = {"step": r.repairs[0]["step"], "kinds": [x["kind"] for x in r.repairs],
                                "run_dir": str(run_dir).replace("\\", "/")}
                         action = f"candidate {store.write_candidate(skill, r.repaired_steps, rep, sdir).name}"
-                    row = {"task": tid, "trial": trial, "run": run, "mode": mode,
+                    row = {"task": tid, "params": pstr, "trial": trial, "run": run, "mode": mode,
                            "skill": skill["skill_id"], "version": skill["version"], "candidate": int(is_cand),
                            "success": int(ok), "check": why, "replay_ok": int(r.ok),
                            "failed_step": r.failed_step, "error": r.error[:200], "elapsed_s": r.elapsed_s,
@@ -159,7 +170,8 @@ def main() -> None:
                     rows.append(row)
                     fbtxt = (f" | fb {row['repair_kind']} {row['fb_turns']}t ${row['cost_usd']:.3f}"
                              if r.repairs else "") + (f" | learned to {len(lt)}/{r.steps_total}" if lt else "")
-                    print(f"[{n}/{len(plan)}] {tid} #{trial} run{run} v{skill['version']}{'c' if is_cand else ''}: "
+                    print(f"[{n}/{len(plan)}] {tid}{'(' + pstr + ')' if pstr else ''} #{trial} run{run} "
+                          f"v{skill['version']}{'c' if is_cand else ''}: "
                           f"{'PASS' if ok else 'FAIL'} ({why}) | {r.elapsed_s:.2f}s | "
                           f"steps {r.steps_done}/{r.steps_total}{fbtxt}"
                           f"{' | ' + action if action else ''}{' | ' + r.error[:120] if r.error else ''}")
@@ -170,13 +182,15 @@ def main() -> None:
             rp.close()
 
     print(f"\n=== Summary ({mode}) ===")
-    print(f"{'task':<5}{'run':>4}{'pass':>7}{'mean s':>9}{'median s':>10}{'calls':>7}{'cost $':>9}")
-    for tid in ids:
+    print(f"{'task':<22}{'run':>4}{'pass':>7}{'mean s':>9}{'median s':>10}{'calls':>7}{'cost $':>9}")
+    groups = list(dict.fromkeys((x["task"], x["params"]) for x in rows))
+    for tid, pstr in groups:
         for run in range(1, runs_per_trial + 1):
-            r = [x for x in rows if x["task"] == tid and x["run"] == run]
+            r = [x for x in rows if x["task"] == tid and x["params"] == pstr and x["run"] == run]
             if r:
                 el = [x["elapsed_s"] for x in r]
-                print(f"{tid:<5}{run:>4}{sum(x['success'] for x in r):>3}/{len(r):<3}{st.mean(el):>9.2f}"
+                name = f"{tid}({pstr})" if pstr else tid
+                print(f"{name:<22}{run:>4}{sum(x['success'] for x in r):>3}/{len(r):<3}{st.mean(el):>9.2f}"
                       f"{st.median(el):>10.2f}{sum(x['model_calls'] for x in r):>7}{sum(x['cost_usd'] for x in r):>9.3f}")
     print(f"CSV: {csv_path}")
 

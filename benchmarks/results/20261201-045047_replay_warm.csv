@@ -1,0 +1,7 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,run_dir
+T1,,1,1,warm,notepad_save,1,0,1,ok,1,,,2.901,2,0,,0,0,0,0.0,,runs\replay_20261201-045047\T1_1\run1
+T2,,1,1,warm,explorer_rename_move,1,0,1,ok,1,,,6.477,18,0,,0,0,0,0.0,,runs\replay_20261201-045047\T2_1\run1
+T1,,2,1,warm,notepad_save,1,0,1,ok,1,,,2.926,2,0,,0,0,0,0.0,,runs\replay_20261201-045047\T1_2\run1
+T2,,2,1,warm,explorer_rename_move,1,0,1,ok,1,,,6.327,18,0,,0,0,0,0.0,,runs\replay_20261201-045047\T2_2\run1
+T1,,3,1,warm,notepad_save,1,0,1,ok,1,,,2.927,2,0,,0,0,0,0.0,,runs\replay_20261201-045047\T1_3\run1
+T2,,3,1,warm,explorer_rename_move,1,0,1,ok,1,,,6.345,18,0,,0,0,0,0.0,,runs\replay_20261201-045047\T2_3\run1

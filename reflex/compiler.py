@@ -11,6 +11,7 @@ Rules implemented (decision ids from the design doc):
   - timeouts 3 s / 5 s (next step in another window) / 10 s (launch)                    (D5)
   - manual clean-up is explicit and reproducible: --drop <seq,...>                       (D10)
   - last step inside a dialog also waits for the dialog to close (window_gone)           (D28)
+  - a typed number seen on screen -> `read` step + {$var} (spec found by --probe-reads)  (D37)
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+
+from . import reads as reads_mod
 
 SKIP = {"screenshot", "wait", "zoom", "mouse_move", "cursor_position"}
 CLICKS = {"left_click": 1, "double_click": 2, "triple_click": 3, "right_click": 1, "middle_click": 1}
@@ -147,6 +150,7 @@ def _sub(s: str | None, order: list[tuple[str, str]], used: set[str]) -> str | N
 # ---------------- main ----------------
 def compile_record(record_path: Path, skill_id: str, params: dict[str, str], drop: set[int] = frozenset(),
                    irreversible: set[int] = frozenset(), final_post: list[dict] | None = None,
+                   reads: list[dict[str, Any]] | None = None,
                    ) -> tuple[dict[str, Any], list[str]]:
     recs = [json.loads(l) for l in record_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     recs = [r for r in recs if r["name"] not in SKIP and r["seq"] not in drop
@@ -264,6 +268,10 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         notes.append(f"WARNING param {k!r} never appears in values or labels -> removed")
     out_params = {k: "str" for k in params if k not in unused}
 
+    # 3b) D37: typed numbers that came off the screen -> read step + {$var}
+    if reads:
+        steps = reads_mod.insert(steps, reads, notes)
+
     # 4) pre / post / timeouts / side effects
     for k, s in enumerate(steps):
         s["pre"] = [{"exists": "@target"}] if s.get("target") else []
@@ -277,6 +285,10 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             post.append({"exists": s.pop("expect")})
         if nxt and nxt.get("target"):
             post.append({"exists": nxt["target"]})
+        if nxt and nxt["action"] == "read" and k + 2 < len(steps) and steps[k + 2].get("target"):
+            # a read changes nothing on screen -> chain through it as well (else the launch
+            # before it would no longer wait for its own window, T3)
+            post.append({"exists": steps[k + 2]["target"]})
         if not nxt and final_post:
             post.extend(final_post)
         s["post"] = post
@@ -287,7 +299,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             s["timeout_ms"] = 5000
         else:
             s["timeout_ms"] = 3000
-        if set(s["src_seq"]) & set(irreversible) and s["action"] not in {"set_value", "type_text"}:
+        if set(s["src_seq"]) & set(irreversible) and s["action"] not in {"set_value", "type_text", "read"}:
             s["side_effect"] = "irreversible"
         else:
             s["side_effect"] = "reversible" if s["action"] in {"set_value", "type_text"} else "none"
@@ -301,6 +313,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         "params": out_params, "confirm": "ask",
         "compiled_from": str(record_path).replace("\\", "/"),
         "dropped_seq": sorted(drop),
+        **({"reads": reads} if reads else {}),
         "steps": steps,
         "stats": {"runs": 0, "success": 0, "last_verified": None},
     }
@@ -357,6 +370,8 @@ def describe(skill: dict[str, Any]) -> str:
         t = s.get("target")
         what = f"{t['role']} {t['label']!r} @ {t['window_title']!r}" if t else (s.get("window_app") or "")
         val = s.get("value", "") + (" " + " ".join(s["args"]) if s.get("args") else "")
+        if s["action"] == "read":
+            val = "-> {" + reads_mod.VAR_PREFIX + s["var"] + "}"
         val = (val[:40] + "…") if isinstance(val, str) and len(val) > 40 else val
         rows.append(f"{k:>2}  seq{str(s['src_seq']):<14} {s['action']:<10} {what}"
                     f"{'  = ' + repr(val) if val else ''}  [{s['side_effect']}, {s['timeout_ms']}ms]")

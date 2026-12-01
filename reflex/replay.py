@@ -9,6 +9,9 @@ with a Fallback attached, find/pre/act/post failures go to Claude first (§7, re
 Target lookup (D2 as revised by D13): windows of the target's app, front-most first; the first
 window that contains a match decides: level 1 role + label, level 2 role + label + parent path.
 Exactly one match is required, otherwise the step fails ("绝不盲点").
+A target with "glob": true matches labels by '*' (a label that shows a changing number, D37).
+
+`read` steps (D37, §10): read a number off an element into {$var}; later steps use it.
 """
 
 from __future__ import annotations
@@ -24,6 +27,8 @@ from pathlib import Path
 from typing import Any
 
 import sys
+
+from . import reads
 
 if sys.platform == "win32":  # element frames are physical pixels; match them for real clicks
     try:
@@ -66,9 +71,9 @@ def _norm(v: str | None) -> str:
 
 
 def substitute(obj: Any, params: dict[str, str]) -> Any:
-    """Replace {name} for declared params everywhere in a step (values, labels, checks)."""
+    """Replace {name} for declared params (and {$var} read at runtime, D37) everywhere in a step."""
     if isinstance(obj, str):
-        return re.sub(r"\{(\w+)\}", lambda m: params.get(m.group(1), m.group(0)), obj)
+        return re.sub(r"\{(\$?\w+)\}", lambda m: params.get(m.group(1), m.group(0)), obj)
     if isinstance(obj, list):
         return [substitute(x, params) for x in obj]
     if isinstance(obj, dict):
@@ -148,9 +153,10 @@ class Replayer:
     def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
         for w in self._app_windows(target.get("window_app")):
             els = self._snapshot(w)
+            same = reads.glob_match if target.get("glob") else (lambda got, want: got == want)
             # label None = any label (used for boxes whose name changes, e.g. Explorer rename box)
             hits = [e for e in els if e.role == target["role"]
-                    and (target["label"] is None or e.label == target["label"])]
+                    and (target["label"] is None or same(e.label, target["label"]))]
             if not hits:
                 continue
             if len(hits) == 1:
@@ -160,7 +166,7 @@ class Replayer:
             def path_ok(e):
                 got = self._path_of(e, by_idx, len(want))
                 return len(got) == len(want) and all(
-                    gr == wr and (wl is None or gl == wl) for (gr, gl), (wr, wl) in zip(got, want))
+                    gr == wr and (wl is None or same(gl, wl)) for (gr, gl), (wr, wl) in zip(got, want))
             narrowed = [e for e in hits if path_ok(e)] if want else []
             if len(narrowed) == 1:
                 return w, narrowed[0]
@@ -255,7 +261,8 @@ class Replayer:
         foreground fallback never has to switch focus mid-task - that switch ended Explorer's
         rename box in T2 replays 3-4."""
         app = next((st.get("target", {}).get("window_app") or st.get("window_app")
-                    for st in rest if st.get("target") or st.get("window_app")), None)
+                    for st in rest if (st.get("target") or st.get("window_app"))
+                    and st["action"] != "read"), None)  # a read looks at ANOTHER app (T3: Calculator)
         wins = self._app_windows(app) if app else []
         if wins:
             try:
@@ -291,7 +298,20 @@ class Replayer:
         if getattr(res, "is_error", False):
             raise StepFailed("act", f"{what} refused: {getattr(res, 'error_code', '')} {getattr(res, 'text', '')[:200]}")
 
+    def _read(self, step: dict[str, Any]) -> None:
+        """D37: a fresh snapshot (never the cached hit) - the number may have just changed."""
+        hit = self.find(step["target"])
+        if not hit:
+            raise StepFailed("act", f"read: {step['target']['label']!r} not found")
+        text = getattr(hit[1], step.get("field", "label"), None)
+        v = reads.extract(text, step.get("prefix", ""), step.get("suffix", ""))
+        if v is None:
+            raise StepFailed("act", f"read: {text!r} is not a number")
+        self.last_read = v
+
     def act(self, step: dict[str, Any]) -> None:
+        if step["action"] == "read":
+            return self._read(step)
         from cua_driver import (ActionTarget, ClickButton, ClickInput, ClickPosition,
                                 InputDeliveryMode)
 
@@ -359,6 +379,7 @@ class Replayer:
         import copy
 
         steps = copy.deepcopy(skill["steps"])  # raw working copy; repairs edit it (§7.4)
+        params = dict(params)  # + {$var} values read during this replay (D37)
         missing = [k for k in skill["params"] if k not in params]
         r = ReplayResult(skill_id=skill["skill_id"], steps_total=len(steps))
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -396,6 +417,8 @@ class Replayer:
                     ta, self.fallbacks = time.perf_counter(), 0
                     self.act(s)
                     rec["act_s"] = round(time.perf_counter() - ta, 3)
+                    if s["action"] == "read":
+                        params[reads.VAR_PREFIX + s["var"]] = rec["read"] = self.last_read
                     if self.fallbacks:
                         rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
                     phase = "post"

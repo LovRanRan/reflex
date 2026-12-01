@@ -3,8 +3,8 @@
 Examples (from D:\\Reflex, venv active; close Notepad first; hands off while it runs):
   python scripts\\auto_clean.py --task T1
   python scripts\\auto_clean.py --task T2 --record runs\\<bench>_rec\\T2_1\\record.jsonl
-Defaults: the record and irreversible marks of the hand-cleaned skills/<id>.v1.json, so the
-result can be compared with the manual version. Output: skills/auto/<id>.v1.json + report.
+Defaults: the record, irreversible marks and `reads` (D37) of the newest skills/<id>.v<n>.json
+(hand-cleaned), so the result can be compared with it. Output: skills/auto/<id>.v<n>.json + report.
 0 model calls; every trial is one replay in the sandbox.
 """
 
@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from reflex import bench  # noqa: E402
+from reflex import skills as store  # noqa: E402
 from reflex.cleaner import clean  # noqa: E402
 from reflex.compiler import compile_record  # noqa: E402
 from reflex.replay import Replayer  # noqa: E402
@@ -27,8 +28,8 @@ from reflex.replay import Replayer  # noqa: E402
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", required=True, choices=["T1", "T2", "T3"])
-    ap.add_argument("--record", type=Path, help="default: compiled_from of skills/<id>.v1.json")
-    ap.add_argument("--irreversible", default=None, help="seqs; default: from skills/<id>.v1.json")
+    ap.add_argument("--record", type=Path, help="default: compiled_from of the newest skills/<id>.v<n>.json")
+    ap.add_argument("--irreversible", default=None, help="seqs; default: from that skill")
     ap.add_argument("--verify", type=int, default=3)
     ap.add_argument("--max-block", type=int, default=4, help="largest contiguous block tried in minimise")
     ap.add_argument("--out", type=Path, default=Path("skills") / "auto")
@@ -38,8 +39,14 @@ def main() -> None:
         sys.exit("Notepad is open. Close it yourself first.")
     pre = bench.skill_preset(a.task)
     task = bench.TASKS[a.task]
-    manual_path = Path("skills") / f"{pre['id']}.v1.json"
-    manual = json.loads(manual_path.read_text(encoding="utf-8")) if manual_path.exists() else None
+    try:
+        manual, manual_path, is_cand = store.load(Path("skills"), pre["id"])
+        if is_cand:
+            sys.exit(f"{manual_path.name} is an unverified candidate - replay it first (D24)")
+    except FileNotFoundError:
+        manual = None
+    reads = (manual or {}).get("reads")  # D37: found once by --probe-reads, reused on every recompile
+    version = (manual or {}).get("version", 1)
     record = a.record or Path(manual["compiled_from"])
     if a.irreversible is not None:
         irr = {int(x) for x in a.irreversible.split(",") if x.strip()}
@@ -51,7 +58,9 @@ def main() -> None:
 
     def compile_fn(drop: frozenset[int]) -> dict:
         if drop not in cache:
-            cache[drop] = compile_record(record, pre["id"], pre["params"], set(drop), irr, pre["final_post"])[0]
+            sk = compile_record(record, pre["id"], pre["params"], set(drop), irr, pre["final_post"], reads=reads)[0]
+            sk["version"] = version
+            cache[drop] = sk
         return cache[drop]
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -95,7 +104,7 @@ def main() -> None:
               "manual_steps": len(manual["steps"]) if manual else None, "log": res.log}
     (base / "clean_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     if res.verified:
-        out = a.out / f"{pre['id']}.v1.json"
+        out = a.out / f"{pre['id']}.v{version}.json"
         out.write_text(json.dumps({**res.skill, "cleaned": "auto"}, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"\nVERIFIED {res.skill and len(res.skill['steps'])} steps -> {out}")
     else:

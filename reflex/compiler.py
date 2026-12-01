@@ -10,6 +10,7 @@ Rules implemented (decision ids from the design doc):
   - pre = exists(target); post(i) = pre(i+1); set_value adds value_equals               (D4, D15)
   - timeouts 3 s / 5 s (next step in another window) / 10 s (launch)                    (D5)
   - manual clean-up is explicit and reproducible: --drop <seq,...>                       (D10)
+  - last step inside a dialog also waits for the dialog to close (window_gone)           (D28)
 """
 
 from __future__ import annotations
@@ -207,7 +208,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
                               "window_app": win.get("app"), "src_seq": [r["seq"]]})
             if enter:
                 steps.append({"action": "key", "value": "Return", "window_app": win.get("app"),
-                              "src_seq": [r["seq"]]})
+                              "window_title": win.get("title"), "src_seq": [r["seq"]]})
         elif n == "key":
             w = (r.get("before") or {}).get("window") or {}
             steps.append({"action": "key", "value": r["args"]["text"], "window_app": w.get("app"),
@@ -291,6 +292,8 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         else:
             s["side_effect"] = "reversible" if s["action"] in {"set_value", "type_text"} else "none"
 
+    add_dialog_gone(steps)
+
     first_app = next((s["target"]["window_app"] for s in steps if s.get("target")), None)
     skill = {
         "skill_id": skill_id, "version": 1,
@@ -304,6 +307,47 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
     if not steps or steps[-1]["post"] == []:
         notes.append("WARNING last step has no post check - pass final_post (e.g. file_exists)")
     return skill, notes
+
+
+def _title(s: dict[str, Any]) -> str | None:
+    t = s.get("target") or {}
+    return t.get("window_title") or s.get("window_title")
+
+
+def _app(s: dict[str, Any]) -> str | None:
+    t = s.get("target") or {}
+    return t.get("window_app") or s.get("window_app")
+
+
+def add_dialog_gone(steps: list[dict[str, Any]]) -> list[str]:
+    """D28: the last step done inside a dialog must also see the dialog close.
+    A dialog = a window title of an app that is not the first title seen for that app.
+    Without it T1's final Enter passed on file_exists alone while a 'replace?' dialog sat open.
+    Steps without a title inherit the previous step's title (same app). Idempotent."""
+    first: dict[str, str] = {}
+    titles: list[str | None] = []
+    prev_t, prev_app = None, None
+    for s in steps:
+        t, app = _title(s), _app(s)
+        if t is None and s["action"] != "launch" and app and app == prev_app:
+            t = prev_t
+        titles.append(t)
+        if t and app and app not in first:
+            first[app] = t
+        prev_t, prev_app = (t, app) if s["action"] != "launch" else (None, None)
+    added = []
+    for k, s in enumerate(steps):
+        t, app = titles[k], _app(s)
+        if not t or not app or first.get(app) == t:
+            continue
+        nxt_t = titles[k + 1] if k + 1 < len(steps) else None
+        if nxt_t == t:
+            continue
+        chk = {"window_gone": {"title": t, "app": app}}
+        if chk not in s.setdefault("post", []):
+            s["post"].append(chk)
+            added.append(f"step {k}: + window_gone {t!r}")
+    return added
 
 
 def describe(skill: dict[str, Any]) -> str:

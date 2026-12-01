@@ -1,0 +1,7 @@
+task,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,run_dir
+T1,1,1,fallback-exists,notepad_save,1,0,1,ok,1,,,8.58,2,1,actions,1,0,1,0.01814,candidate notepad_save.v2.candidate.json,runs\replay_20261130-175526\T1_1\run1
+T1,1,2,fallback-exists,notepad_save,2,1,1,ok,1,,,2.949,2,0,,0,0,0,0.0,promoted notepad_save.v2.json,runs\replay_20261130-175526\T1_1\run2
+T1,2,1,fallback-exists,notepad_save,1,0,1,ok,1,,,9.324,2,1,actions,1,0,1,0.01811,candidate notepad_save.v2.candidate.json,runs\replay_20261130-175526\T1_2\run1
+T1,2,2,fallback-exists,notepad_save,2,1,1,ok,1,,,2.962,2,0,,0,0,0,0.0,promoted notepad_save.v2.json,runs\replay_20261130-175526\T1_2\run2
+T1,3,1,fallback-exists,notepad_save,1,0,1,ok,1,,,9.44,2,1,actions,1,0,1,0.01812,candidate notepad_save.v2.candidate.json,runs\replay_20261130-175526\T1_3\run1
+T1,3,2,fallback-exists,notepad_save,2,1,1,ok,1,,,2.815,2,0,,0,0,0,0.0,promoted notepad_save.v2.json,runs\replay_20261130-175526\T1_3\run2

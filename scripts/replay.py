@@ -1,8 +1,17 @@
-"""Warm replay benchmark: run a compiled skill N times per task, auto-checked, saved to CSV.
+"""Warm replay benchmark: run the current skill N times per task, auto-checked, saved to CSV.
 
 Examples (from D:\\Reflex, venv active; close Notepad first):
   python scripts\\replay.py --tasks T1 --trials 1                  # first try
-  python scripts\\replay.py --tasks T1,T2,T3 --trials 5            # Week 2 warm numbers
+  python scripts\\replay.py --tasks T1,T2,T3 --trials 5            # warm numbers (pure replay)
+  python scripts\\replay.py --tasks T1 --trials 3 --scenario rename # fallback test, D26
+  python scripts\\replay.py --tasks T1 --trials 3 --scenario exists # fallback test, D26
+
+Skills: the newest candidate (skills/<id>.v<n>.candidate.json) newer than the current version
+runs first; passing with no fallback promotes it, anything else rejects it (D24).
+Scenarios (fallback on, fresh skill copy per trial in runs/, never touches skills/):
+  rename  the skill expects 'Filename:' but the dialog says 'File name:' -> rebind (D27)
+  exists  note.txt already exists -> 'replace?' dialog after Save -> inserted step (D28)
+  Each trial = run 1 (fallback repairs, writes candidate) + run 2 (candidate, no fallback).
 Irreversible steps auto-run here (--confirm auto, D8). Abort: Ctrl+C.
 """
 
@@ -11,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shutil
 import statistics as st
 import sys
 import time
@@ -18,8 +28,36 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex.bench import TASKS, close_test_apps, running, skill_preset  # noqa: E402
+from reflex import skills as store  # noqa: E402
+from reflex.bench import TASKS, close_test_apps, running, sandbox, skill_preset  # noqa: E402
 from reflex.replay import Replayer  # noqa: E402
+
+RENAME_FROM, RENAME_TO = "File name:", "Filename:"
+
+
+def _relabel(x, old: str, new: str):
+    if isinstance(x, dict):
+        return {k: (new if k == "label" and v == old else _relabel(v, old, new)) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_relabel(v, old, new) for v in x]
+    return x
+
+
+def prepare_scenario(scenario: str, skill_id: str, src: Path, dst: Path) -> None:
+    """Fresh skill folder for one trial: a copy of v1, mutated for 'rename'."""
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.mkdir(parents=True)
+    s = json.loads((src / f"{skill_id}.v1.json").read_text(encoding="utf-8"))
+    if scenario == "rename":
+        s = _relabel(s, RENAME_FROM, RENAME_TO)
+    (dst / f"{skill_id}.v1.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def setup_scenario(scenario: str | None, tid: str) -> None:
+    if scenario == "exists" and tid == "T1":
+        (sandbox() / "note.txt").write_text("old content - must be replaced\n", encoding="utf-8")
+        time.sleep(1.2)  # mtime clearly before the replay starts (file_updated, D28)
 
 
 def main() -> None:
@@ -28,63 +66,106 @@ def main() -> None:
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--confirm", default="auto", choices=["auto", "ask"])
     ap.add_argument("--skills", type=Path, default=Path("skills"))
+    ap.add_argument("--fallback", action="store_true", help="hand mismatches to Claude (§7)")
+    ap.add_argument("--scenario", choices=["rename", "exists"], help="fallback test (implies --fallback, T1)")
+    ap.add_argument("--model", default="claude-sonnet-5-5")
     ap.add_argument("--debug", action="store_true", help="dump UI state + screenshot after every step")
     a = ap.parse_args()
 
     if running("notepad.exe"):
         sys.exit("Notepad is open. Close it yourself first (trials close Notepad between runs).")
     ids = [t.strip() for t in a.tasks.split(",") if t.strip()]
+    if a.scenario and ids != ["T1"]:
+        sys.exit("--scenario only works with --tasks T1")
+    use_fb = a.fallback or bool(a.scenario)
+    fb = None
+    if use_fb:
+        import anthropic
+
+        from reflex.fallback import Fallback
+
+        fb = Fallback(anthropic.Anthropic(), model=a.model, confirm=a.confirm)
+
     plan = [(i, tid) for i in range(1, a.trials + 1) for tid in ids]
     stamp = time.strftime("%Y%m%d-%H%M%S")
     base = Path("runs") / f"replay_{stamp}"
     results_dir = Path("benchmarks") / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
-    csv_path = results_dir / f"{stamp}_replay_warm.csv"
-    fields = ["task", "trial", "mode", "skill", "success", "check", "replay_ok", "failed_step",
-              "error", "elapsed_s", "fg_steps", "model_calls", "cost_usd", "run_dir"]
+    mode = f"fallback-{a.scenario}" if a.scenario else ("warm+fb" if use_fb else "warm")
+    csv_path = results_dir / f"{stamp}_replay_{mode}.csv"
+    fields = ["task", "trial", "run", "mode", "skill", "version", "candidate", "success", "check",
+              "replay_ok", "failed_step", "error", "elapsed_s", "fg_steps", "repairs", "repair_kind",
+              "fb_turns", "takeover", "model_calls", "cost_usd", "skill_action", "run_dir"]
     rp = Replayer()
     rp.debug = a.debug
     rows: list[dict] = []
-    print(f"{len(plan)} replays. Hands off. Abort: Ctrl+C.")
+    runs_per_trial = 2 if a.scenario else 1
+    print(f"{len(plan) * runs_per_trial} replays ({mode}). Hands off. Abort: Ctrl+C.")
     with csv_path.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         try:
             for n, (trial, tid) in enumerate(plan, start=1):
                 pre = skill_preset(tid)
-                skill = json.loads((a.skills / f"{pre['id']}.v1.json").read_text(encoding="utf-8"))
                 task = TASKS[tid]
-                close_test_apps()
-                task.setup()
-                time.sleep(1.5)
-                run_dir = base / f"{tid}_{trial}"
-                r = rp.replay(skill, pre["params"], run_dir, confirm=a.confirm)
-                time.sleep(1.0)  # same flush wait as bench.py before checking
-                ok, why = task.check()
-                row = {"task": tid, "trial": trial, "mode": "warm", "skill": skill["skill_id"],
-                       "success": int(ok), "check": why, "replay_ok": int(r.ok),
-                       "failed_step": r.failed_step, "error": r.error[:200],
-                       "elapsed_s": r.elapsed_s,
-                       "fg_steps": sum(1 for t in r.step_times if t.get("fallback")), "model_calls": 0, "cost_usd": 0,
-                       "run_dir": str(run_dir)}
-                w.writerow(row); fh.flush()
-                rows.append(row)
-                print(f"[{n}/{len(plan)}] {tid} #{trial}: {'PASS' if ok else 'FAIL'} ({why}) | "
-                      f"{r.elapsed_s:.2f}s | steps {r.steps_done}/{r.steps_total} | fg {row['fg_steps']}"
-                      f"{' | ' + r.error[:120] if r.error else ''}")
+                sdir = a.skills
+                if a.scenario:
+                    sdir = base / f"skills_{tid}_{trial}"
+                    prepare_scenario(a.scenario, pre["id"], a.skills, sdir)
+                for run in range(1, runs_per_trial + 1):
+                    skill, spath, is_cand = store.load(sdir, pre["id"])
+                    close_test_apps()
+                    task.setup()
+                    setup_scenario(a.scenario, tid)
+                    time.sleep(1.5)
+                    run_dir = base / f"{tid}_{trial}" / f"run{run}"
+                    # scenario run 2 verifies the candidate: no fallback allowed (D24)
+                    this_fb = fb if (use_fb and not (a.scenario and run == 2)) else None
+                    r = rp.replay(skill, pre["params"], run_dir, confirm=a.confirm, fallback=this_fb)
+                    time.sleep(1.0)  # same flush wait as bench.py before checking
+                    ok, why = task.check()
+                    action = ""
+                    if is_cand:  # D24: promote only a clean pass
+                        if ok and not r.repairs:
+                            action = f"promoted {store.promote(spath).name}"
+                        else:
+                            action = f"rejected {store.reject(spath, run_dir).name}"
+                    elif ok and r.repaired_steps:
+                        rep = {"step": r.repairs[0]["step"], "kinds": [x["kind"] for x in r.repairs],
+                               "run_dir": str(run_dir).replace("\\", "/")}
+                        action = f"candidate {store.write_candidate(skill, r.repaired_steps, rep, sdir).name}"
+                    row = {"task": tid, "trial": trial, "run": run, "mode": mode,
+                           "skill": skill["skill_id"], "version": skill["version"], "candidate": int(is_cand),
+                           "success": int(ok), "check": why, "replay_ok": int(r.ok),
+                           "failed_step": r.failed_step, "error": r.error[:200], "elapsed_s": r.elapsed_s,
+                           "fg_steps": sum(1 for t in r.step_times if t.get("fallback")),
+                           "repairs": len(r.repairs), "repair_kind": "|".join(x["kind"] for x in r.repairs),
+                           "fb_turns": sum(x["turns"] for x in r.repairs), "takeover": int(r.takeover),
+                           "model_calls": r.model_calls, "cost_usd": round(r.cost_usd, 5),
+                           "skill_action": action, "run_dir": str(run_dir)}
+                    w.writerow(row); fh.flush()
+                    rows.append(row)
+                    fbtxt = (f" | fb {row['repair_kind']} {row['fb_turns']}t ${row['cost_usd']:.3f}"
+                             if r.repairs else "")
+                    print(f"[{n}/{len(plan)}] {tid} #{trial} run{run} v{skill['version']}{'c' if is_cand else ''}: "
+                          f"{'PASS' if ok else 'FAIL'} ({why}) | {r.elapsed_s:.2f}s | "
+                          f"steps {r.steps_done}/{r.steps_total}{fbtxt}"
+                          f"{' | ' + action if action else ''}{' | ' + r.error[:120] if r.error else ''}")
         except KeyboardInterrupt:
             print("\nStopped by user.")
         finally:
             close_test_apps()
             rp.close()
 
-    print("\n=== Summary (warm replay, 0 model calls) ===")
-    print(f"{'task':<5}{'pass':>7}{'mean s':>9}{'median s':>10}")
+    print(f"\n=== Summary ({mode}) ===")
+    print(f"{'task':<5}{'run':>4}{'pass':>7}{'mean s':>9}{'median s':>10}{'calls':>7}{'cost $':>9}")
     for tid in ids:
-        r = [x for x in rows if x["task"] == tid]
-        if r:
-            el = [x["elapsed_s"] for x in r]
-            print(f"{tid:<5}{sum(x['success'] for x in r):>3}/{len(r):<3}{st.mean(el):>9.2f}{st.median(el):>10.2f}")
+        for run in range(1, runs_per_trial + 1):
+            r = [x for x in rows if x["task"] == tid and x["run"] == run]
+            if r:
+                el = [x["elapsed_s"] for x in r]
+                print(f"{tid:<5}{run:>4}{sum(x['success'] for x in r):>3}/{len(r):<3}{st.mean(el):>9.2f}"
+                      f"{st.median(el):>10.2f}{sum(x['model_calls'] for x in r):>7}{sum(x['cost_usd'] for x in r):>9.3f}")
     print(f"CSV: {csv_path}")
 
 

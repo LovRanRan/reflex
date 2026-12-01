@@ -3,7 +3,8 @@
 Per step (docs/DESIGN_SKILL_REPLAY.md §3):
   substitute {params} -> wait for pre -> (confirm if irreversible) -> act -> wait for post
 Failure = a check not met within the step's timeout, or a target not found exactly once (D2).
-On failure: stop where we are (no undo, no retry - D7) and write report.json + fail.png.
+On failure: stop where we are (no undo, no retry - D7) and write report.json + fail.png;
+with a Fallback attached, find/pre/act/post failures go to Claude first (§7, reflex/fallback.py).
 
 Target lookup (D2 as revised by D13): windows of the target's app, front-most first; the first
 window that contains a match decides: level 1 role + label, level 2 role + label + parent path.
@@ -52,6 +53,11 @@ class ReplayResult:
     failed_step: int | None = None
     error: str = ""
     step_times: list[dict[str, Any]] = field(default_factory=list)
+    repairs: list[dict[str, Any]] = field(default_factory=list)   # fallback summaries (§7)
+    takeover: bool = False
+    model_calls: int = 0
+    cost_usd: float = 0.0
+    repaired_steps: list[dict[str, Any]] | None = None  # raw steps to write as candidate (D24)
 
 
 def _norm(v: str | None) -> str:
@@ -77,6 +83,7 @@ class Replayer:
         self.d = CuaDriver.create()
         self.fallbacks = 0
         self.debug = False
+        self.t_wall = time.time()  # wall-clock start of the current replay (file_updated)
         self._cache: dict[str, tuple[float, Any]] = {}  # target json -> (time, (window, element))
         self.CACHE_S = 0.5  # a hit this fresh is reused instead of re-reading the window  # dump UI state + screenshot after every step (diagnosis only)
 
@@ -180,6 +187,11 @@ class Replayer:
             return os.path.exists(arg)
         if kind == "file_absent":
             return not os.path.exists(arg)
+        if kind == "file_updated":  # D28: written during THIS replay (an old file must not pass)
+            return os.path.exists(arg) and os.path.getmtime(arg) >= self.t_wall - 1.0
+        if kind == "window_gone":   # D28: the dialog this step worked in has closed
+            return not any((w.title or "").strip().lower() == arg["title"].strip().lower()
+                           for w in self._app_windows(arg.get("app")))
         if kind == "folder_open":  # D17: an Explorer window titled after the folder is in front
             name = re.split(r"[\\/]", arg.rstrip("\\/"))[-1].lower()
             wins = self._app_windows("explorer.exe")
@@ -338,60 +350,100 @@ class Replayer:
 
     # ---------------- main loop ----------------
     def replay(self, skill: dict[str, Any], params: dict[str, str], run_dir: Path,
-               confirm: str = "ask") -> ReplayResult:
+               confirm: str = "ask", fallback: Any = None) -> ReplayResult:
+        """fallback: a reflex.fallback.Fallback, or None for pure replay (stop at first mismatch)."""
+        import copy
+
+        steps = copy.deepcopy(skill["steps"])  # raw working copy; repairs edit it (§7.4)
         missing = [k for k in skill["params"] if k not in params]
-        r = ReplayResult(skill_id=skill["skill_id"], steps_total=len(skill["steps"]))
+        r = ReplayResult(skill_id=skill["skill_id"], steps_total=len(steps))
         run_dir.mkdir(parents=True, exist_ok=True)
-        t_start = time.perf_counter()
-        k = -1
+        t_start, self.t_wall = time.perf_counter(), time.time()
+        k = 0
         last_post: set[str] = set()
         self._cache.clear()
+        key = lambda c, tgt: json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},  # noqa: E731
+                                        sort_keys=True, ensure_ascii=False)
         try:
             if missing:
                 raise StepFailed("params", f"missing params {missing}")
-            for k, raw in enumerate(skill["steps"]):
-                s = substitute(raw, params)
-                nxt = skill["steps"][k + 1] if k + 1 < len(skill["steps"]) else None
+            while k < len(steps):
+                s = substitute(steps[k], params)
+                nxt = steps[k + 1] if k + 1 < len(steps) else None
                 if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text"):
                     s["focus"] = True
                 tgt, to = s.get("target"), s.get("timeout_ms", 3000) / 1000
                 rec: dict[str, Any] = {"step": k, "action": s["action"]}
-                # skip pre when the previous step's post verified the very same thing just now
-                pre = [c for c in s.get("pre", [])
-                       if json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},
-                                     sort_keys=True, ensure_ascii=False) not in last_post]
-                if len(pre) < len(s.get("pre", [])):
-                    rec["pre_skipped"] = True
-                rec["pre_s"] = round(self.wait_for(pre, tgt, to, "pre"), 3)
-                if s.get("side_effect") == "irreversible" and confirm == "ask":
-                    if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
-                        raise StepFailed("confirm", "user declined")
-                ta, self.fallbacks = time.perf_counter(), 0
-                self.act(s)
-                rec["act_s"] = round(time.perf_counter() - ta, 3)
-                if self.fallbacks:
-                    rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
-                rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to, "post"), 3)
-                last_post = {json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},
-                                        sort_keys=True, ensure_ascii=False) for c in s.get("post", [])}
+                phase = "pre"
+                try:
+                    # skip pre when the previous step's post verified the very same thing just now
+                    pre = [c for c in s.get("pre", []) if key(c, tgt) not in last_post]
+                    if len(pre) < len(s.get("pre", [])):
+                        rec["pre_skipped"] = True
+                    rec["pre_s"] = round(self.wait_for(pre, tgt, to, "pre"), 3)
+                    if s.get("side_effect") == "irreversible" and confirm == "ask":
+                        if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
+                            raise StepFailed("confirm", "user declined")
+                    phase = "act"
+                    ta, self.fallbacks = time.perf_counter(), 0
+                    self.act(s)
+                    rec["act_s"] = round(time.perf_counter() - ta, 3)
+                    if self.fallbacks:
+                        rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
+                    phase = "post"
+                    rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to, "post"), 3)
+                except StepFailed as e:
+                    if e.phase == "act" and phase == "act" and "vanished" not in e.detail and "refused" not in e.detail:
+                        raise
+                    if fallback is None or e.phase not in ("find", "pre", "act", "post"):
+                        raise
+                    # §7: hand this step to Claude (second time in one replay -> takeover, D22)
+                    fx = fallback.handle(self, steps, k, s, e, params, run_dir, takeover=bool(r.repairs))
+                    r.repairs.append(fx.summary())
+                    r.model_calls += fx.model_calls
+                    r.cost_usd += fx.cost_usd
+                    if not fx.ok:
+                        raise StepFailed("fallback", f"{e} | fallback: {fx.reason or 'not repaired'}") from e
+                    if fx.takeover:
+                        r.takeover, r.ok = True, True
+                        r.steps_done = len(steps)
+                        break
+                    from .fallback import apply_repair, rebind_steps
+
+                    for rb in fx.rebinds:
+                        steps, _ = rebind_steps(steps, rb["old"], rb["new"], params)
+                    last_post = set()
+                    self._cache.clear()
+                    if fx.rebinds and not fx.actions and e.phase in ("find", "pre"):
+                        r.step_times.append({**rec, "repair": fx.kind, "retry": True})
+                        continue  # target fixed, the step itself never ran -> run it now
+                    steps, k = apply_repair(steps, k, e.phase, fx.actions)
+                    r.step_times.append({**rec, "repair": fx.kind})
+                    r.steps_total = len(steps)
+                    r.steps_done = k
+                    continue
+                last_post = {key(c, tgt) for c in s.get("post", [])}
                 if s["action"] == "launch":
-                    self._front_after_launch(skill["steps"][k + 1:], rec)
+                    self._front_after_launch(steps[k + 1:], rec)
                 r.step_times.append(rec)
                 if self.debug:
                     self._dump(run_dir, k, s)
-                r.steps_done = k + 1
+                k += 1
+                r.steps_done = k
             r.ok = True
+            if r.repairs and not r.takeover:
+                r.repaired_steps = steps
         except StepFailed as e:
             r.failed_step, r.error = k, str(e)
-            self._report(run_dir, skill, k, e)
-            if self.debug and 0 <= k < len(skill["steps"]):
+            self._report(run_dir, {**skill, "steps": steps}, k, e)
+            if self.debug and 0 <= k < len(steps):
                 try:
-                    self._dump(run_dir, k, substitute(skill["steps"][k], params))
+                    self._dump(run_dir, k, substitute(steps[k], params))
                 except Exception:
                     pass
         except Exception as e:  # driver errors etc. - still stop and report
             r.failed_step, r.error = k, f"{type(e).__name__}: {e}"
-            self._report(run_dir, skill, k, StepFailed("crash", r.error))
+            self._report(run_dir, {**skill, "steps": steps}, k, StepFailed("crash", r.error))
         finally:
             r.elapsed_s = round(time.perf_counter() - t_start, 3)
             (run_dir / "replay.json").write_text(json.dumps(asdict(r), indent=2, ensure_ascii=False),

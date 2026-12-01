@@ -17,8 +17,9 @@ def _sandbox(tmp_path, monkeypatch):
 def test_t1_pass_and_fail():
     bench.t1_setup()
     assert bench.t1_check() == (False, "note.txt not found")
-    (bench.sandbox() / "note.txt").write_text(bench.T1_TEXT.replace("\n", "\r\n") + "\r\n",
-                                              encoding="utf-8-sig")
+    # write bytes: write_text on Windows would turn "\r\n" into "\r\r\n" (= blank lines)
+    (bench.sandbox() / "note.txt").write_bytes(
+        (bench.T1_TEXT.replace("\n", "\r\n") + "\r\n").encode("utf-8-sig"))
     assert bench.t1_check()[0]  # CRLF + BOM + trailing newline tolerated
     (bench.sandbox() / "note.txt").write_text("wrong", encoding="utf-8")
     assert not bench.t1_check()[0]

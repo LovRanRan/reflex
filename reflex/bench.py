@@ -176,12 +176,12 @@ def skill_preset(tid: str) -> dict:
     t2_old, t2_new = list(T2_MAP), list(T2_MAP.values())
     return {
         "T1": {"id": "notepad_save", "params": {"text": T1_TEXT, "path": str(sb / "note.txt")},
-               "final_post": [{"file_exists": "{path}"}]},
+               "final_post": [{"file_updated": "{path}"}]},  # D28: an old file must not pass
         "T2": {"id": "explorer_rename_move",
                "params": {"src_dir": str(sb / "inbox"), "dst_dir": str(sb / "archive"),
                           **{f"old{i + 1}": v for i, v in enumerate(t2_old)},
                           **{f"new{i + 1}": v for i, v in enumerate(t2_new)}},
                "final_post": [{"file_exists": "{dst_dir}\\{new3}"}]},
         "T3": {"id": "calc_to_notepad", "params": {"path": str(sb / "result.txt")},
-               "final_post": [{"file_exists": "{path}"}]},
+               "final_post": [{"file_updated": "{path}"}]},
     }[tid]

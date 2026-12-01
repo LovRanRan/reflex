@@ -200,12 +200,74 @@ def test_exists_scenario_inserts_click_yes(tmp_path):
     st = r.repaired_steps
     assert len(st) == 6 and st[5]["action"] == "click" and st[5]["target"]["label"] == "Yes"
     assert st[5]["side_effect"] == "irreversible" and st[5]["post"] == SKILL["steps"][4]["post"]
-    assert st[4]["post"] == [{"exists": st[5]["target"]}]
-    # the candidate replays clean when the file exists again
+    # D44: the dialog is new to the skill -> the inserted click is optional, Return accepts either outcome
+    assert st[5]["optional"] is True
+    assert st[4]["post"] == [{"any_of": [[{"exists": st[5]["target"]}], SKILL["steps"][4]["post"]]}]
+    # the candidate replays clean when the file exists again (clicks Yes) ...
     ui2 = FakeUI(tmp_path / "note.txt", file_exists_first=True)
     cand = {**SKILL, "steps": st}
     r2 = FakeReplayer(ui2).replay(short(cand), params(tmp_path), tmp_path / "run2", confirm="auto")
     assert r2.ok and (tmp_path / "note.txt").read_text() == "hello\nworld"
+    # ... and when it does not (no dialog -> the optional step is skipped, §7.7 gap closed)
+    (tmp_path / "note.txt").unlink()
+    r3 = FakeReplayer(FakeUI(tmp_path / "note.txt")).replay(short(cand), params(tmp_path), tmp_path / "run3",
+                                                            confirm="auto")
+    assert r3.ok and (tmp_path / "note.txt").read_text() == "hello\nworld"
+    assert [t.get("skipped") for t in r3.step_times][-1] == "optional"
+
+
+class PopupUI(FakeUI):
+    """An unrelated app's window (Updater.exe) pops up after Ctrl+S and hides the dialog until closed."""
+
+    def __init__(self, path):
+        super().__init__(path)
+        self.popup = False
+
+    def elements(self, title):
+        if title == "Update":
+            return [NS(role=r, label=l, value=None, element_index=i, parent_index=None, element_token=f"u/{i}",
+                       frame=NS(x=0, y=0, w=10, h=10), enabled=True, selected=False)
+                    for i, (r, l) in enumerate([("Text", "Updates are ready"), ("Button", "Later")])]
+        if title == "Save as" and self.popup:
+            return []
+        return super().elements(title)
+
+    def act(self, step):
+        t = step.get("target") or {}
+        if step["action"] == "click" and t.get("label") == "Later":
+            self.popup = False
+            return
+        super().act(step)
+        if step["action"] == "key" and step["value"].lower() == "ctrl+s":
+            self.popup = True
+
+
+class PopupReplayer(FakeReplayer):
+    def _app_windows(self, app):
+        wins = [("Update", "Updater.exe")] if self.ui.popup else []
+        wins += [(t, "Notepad.exe") for t in self.ui.windows]
+        return [NS(pid=1, window_id=i + 1, title=t, app_name=a, z_index=i)
+                for i, (t, a) in enumerate(wins) if app is None or a.lower() == app.lower()]
+
+
+class Dismiss(FakeClient):
+    def create(self, **kw):
+        self.calls += 1
+        text = "\n".join(b.get("text", "") for b in kw["messages"][-1]["content"] if isinstance(b, dict))
+        n = re.search(r"#(\d+) Button 'Later'", text).group(1)
+        block = {"type": "tool_use", "id": f"tu{self.calls}", "name": "click", "input": {"id": int(n)}}
+        return NS(content=[block], usage=NS(input_tokens=1000, output_tokens=50,
+                                            cache_creation_input_tokens=0, cache_read_input_tokens=0))
+
+
+def test_unrelated_popup_is_closed_not_written(tmp_path):
+    """D45: a window of another app is dismissed by the fallback and never becomes part of the skill."""
+    ui = PopupUI(tmp_path / "note.txt")
+    r = PopupReplayer(ui).replay(short(SKILL), params(tmp_path), tmp_path / "run", confirm="auto",
+                                 fallback=Fallback(Dismiss("x")))
+    assert r.ok, r.error
+    assert [x["kind"] for x in r.repairs] == ["dismiss"] and r.repaired_steps is None
+    assert (tmp_path / "note.txt").read_text() == "hello\nworld"
 
 
 def test_second_fallback_is_takeover(tmp_path):
@@ -309,3 +371,19 @@ def test_learned_timeout_detects_mismatch_sooner(tmp_path):
     took = time.perf_counter() - t0
     assert not r.ok and r.failed_step == 2 and took < 1.5
     assert r.step_times[0]["to"] == [10.0, 10.0]  # no learned value -> compiled default kept
+
+
+def test_window_closing_mid_lookup_is_no_match(tmp_path):
+    """④: a window listed, then gone before it is read (driver error) = no match there, not a crash."""
+    class Gone(FakeReplayer):
+        def _snapshot(self, w):
+            if w.title == "Ghost":
+                raise RuntimeError("Tool: tool='get_window_state', message='No window with window_id 1 exists'")
+            return super()._snapshot(w)
+
+        def _app_windows(self, app):
+            return [NS(pid=1, window_id=99, title="Ghost", app_name="Notepad.exe", z_index=0)] + super()._app_windows(app)
+
+    r = Gone(FakeUI(tmp_path / "note.txt")).replay(short(SKILL), params(tmp_path), tmp_path / "run", confirm="auto")
+    assert r.ok, r.error
+

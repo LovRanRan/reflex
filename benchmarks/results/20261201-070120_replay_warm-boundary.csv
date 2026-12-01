@@ -1,0 +1,7 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,run_dir
+T1,boundary,1,1,warm-boundary,notepad_save,2,0,1,ok,1,,,3.0,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070120\T1_1\run1
+T2,boundary,1,1,warm-boundary,explorer_rename_move,2,0,1,ok,1,,,7.934,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070120\T2_1\run1
+T1,boundary,2,1,warm-boundary,notepad_save,2,0,1,ok,1,,,3.065,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070120\T1_2\run1
+T2,boundary,2,1,warm-boundary,explorer_rename_move,2,0,1,ok,1,,,7.681,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070120\T2_2\run1
+T1,boundary,3,1,warm-boundary,notepad_save,2,0,1,ok,1,,,3.026,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070120\T1_3\run1
+T2,boundary,3,1,warm-boundary,explorer_rename_move,2,0,1,ok,1,,,7.783,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070120\T2_3\run1

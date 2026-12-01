@@ -115,17 +115,25 @@ class Replayer:
         wins = self._run(self.d.list_windows(ListWindowsInput(pid=None, on_screen_only=True))).windows
         wins = [w for w in wins if (w.title or "").strip().lower() not in SKIP_TITLES
                 and (app is None or (w.app_name or "").lower() == app.lower())]
-        wins = sorted(wins, key=lambda w: w.z_index if w.z_index is not None else 1 << 30)
-        # Cua's z_index order was wrong once (inbox listed before the archive window that was
-        # actually in front) -> the real foreground window, if it belongs to this app, goes first
+        # ④ (D43): the NEWEST window first - a window opened during this replay is the one being worked
+        # in, even when it opened BEHIND others (background launch: nothing is pulled to the front).
+        # Windows already there when the replay started tie (order 0) -> foreground first, then z-order
+        # (Cua's z_index was wrong once: inbox listed before the archive window actually in front).
+        seen = getattr(self, "_seen", None)
+        if seen is not None:
+            for w in wins:
+                if w.window_id not in seen:
+                    self._seq += 1
+                    seen[w.window_id] = 0 if self._seeding else self._seq
+        fg = None
         if sys.platform == "win32":
             import ctypes
 
             u32 = ctypes.windll.user32
             u32.GetForegroundWindow.restype = ctypes.c_void_p
             fg = u32.GetForegroundWindow()
-            wins.sort(key=lambda w: 0 if w.window_id == fg else 1)
-        return wins
+        return sorted(wins, key=lambda w: (-(seen or {}).get(w.window_id, 0), 0 if w.window_id == fg else 1,
+                                           w.z_index if w.z_index is not None else 1 << 30))
 
     def _snapshot(self, w: Any) -> list[Any]:
         from cua_driver import GetWindowStateInput
@@ -156,9 +164,23 @@ class Replayer:
             self._cache[key] = (time.perf_counter(), hit)
         return hit
 
+    def _safe_snapshot(self, w: Any) -> list[Any] | None:
+        """None if the window closed between listing and reading it (seen: the Save as dialog closing
+        while an optional step was checked, ④ run 3) - that window just has no match."""
+        try:
+            return self._snapshot(w)
+        except StepFailed:
+            raise
+        except Exception as e:  # noqa: BLE001 - DriverError: 'No window with window_id ...'
+            if "no window" in str(e).lower() or "closed" in str(e).lower() or "stale" in str(e).lower():
+                return None
+            raise
+
     def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
         for w in self._app_windows(target.get("window_app")):
-            els = self._snapshot(w)
+            els = self._safe_snapshot(w)
+            if els is None:
+                continue
             same = (lambda got, want: reads.glob_match(_ZW.sub("", got or ""), want)) if target.get("glob") else label_eq
             # label None = any label (used for boxes whose name changes, e.g. Explorer rename box)
             hits = [e for e in els if e.role == target["role"]
@@ -211,6 +233,8 @@ class Replayer:
             name = re.split(r"[\\/]", arg.rstrip("\\/"))[-1].lower()
             wins = self._app_windows("explorer.exe")
             return bool(wins) and (wins[0].title or "").lower().startswith(name)
+        if kind == "any_of":  # D44: either outcome passes (a dialog that only sometimes appears)
+            return any(all(self._check(c, step_target) for c in group) for group in arg)
         if kind == "window_title_contains":
             return any(arg in (w.title or "") for w in self._app_windows(None))
         raise StepFailed("check", f"unknown check {kind!r}")
@@ -368,7 +392,7 @@ class Replayer:
         wins = [w for w in wins if not title or (w.title or "") == title] or wins
         for w in wins:
             by: dict[str, list[Any]] = {}
-            for e in self._snapshot(w):
+            for e in self._safe_snapshot(w) or []:
                 if e.role == "Button" and e.label:
                     by.setdefault(_ZW.sub("", e.label), []).append(e)
             if all(len(by.get(lb, [])) == 1 for lb in set(labels)):
@@ -458,7 +482,11 @@ class Replayer:
         t_start, self.t_wall = time.perf_counter(), time.time()
         k = 0
         last_post: set[str] = set()
+        changed = False
         self._cache.clear()
+        self._seen, self._seq, self._seeding = {}, 0, True  # windows already open = order 0
+        self._app_windows(None)
+        self._seeding = False
         key = lambda c, tgt: json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},  # noqa: E731
                                         sort_keys=True, ensure_ascii=False)
         try:
@@ -466,6 +494,17 @@ class Replayer:
                 raise StepFailed("params", f"missing params {missing}")
             while k < len(steps):
                 s = substitute(steps[k], params)
+                if s.get("optional"):  # D44: only if its window is there right now (the post before waited)
+                    try:
+                        here = all(self._check(c, s.get("target")) for c in s.get("pre", []))
+                    except StepFailed:
+                        here = False
+                    if not here:
+                        r.step_times.append({"step": k, "action": s["action"], "skipped": "optional"})
+                        k += 1
+                        r.steps_done = k
+                        last_post = set()
+                        continue
                 nxt = steps[k + 1] if k + 1 < len(steps) else None
                 if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text") and not nxt.get("bg"):
                     s["focus"] = True
@@ -507,7 +546,8 @@ class Replayer:
                     if fallback is None or e.phase not in ("find", "pre", "act", "post"):
                         raise
                     # §7: hand this step to Claude (second time in one replay -> takeover, D22)
-                    fx = fallback.handle(self, steps, k, s, e, params, run_dir, takeover=bool(r.repairs))
+                    real = [x for x in r.repairs if x["kind"] != "dismiss"]  # a closed popup is no mismatch
+                    fx = fallback.handle(self, steps, k, s, e, params, run_dir, takeover=bool(real))
                     r.repairs.append(fx.summary())
                     r.model_calls += fx.model_calls
                     r.cost_usd += fx.cost_usd
@@ -524,7 +564,8 @@ class Replayer:
                     last_post = set()
                     self._cache.clear()
                     learned = None  # step indices may shift after a repair -> compiled timeouts
-                    if fx.rebinds and not fx.actions and e.phase in ("find", "pre"):
+                    changed = changed or bool(fx.rebinds or fx.actions)
+                    if (fx.rebinds or fx.transient) and not fx.actions and e.phase in ("find", "pre"):
                         r.step_times.append({**rec, "repair": fx.kind, "retry": True})
                         continue  # target fixed, the step itself never ran -> run it now
                     steps, k = apply_repair(steps, k, e.phase, fx.actions)
@@ -533,8 +574,10 @@ class Replayer:
                     r.steps_done = k
                     continue
                 last_post = {key(c, tgt) for c in s.get("post", [])}
-                if s["action"] == "launch":
-                    self._front_after_launch(steps[k + 1:], rec)
+                rest = steps[k + 1:]
+                if s["action"] == "launch" and any(st["action"] == "type_text" or (
+                        st["action"] == "key" and not st.get("bg")) for st in rest):
+                    self._front_after_launch(rest, rec)  # only foreground keyboard steps need the front
                 r.step_times.append(rec)
                 if self.debug:
                     self._dump(run_dir, k, s)
@@ -544,7 +587,7 @@ class Replayer:
                     r.done_at = k - 1
                     break
             r.ok = True
-            if r.repairs and not r.takeover:
+            if r.repairs and not r.takeover and changed:  # a dismissed popup alone changes nothing (D45)
                 r.repaired_steps = steps
         except StepFailed as e:
             r.failed_step, r.error = k, str(e)

@@ -51,42 +51,57 @@ class Task:
 
 # ---------------- T1: Notepad save ----------------
 T1_TEXT = "Reflex benchmark T1\nThe quick brown fox jumps over the lazy dog.\nLine three: 2026"
+_t1 = {"text": T1_TEXT, "rel": "note.txt"}  # current params (defaults = recorded run); D43 boundary swaps them
+
+
+def t1_use(text: str | None = None, rel: str | None = None) -> None:
+    _t1["text"], _t1["rel"] = text or T1_TEXT, rel or "note.txt"
+
+
+def t1_path() -> Path:
+    return sandbox() / _t1["rel"]
 
 
 def t1_setup() -> None:
-    sandbox().mkdir(parents=True, exist_ok=True)
-    (sandbox() / "note.txt").unlink(missing_ok=True)
+    t1_path().parent.mkdir(parents=True, exist_ok=True)
+    t1_path().unlink(missing_ok=True)
 
 
 def t1_prompt() -> str:
     return (
         "Open Notepad, type exactly the following three lines (keep the line breaks), then save "
-        f"the file as {sandbox() / 'note.txt'}. Do not use a terminal.\n\n{T1_TEXT}"
+        f"the file as {t1_path()}. Do not use a terminal.\n\n{_t1['text']}"
     )
 
 
 def t1_check() -> tuple[bool, str]:
-    f = sandbox() / "note.txt"
+    f = t1_path()
     if not f.exists():
-        return False, "note.txt not found"
-    got = _norm(f.read_text(encoding="utf-8-sig", errors="replace"))
-    return (got == _norm(T1_TEXT)), ("ok" if got == _norm(T1_TEXT) else f"content mismatch: {got[:80]!r}")
+        return False, f"{f.name} not found"
+    got, want = _norm(f.read_text(encoding="utf-8-sig", errors="replace")), _norm(_t1["text"])
+    return (got == want), ("ok" if got == want else f"content mismatch: {got[:80]!r}")
 
 
 # ---------------- T2: Explorer rename + move ----------------
 T2_MAP = {"scan_001.pdf": "invoice_01.pdf", "scan_002.pdf": "invoice_02.pdf", "scan_003.pdf": "invoice_03.pdf"}
+_t2 = dict(T2_MAP)  # current old -> new names (D43 boundary swaps them)
+
+
+def t2_use(mapping: dict[str, str] | None = None) -> None:
+    _t2.clear()
+    _t2.update(mapping or T2_MAP)
 
 
 def t2_setup() -> None:
     inbox, archive = sandbox() / "inbox", sandbox() / "archive"
     _reset_dir(inbox)
     _reset_dir(archive)
-    for i, name in enumerate(T2_MAP, start=1):
+    for i, name in enumerate(_t2, start=1):
         (inbox / name).write_bytes(_fake_pdf(i))
 
 
 def t2_prompt() -> str:
-    pairs = ", ".join(f"{a} -> {b}" for a, b in T2_MAP.items())
+    pairs = ", ".join(f"{a} -> {b}" for a, b in _t2.items())
     return (
         f"Using File Explorer (not a terminal), open {sandbox() / 'inbox'}. Rename the three PDFs "
         f"({pairs}) and move all three renamed files into {sandbox() / 'archive'}. "
@@ -100,9 +115,9 @@ def t2_check() -> tuple[bool, str]:
     got = sorted(p.name for p in archive.iterdir()) if archive.exists() else []
     if left:
         return False, f"inbox not empty: {left}"
-    if got != sorted(T2_MAP.values()):
+    if got != sorted(_t2.values()):
         return False, f"archive has {got}"
-    for i, new in enumerate(T2_MAP.values(), start=1):
+    for i, new in enumerate(_t2.values(), start=1):
         if _md5((archive / new).read_bytes()) != _md5(_fake_pdf(i)):
             return False, f"{new} content changed or swapped"
     return True, "ok"
@@ -155,6 +170,18 @@ def t3_check() -> tuple[bool, str]:
     return (got == want), ("ok" if got == want else f"got {got[:40]!r}, want {want}")
 
 
+# ---------------- D43 boundary params (spaces, Chinese, long text, symbols) ----------------
+BOUNDARY_T1 = ("边界测试 Reflex ✓ 第一行\n" + " ".join(["长行0123456789"] * 120) + "\n第三行：tab\t结束 (end)",
+               "边界 测试/笔记 1.txt")
+BOUNDARY_T2 = {"扫描 001.pdf": "发票 01 (已付).pdf", "scan 002.pdf": "invoice 02 - final.pdf",
+               "扫描_003.pdf": "发票_03.pdf"}
+
+
+def use_boundary(on: bool = True) -> None:
+    t1_use(*BOUNDARY_T1) if on else t1_use()
+    t2_use(BOUNDARY_T2 if on else None)
+
+
 TASKS: dict[str, Task] = {
     "T1": Task("T1", t1_prompt, t1_setup, t1_check),
     "T2": Task("T2", t2_prompt, t2_setup, t2_check),
@@ -195,9 +222,9 @@ def skill_preset(tid: str) -> dict:
     from pathlib import PureWindowsPath
 
     sb = PureWindowsPath(str(sandbox()))
-    t2_old, t2_new = list(T2_MAP), list(T2_MAP.values())
+    t2_old, t2_new = list(_t2), list(_t2.values())
     return {
-        "T1": {"id": "notepad_save", "params": {"text": T1_TEXT, "path": str(sb / "note.txt")},
+        "T1": {"id": "notepad_save", "params": {"text": _t1["text"], "path": str(sb / _t1["rel"])},
                "final_post": [{"file_updated": "{path}"}]},  # D28: an old file must not pass
         "T2": {"id": "explorer_rename_move",
                "params": {"src_dir": str(sb / "inbox"), "dst_dir": str(sb / "archive"),

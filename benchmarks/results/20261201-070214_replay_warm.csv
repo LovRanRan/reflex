@@ -1,0 +1,7 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,run_dir
+T3,"0,0,5",1,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.384,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070214\T3_0-0-5_1\run1
+T3,"0,0,5",2,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.577,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070214\T3_0-0-5_2\run1
+T3,"0,0,5",3,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.59,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070214\T3_0-0-5_3\run1
+T3,"99999999,1,9",1,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.407,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070214\T3_99999999-1-9_1\run1
+T3,"99999999,1,9",2,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.673,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070214\T3_99999999-1-9_2\run1
+T3,"99999999,1,9",3,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.612,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070214\T3_99999999-1-9_3\run1

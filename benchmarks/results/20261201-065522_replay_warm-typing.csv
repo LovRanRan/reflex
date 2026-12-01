@@ -1,0 +1,2 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,run_dir
+T1,,1,1,warm-typing,notepad_save,2,0,1,ok,1,,,2.907,0,0,,0,0,0,0.0,,typing,1,"typed 59, arrived 59 (missing 0), keystrokes while focus elsewhere 0",0,runs\replay_20261201-065522\T1_1\run1

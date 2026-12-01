@@ -6,13 +6,16 @@ Examples (from D:\\Reflex, venv active; close Notepad first):
   python scripts\\replay.py --tasks T1 --trials 3 --scenario rename # fallback test, D26
   python scripts\\replay.py --tasks T1 --trials 3 --scenario exists # fallback test, D26
   python scripts\\replay.py --tasks T3 --trials 3 --t3 1,2,3 --t3 999,1,12   # new operands, D38
+  python scripts\\replay.py --tasks T1,T2,T3 --trials 3 --perturb typing     # ④ perturbations, D43
+  python scripts\\replay.py --tasks T1,T2 --trials 3 --boundary              # ④ boundary params, D43
 
 Skills: the newest candidate (skills/<id>.v<n>.candidate.json) newer than the current version
 runs first; passing with no fallback promotes it, anything else rejects it (D24).
 Scenarios (fallback on, fresh skill copy per trial in runs/, never touches skills/):
   rename  the skill expects 'Filename:' but the dialog says 'File name:' -> rebind (D27)
-  exists  note.txt already exists -> 'replace?' dialog after Save -> inserted step (D28)
-  Each trial = run 1 (fallback repairs, writes candidate) + run 2 (candidate, no fallback).
+  exists  note.txt already exists -> 'replace?' dialog after Save -> inserted OPTIONAL step (D28, D44)
+  Each trial = run 1 (fallback repairs, writes candidate) + run 2 (candidate, no fallback);
+  exists adds run 3: the promoted version with NO existing file (the optional step must be skipped).
 Irreversible steps auto-run here (--confirm auto, D8). Abort: Ctrl+C.
 """
 
@@ -33,6 +36,7 @@ from reflex import bench  # noqa: E402
 from reflex import skills as store  # noqa: E402
 from reflex import timeouts as tmo  # noqa: E402
 from reflex.bench import TASKS, close_test_apps, running, sandbox, skill_preset  # noqa: E402
+from reflex.perturb import Perturb  # noqa: E402
 from reflex.replay import Replayer  # noqa: E402
 
 RENAME_FROM, RENAME_TO = "File name:", "Filename:"
@@ -81,7 +85,10 @@ def main() -> None:
     ap.add_argument("--debug", action="store_true", help="dump UI state + screenshot after every step")
     ap.add_argument("--t3", action="append", metavar="A,B,C",
                     help="T3 operands for (A+B)*C, repeatable (D36/D38); default: the recorded 123,456,7")
+    ap.add_argument("--perturb", choices=Perturb.KINDS, help="④ perturbation during each replay (D43)")
+    ap.add_argument("--boundary", action="store_true", help="④ boundary params for T1 / T2 (D43)")
     a = ap.parse_args()
+    bench.use_boundary(a.boundary)
     t3_sets = [tuple(x.split(",")) for x in a.t3] if a.t3 else [bench.T3_DEFAULT]
     if any(len(t) != 3 or not all(v.strip().isdigit() for v in t) for t in t3_sets):
         sys.exit("--t3 takes three non-negative integers, e.g. --t3 999,1,12")
@@ -107,14 +114,17 @@ def main() -> None:
     results_dir = Path("benchmarks") / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
     mode = f"fallback-{a.scenario}" if a.scenario else ("warm+fb" if use_fb else "warm")
+    mode += f"-{a.perturb}" if a.perturb else ""
+    mode += "-boundary" if a.boundary else ""
     csv_path = results_dir / f"{stamp}_replay_{mode}.csv"
     fields = ["task", "params", "trial", "run", "mode", "skill", "version", "candidate", "success", "check",
               "replay_ok", "failed_step", "error", "elapsed_s", "fg_steps", "repairs", "repair_kind",
-              "fb_turns", "takeover", "model_calls", "cost_usd", "skill_action", "run_dir"]
+              "fb_turns", "takeover", "model_calls", "cost_usd", "skill_action", "perturb", "perturb_ok",
+              "perturb_note", "skipped_optional", "run_dir"]
     rp = Replayer()
     rp.debug = a.debug
     rows: list[dict] = []
-    runs_per_trial = 2 if a.scenario else 1
+    runs_per_trial = 3 if a.scenario == "exists" else 2 if a.scenario else 1
     print(f"{len(plan) * runs_per_trial} replays ({mode}). Hands off. Abort: Ctrl+C.")
     with csv_path.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
@@ -122,7 +132,7 @@ def main() -> None:
         try:
             for n, (trial, tid, ps) in enumerate(plan, start=1):
                 bench.t3_use(*ps)
-                pstr = ",".join(ps) if tid == "T3" else ""
+                pstr = ",".join(ps) if tid == "T3" else ("boundary" if a.boundary and tid in ("T1", "T2") else "")
                 pre = skill_preset(tid)
                 task = TASKS[tid]
                 sdir = a.skills
@@ -133,20 +143,32 @@ def main() -> None:
                     skill, spath, is_cand = store.load(sdir, pre["id"])
                     close_test_apps()
                     task.setup()
-                    setup_scenario(a.scenario, tid)
+                    if run < 3:  # run 3 (exists): the dialog must NOT come -> the optional step is skipped
+                        setup_scenario(a.scenario, tid)
                     time.sleep(1.5)
                     tag = f"{tid}_{'-'.join(ps)}" if pstr and len(t3_sets) > 1 else tid  # one dir per operand set
                     run_dir = base / f"{tag}_{trial}" / f"run{run}"
                     # scenario run 2 verifies the candidate: no fallback allowed (D24)
-                    this_fb = fb if (use_fb and not (a.scenario and run == 2)) else None
+                    this_fb = fb if (use_fb and not (a.scenario and run >= 2)) else None
                     spath_stats = tmo.stats_path(sdir, skill)
                     stats = tmo.load(spath_stats)
                     lt = None if a.no_learn else tmo.learned(stats)
-                    r = rp.replay(skill, pre["params"], run_dir, confirm=a.confirm, fallback=this_fb,
-                                  learned=lt)
+                    pt = Perturb(a.perturb, run_dir) if a.perturb else None
+                    pnote, pok = "", True
+                    if pt:
+                        pt.before(rp)
+                    try:
+                        r = rp.replay(skill, pre["params"], run_dir, confirm=a.confirm, fallback=this_fb,
+                                      learned=lt, on_step=(lambda k, sk=skill: pt.on_step(rp, k, sk)) if pt else None)
+                    finally:
+                        if pt:
+                            pok, pnote = pt.after()
                     time.sleep(1.0)  # same flush wait as bench.py before checking
                     ok, why = task.check()
-                    if ok and r.ok and not r.repairs and not a.no_learn:  # §9: learn from clean passes only
+                    if pt and not pok:  # the replay may pass while the "user" lost keystrokes (typing)
+                        ok, why = False, f"perturbation: {pnote}"
+                    if ok and r.ok and not r.repairs and not a.no_learn and not a.perturb and not a.boundary:
+                        # §9: learn from clean, unperturbed passes only
                         tmo.save(spath_stats, tmo.record(stats, r.step_times))
                     action = ""
                     if is_cand:  # D24: promote only a clean pass
@@ -166,7 +188,10 @@ def main() -> None:
                            "repairs": len(r.repairs), "repair_kind": "|".join(x["kind"] for x in r.repairs),
                            "fb_turns": sum(x["turns"] for x in r.repairs), "takeover": int(r.takeover),
                            "model_calls": r.model_calls, "cost_usd": round(r.cost_usd, 5),
-                           "skill_action": action, "run_dir": str(run_dir)}
+                           "skill_action": action, "perturb": a.perturb or "", "perturb_ok": int(pok),
+                           "perturb_note": pnote[:300],
+                           "skipped_optional": sum(1 for t in r.step_times if t.get("skipped") == "optional"),
+                           "run_dir": str(run_dir)}
                     w.writerow(row); fh.flush()
                     rows.append(row)
                     fbtxt = (f" | fb {row['repair_kind']} {row['fb_turns']}t ${row['cost_usd']:.3f}"
@@ -175,7 +200,9 @@ def main() -> None:
                           f"v{skill['version']}{'c' if is_cand else ''}: "
                           f"{'PASS' if ok else 'FAIL'} ({why}) | {r.elapsed_s:.2f}s | "
                           f"steps {r.steps_done}/{r.steps_total}{fbtxt}"
-                          f"{' | ' + action if action else ''}{' | ' + r.error[:120] if r.error else ''}")
+                          f"{' | ' + action if action else ''}{' | ' + r.error[:120] if r.error else ''}"
+                          f"{' | skipped optional ' + str(row['skipped_optional']) if row['skipped_optional'] else ''}"
+                          f"{' | ' + pnote[:160] if pnote else ''}")
         except KeyboardInterrupt:
             print("\nStopped by user.")
         finally:

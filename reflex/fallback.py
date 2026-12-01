@@ -134,18 +134,43 @@ def steps_from_actions(actions: list[dict[str, Any]], final_post: list[dict[str,
     return out
 
 
+def _titles(steps: list[dict[str, Any]]) -> set[str]:
+    out: set[str] = set()
+
+    def walk(x: Any) -> None:
+        if isinstance(x, dict):
+            if x.get("window_title"):
+                out.add(x["window_title"])
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+
+    walk(steps)
+    return out
+
+
 def apply_repair(steps: list[dict[str, Any]], k: int, phase: str, actions: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """Write action repairs into the (raw) step list. Returns (steps, index to continue from).
     post failed -> step k already ran: insert after it, k's post moves to the last new step.
-    find/pre/act failed -> step k never ran: the new steps replace it."""
+    find/pre/act failed -> step k never ran: the new steps replace it.
+    D44: inserted steps acting in a window the skill never knew (a 'replace?' dialog) are OPTIONAL -
+    the dialog may not come next time - and step k's post accepts either outcome (any_of)."""
     steps = copy.deepcopy(steps)
     if not actions:
         return steps, k + 1
     old = steps[k]
-    new = steps_from_actions(actions, old.get("post", []))
+    old_post = old.get("post", [])
+    new = steps_from_actions(actions, old_post)
     if phase == "post":
         first = new[0]
-        old["post"] = [{"exists": first["target"]}] if first.get("target") else []
+        known = _titles(steps)
+        for st in new:
+            if st.get("target") and st["target"].get("window_title") not in known:
+                st["optional"] = True
+        chain = [{"exists": first["target"]}] if first.get("target") else []
+        old["post"] = [{"any_of": [chain, old_post]}] if first.get("optional") and old_post else chain
         steps[k + 1:k + 1] = new
     else:
         steps[k:k + 1] = new
@@ -162,6 +187,7 @@ class FallbackResult:
     phase: str = ""
     rebinds: list[dict[str, Any]] = field(default_factory=list)   # [{"old": sub, "new": raw}]
     actions: list[dict[str, Any]] = field(default_factory=list)   # raw step-like dicts
+    transient: int = 0  # D45: actions in windows of other apps (popups): done, never written back
     turns: int = 0
     model_calls: int = 0
     cost_usd: float = 0.0
@@ -171,7 +197,8 @@ class FallbackResult:
     def kind(self) -> str:
         if self.takeover:
             return "takeover"
-        return "+".join(k for k, v in (("rebind", self.rebinds), ("actions", self.actions)) if v) or "none"
+        return "+".join(k for k, v in (("rebind", self.rebinds), ("actions", self.actions),
+                                         ("dismiss", self.transient)) if v) or "none"
 
     def summary(self) -> dict[str, Any]:
         return {"step": self.step, "phase": self.phase, "ok": self.ok, "kind": self.kind,
@@ -286,7 +313,7 @@ class Fallback:
         def goal() -> tuple[list[dict[str, Any]], dict | None]:
             if res.takeover:
                 return final_checks, None
-            if res.rebinds and err.phase in ("find", "pre"):
+            if (res.rebinds or res.transient) and err.phase in ("find", "pre"):
                 return s.get("pre", []) or [{"exists": "@target"}], tgt   # step k will be retried
             if s.get("post"):
                 return s["post"], tgt
@@ -310,6 +337,8 @@ class Fallback:
             return txt
 
         res.takeover = takeover
+        skill_apps = {(st.get("target") or {}).get("window_app") or st.get("window_app") for st in raw_steps}
+        res.skill_apps = {a.lower() for a in skill_apps if a}
         budget = self.takeover_turns if takeover else self.step_turns
         state, ids = self._state(rp, app)
         shot = self._shot()
@@ -428,6 +457,10 @@ class Fallback:
             rp.act(step)
         except StepFailed as ex:
             return f"ERROR: {ex.detail}"
+        app_of = ((step.get("target") or {}).get("window_app") or step.get("window_app") or "").lower()
+        if app_of and app_of not in getattr(res, "skill_apps", {app_of}):
+            res.transient += 1  # D45: an unrelated popup - close it, never make it part of the skill
+            return "ok (window of another app: done, not written into the skill)"
         if not res.takeover:
             res.actions.append(unsub(step, params))
         return "ok"

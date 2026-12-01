@@ -1,0 +1,10 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,run_dir
+T1,,1,1,fallback-exists,notepad_save,2,0,1,ok,1,,,7.759,0,1,actions,1,0,1,0.02023,candidate notepad_save.v3.candidate.json,,1,,0,runs\replay_20261201-070304\T1_1\run1
+T1,,1,2,fallback-exists,notepad_save,3,1,1,ok,1,,,3.691,0,0,,0,0,0,0.0,promoted notepad_save.v3.json,,1,,0,runs\replay_20261201-070304\T1_1\run2
+T1,,1,3,fallback-exists,notepad_save,3,0,1,ok,0,5,"Tool: tool='get_window_state', message='No window with window_id 18028644 exists. Call `list_windows({""pid"": 39680})` for candidates.', error_code=''",2.963,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070304\T1_1\run3
+T1,,2,1,fallback-exists,notepad_save,2,0,1,ok,1,,,7.62,0,1,actions,1,0,1,0.0205,candidate notepad_save.v3.candidate.json,,1,,0,runs\replay_20261201-070304\T1_2\run1
+T1,,2,2,fallback-exists,notepad_save,3,1,1,ok,1,,,3.798,0,0,,0,0,0,0.0,promoted notepad_save.v3.json,,1,,0,runs\replay_20261201-070304\T1_2\run2
+T1,,2,3,fallback-exists,notepad_save,3,0,1,ok,0,5,"Tool: tool='get_window_state', message='No window with window_id 33688268 exists. Call `list_windows({""pid"": 53744})` for candidates.', error_code=''",2.913,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070304\T1_2\run3
+T1,,3,1,fallback-exists,notepad_save,2,0,1,ok,1,,,6.648,0,1,actions,1,0,1,0.0204,candidate notepad_save.v3.candidate.json,,1,,0,runs\replay_20261201-070304\T1_3\run1
+T1,,3,2,fallback-exists,notepad_save,3,1,1,ok,1,,,3.805,0,0,,0,0,0,0.0,promoted notepad_save.v3.json,,1,,0,runs\replay_20261201-070304\T1_3\run2
+T1,,3,3,fallback-exists,notepad_save,3,0,1,ok,0,5,"Tool: tool='get_window_state', message='No window with window_id 41617382 exists. Call `list_windows({""pid"": 38864})` for candidates.', error_code=''",2.935,0,0,,0,0,0,0.0,,,1,,0,runs\replay_20261201-070304\T1_3\run3

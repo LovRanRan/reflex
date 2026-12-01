@@ -351,9 +351,11 @@ class Replayer:
 
     # ---------------- main loop ----------------
     def replay(self, skill: dict[str, Any], params: dict[str, str], run_dir: Path,
-               confirm: str = "ask", fallback: Any = None, on_step: Any = None) -> ReplayResult:
+               confirm: str = "ask", fallback: Any = None, on_step: Any = None,
+               learned: dict[int, tuple[float | None, float | None]] | None = None) -> ReplayResult:
         """fallback: a reflex.fallback.Fallback, or None for pure replay (stop at first mismatch).
-        on_step(k) -> bool: called after each finished step; True stops here as done (cleaner probe, §8)."""
+        on_step(k) -> bool: called after each finished step; True stops here as done (cleaner probe, §8).
+        learned: step -> (pre s, post s) adaptive timeouts (reflex.timeouts, §9); None = compiled."""
         import copy
 
         steps = copy.deepcopy(skill["steps"])  # raw working copy; repairs edit it (§7.4)
@@ -376,13 +378,17 @@ class Replayer:
                     s["focus"] = True
                 tgt, to = s.get("target"), s.get("timeout_ms", 3000) / 1000
                 rec: dict[str, Any] = {"step": k, "action": s["action"]}
+                lp, lq = (learned or {}).get(k, (None, None))
+                to_pre, to_post = lp or to, lq or to
+                if learned:
+                    rec["to"] = [to_pre, to_post]
                 phase = "pre"
                 try:
                     # skip pre when the previous step's post verified the very same thing just now
                     pre = [c for c in s.get("pre", []) if key(c, tgt) not in last_post]
                     if len(pre) < len(s.get("pre", [])):
                         rec["pre_skipped"] = True
-                    rec["pre_s"] = round(self.wait_for(pre, tgt, to, "pre"), 3)
+                    rec["pre_s"] = round(self.wait_for(pre, tgt, to_pre, "pre"), 3)
                     if s.get("side_effect") == "irreversible" and confirm == "ask":
                         if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
                             raise StepFailed("confirm", "user declined")
@@ -393,7 +399,7 @@ class Replayer:
                     if self.fallbacks:
                         rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
                     phase = "post"
-                    rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to, "post"), 3)
+                    rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to_post, "post"), 3)
                 except StepFailed as e:
                     # probe (§8): the action ran and only the post failed - post(i) is the next
                     # step's pre, so junk after success fails here although the task is done
@@ -422,6 +428,7 @@ class Replayer:
                         steps, _ = rebind_steps(steps, rb["old"], rb["new"], params)
                     last_post = set()
                     self._cache.clear()
+                    learned = None  # step indices may shift after a repair -> compiled timeouts
                     if fx.rebinds and not fx.actions and e.phase in ("find", "pre"):
                         r.step_times.append({**rec, "repair": fx.kind, "retry": True})
                         continue  # target fixed, the step itself never ran -> run it now

@@ -11,3 +11,6 @@ runs/
 *.db
 Claude outputs/
 sandbox/
+
+# adaptive-timeout stats, per machine (DESIGN §9)
+skills/.stats/

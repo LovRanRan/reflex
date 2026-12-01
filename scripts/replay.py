@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from reflex import skills as store  # noqa: E402
+from reflex import timeouts as tmo  # noqa: E402
 from reflex.bench import TASKS, close_test_apps, running, sandbox, skill_preset  # noqa: E402
 from reflex.replay import Replayer  # noqa: E402
 
@@ -43,8 +44,8 @@ def _relabel(x, old: str, new: str):
     return x
 
 
-def prepare_scenario(scenario: str, skill_id: str, src: Path, dst: Path) -> None:
-    """Fresh skill folder for one trial: a copy of v1, mutated for 'rename'."""
+def prepare_scenario(scenario: str, skill_id: str, src: Path, dst: Path, learn: bool = True) -> None:
+    """Fresh skill folder for one trial: a copy of v1 (+ its timeout stats, §9), mutated for 'rename'."""
     if dst.exists():
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
@@ -52,6 +53,10 @@ def prepare_scenario(scenario: str, skill_id: str, src: Path, dst: Path) -> None
     if scenario == "rename":
         s = _relabel(s, RENAME_FROM, RENAME_TO)
     (dst / f"{skill_id}.v1.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
+    st = src / ".stats" / f"{skill_id}.v1.json"
+    if learn and st.exists():  # same v1 steps -> same history; the mutation is what the UI changed
+        (dst / ".stats").mkdir()
+        shutil.copy(st, dst / ".stats" / st.name)
 
 
 def setup_scenario(scenario: str | None, tid: str) -> None:
@@ -69,6 +74,7 @@ def main() -> None:
     ap.add_argument("--fallback", action="store_true", help="hand mismatches to Claude (§7)")
     ap.add_argument("--scenario", choices=["rename", "exists"], help="fallback test (implies --fallback, T1)")
     ap.add_argument("--model", default="claude-sonnet-5-5")
+    ap.add_argument("--no-learn", action="store_true", help="compiled timeouts only; do not update stats (§9)")
     ap.add_argument("--debug", action="store_true", help="dump UI state + screenshot after every step")
     a = ap.parse_args()
 
@@ -111,7 +117,7 @@ def main() -> None:
                 sdir = a.skills
                 if a.scenario:
                     sdir = base / f"skills_{tid}_{trial}"
-                    prepare_scenario(a.scenario, pre["id"], a.skills, sdir)
+                    prepare_scenario(a.scenario, pre["id"], a.skills, sdir, learn=not a.no_learn)
                 for run in range(1, runs_per_trial + 1):
                     skill, spath, is_cand = store.load(sdir, pre["id"])
                     close_test_apps()
@@ -121,9 +127,15 @@ def main() -> None:
                     run_dir = base / f"{tid}_{trial}" / f"run{run}"
                     # scenario run 2 verifies the candidate: no fallback allowed (D24)
                     this_fb = fb if (use_fb and not (a.scenario and run == 2)) else None
-                    r = rp.replay(skill, pre["params"], run_dir, confirm=a.confirm, fallback=this_fb)
+                    spath_stats = tmo.stats_path(sdir, skill)
+                    stats = tmo.load(spath_stats)
+                    lt = None if a.no_learn else tmo.learned(stats)
+                    r = rp.replay(skill, pre["params"], run_dir, confirm=a.confirm, fallback=this_fb,
+                                  learned=lt)
                     time.sleep(1.0)  # same flush wait as bench.py before checking
                     ok, why = task.check()
+                    if ok and r.ok and not r.repairs and not a.no_learn:  # §9: learn from clean passes only
+                        tmo.save(spath_stats, tmo.record(stats, r.step_times))
                     action = ""
                     if is_cand:  # D24: promote only a clean pass
                         if ok and not r.repairs:
@@ -146,7 +158,7 @@ def main() -> None:
                     w.writerow(row); fh.flush()
                     rows.append(row)
                     fbtxt = (f" | fb {row['repair_kind']} {row['fb_turns']}t ${row['cost_usd']:.3f}"
-                             if r.repairs else "")
+                             if r.repairs else "") + (f" | learned to {len(lt)}/{r.steps_total}" if lt else "")
                     print(f"[{n}/{len(plan)}] {tid} #{trial} run{run} v{skill['version']}{'c' if is_cand else ''}: "
                           f"{'PASS' if ok else 'FAIL'} ({why}) | {r.elapsed_s:.2f}s | "
                           f"steps {r.steps_done}/{r.steps_total}{fbtxt}"

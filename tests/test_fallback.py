@@ -295,3 +295,17 @@ def test_probe_sees_task_done_when_only_the_chained_post_fails(tmp_path):
     r2 = FakeReplayer(FakeUI(tmp_path / "n2.txt")).replay(sk, {**params(tmp_path), "path": str(tmp_path / "n2.txt")},
                                                          tmp_path / "run2", confirm="auto")
     assert not r2.ok and r2.failed_step == 4  # without the probe it is a normal failure
+
+
+def test_learned_timeout_detects_mismatch_sooner(tmp_path):
+    """§9: a learned 0.2 s post timeout fails in ~0.2 s where the compiled 3 s would wait 3 s."""
+    import time
+    sk = copy.deepcopy(SKILL)
+    sk["steps"][2]["post"] = [{"exists": {"role": "Edit", "label": "Nope", "path": [], "window_app": "Notepad.exe",
+                                          "window_title": "Save as"}}]
+    t0 = time.perf_counter()
+    r = FakeReplayer(FakeUI(tmp_path / "note.txt")).replay(sk, params(tmp_path), tmp_path / "run", confirm="auto",
+                                                          learned={2: (None, 0.2)})
+    took = time.perf_counter() - t0
+    assert not r.ok and r.failed_step == 2 and took < 1.5
+    assert r.step_times[0]["to"] == [10.0, 10.0]  # no learned value -> compiled default kept

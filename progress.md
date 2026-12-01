@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 验证期 ✅ → **简历版**（Go 2026-11-30；市场验证挪到用户版前） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 8/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-01 · ⑤ README（英文：demo GIF + 结果表 + 架构图 + 上手 + 局限）；demo GIF 只露出技能窗口和打字窗口；V0.1 §18 个人背景已删 |
-| **Next Action** | ⑤ 转 Public：Haichuan 定 git 历史处理 / 许可证 / 「简历版」字样 → 转 Public → 收集试用信号。待补：设计口头检查 |
+| **Last Activity** | 2026-12-01 · README（英文）+ demo GIF；V0.1 §18 从全部历史移除（强推，旧历史备份在 runs/ bundle）；加 LICENSE（Apache-2.0） |
+| **Next Action** | ⑤ Haichuan 确认后切换 Public → 收集试用信号（发帖 + 问卷）。待补：设计口头检查 |
 
 ---
 
@@ -110,7 +110,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ④ 扰动测试 + 可选步 — D43–D47；弹窗 / 平移 / 缩小 / 边界全过，可选步 9/9，同时打字 T1、T3 0 丢、T2 0–1 丢（焦点归还）；语言未测 ✅ 2026-12-01
 - [x] ⑤ 5–10 任务 Benchmark + 分析脚本 — D48–D51；6 任务，热 30/30、合计 6.9×；`scripts/report.py` ✅ 2026-12-01
 - [x] ⑤ README（demo GIF + 数据表 + 架构图）— 英文；`docs/demo.gif`（T3 后台跑 + 用户同时打字）；数字全部对照 `REPORT.md` ✅ 2026-12-01
-- [/] ⑤ repo 转 Public — secret scan 通过（无 key / 邮箱 / 电话）、V0.1 §18 个人背景已删；待 Haichuan 定：git 历史处理 · 许可证 · 「简历版」字样 — 已有私有仓库 LovRanRan/reflex
+- [/] ⑤ repo 转 Public — secret scan 通过；V0.1 §18 已从全部 25 个提交中移除（改写历史，强推）；Apache-2.0 + LICENSE；「简历版」字样保留；只差切换可见性 — LovRanRan/reflex
 - [ ] ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua / browser-use Discord，附对比数据）+ 同学/前同事 3 题问卷（README 完成后）
 - [ ] ⑥ 可后推（用户版更需要）：技能存储与匹配（SQLite）· 副作用级别自动识别与安全检查 · 循环步骤 `for_each` · 定位补强（`uiautomation` AutomationId + 焦点，D13 方案 B）
 
@@ -227,12 +227,21 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-01 | 公开前：改写 git 历史移除 V0.1 §18（保留全部提交）；许可证 Apache-2.0；文档「简历版」字样保留 | Haichuan：「都按照推荐」；保留提交记录可见真实迭代；Apache 2.0 含专利授权，与 Cua（MIT）兼容；「简历版」多处是 Haichuan 原话 | progress、LICENSE |
 
 ---
 
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-01 (08:40) — 公开前：历史改写 + LICENSE
+- **做了什么**：一次性脚本（跑完移到 `runs/scrub_history.py`，不进 git）逐个重建 25 个提交：作者 / 日期 / 提交说明不变，只把 V0.1 换成删掉 §18 的版本，progress.md 里引用的旧提交号换成新的。先 dry run 再实跑；旧历史备份 `runs/pre-scrub-20261201-083547.bundle`；`--force-with-lease` 强推，本地旧对象已清。加 `LICENSE`（Apache-2.0 官方原文）。
+- **验证**：新历史所有文本文件不含个人信息关键词；最终文件树与改写前只差 progress.md 那一个提交号；作者 / 日期 / 说明一致；origin/main = `0bee19b`。
+- **决策**：Haichuan「都按照推荐」（改写历史 · Apache-2.0 · 保留「简历版」）。
+- **注意**：旧提交在 GitHub 上只能凭完整提交号直接打开，且这些提交号从未公开（progress 里唯一引用已替换）。
+- **下一步**：Haichuan 确认后切换 Public。
+- **谁写的**：Claude。
 
 ### 2026-12-01 (08:30) — ⑤ README + demo GIF；公开前清理
 - **做了什么**：`scripts/demo_gif.py` 录 T3 后台重放 + 用户同时在另一窗口打字 → `docs/demo.gif`（0.4 MB，57 帧；4.68 s，打字 143 字 0 丢）。按 DWM 窗口层级合成：只保留计算器、Notepad、打字窗口，另存为对话框灰块遮住，其他窗口涂白，裁掉任务栏。README 重写为英文：一句话、GIF、6 任务结果表 + `speed.png`、扰动结果、Mermaid 架构图、技能 JSON 样例、上手命令、目录、局限、路线。V0.1 §18（个人背景 / 求职）及相关 3 处删除。

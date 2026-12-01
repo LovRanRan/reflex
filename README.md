@@ -135,4 +135,4 @@ Tasks, their setup and their checks live in `reflex/bench.py`. Everything happen
 
 ## License
 
-Apache-2.0.
+[Apache-2.0](LICENSE).

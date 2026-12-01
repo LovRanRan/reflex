@@ -67,10 +67,10 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | Field | Value |
 |---|---|
 | **Current Phase** | 验证期 ✅ → **简历版**（Go 2026-11-30；市场验证挪到用户版前） |
-| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 7/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
+| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 8/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-01 · ⑤ Benchmark 6 任务：热重放 30/30、前台步 0，合计提速 6.9×（5.0–10.7×）；T4–T6 由流水线零人工做出；`benchmarks/REPORT.md` + `speed.png` |
-| **Next Action** | ⑤ README（demo GIF + 数据表 + 架构图，引用 REPORT.md / speed.png）→ repo 转 Public（先 secret scan + 删 V0.1 §18 个人背景）→ 收集试用信号。待补：设计口头检查 |
+| **Last Activity** | 2026-12-01 · ⑤ README（英文：demo GIF + 结果表 + 架构图 + 上手 + 局限）；demo GIF 只露出技能窗口和打字窗口；V0.1 §18 个人背景已删 |
+| **Next Action** | ⑤ 转 Public：Haichuan 定 git 历史处理 / 许可证 / 「简历版」字样 → 转 Public → 收集试用信号。待补：设计口头检查 |
 
 ---
 
@@ -109,8 +109,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ③ 全后台 — D39–D42；三任务前台键盘步 → 0，15/15；回退两场景 6/6 ✅ 2026-12-01
 - [x] ④ 扰动测试 + 可选步 — D43–D47；弹窗 / 平移 / 缩小 / 边界全过，可选步 9/9，同时打字 T1、T3 0 丢、T2 0–1 丢（焦点归还）；语言未测 ✅ 2026-12-01
 - [x] ⑤ 5–10 任务 Benchmark + 分析脚本 — D48–D51；6 任务，热 30/30、合计 6.9×；`scripts/report.py` ✅ 2026-12-01
-- [ ] ⑤ README（demo GIF + 数据表 + 架构图）
-- [ ] ⑤ repo 转 Public（先 secret scan + 删 V0.1 §18 个人背景）— 已有私有仓库 LovRanRan/reflex
+- [x] ⑤ README（demo GIF + 数据表 + 架构图）— 英文；`docs/demo.gif`（T3 后台跑 + 用户同时打字）；数字全部对照 `REPORT.md` ✅ 2026-12-01
+- [/] ⑤ repo 转 Public — secret scan 通过（无 key / 邮箱 / 电话）、V0.1 §18 个人背景已删；待 Haichuan 定：git 历史处理 · 许可证 · 「简历版」字样 — 已有私有仓库 LovRanRan/reflex
 - [ ] ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua / browser-use Discord，附对比数据）+ 同学/前同事 3 题问卷（README 完成后）
 - [ ] ⑥ 可后推（用户版更需要）：技能存储与匹配（SQLite）· 副作用级别自动识别与安全检查 · 循环步骤 `for_each` · 定位补强（`uiautomation` AutomationId + 焦点，D13 方案 B）
 
@@ -226,12 +226,20 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | ④ 扰动范围（D43，语言不测）；可选步 `optional` + `any_of`（D44）；无关弹窗只关不写（D45）；测试 ×3（D46） | Haichuan：「都按照推荐的来」 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
+| 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
 
 ---
 
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-01 (08:30) — ⑤ README + demo GIF；公开前清理
+- **做了什么**：`scripts/demo_gif.py` 录 T3 后台重放 + 用户同时在另一窗口打字 → `docs/demo.gif`（0.4 MB，57 帧；4.68 s，打字 143 字 0 丢）。按 DWM 窗口层级合成：只保留计算器、Notepad、打字窗口，另存为对话框灰块遮住，其他窗口涂白，裁掉任务栏。README 重写为英文：一句话、GIF、6 任务结果表 + `speed.png`、扰动结果、Mermaid 架构图、技能 JSON 样例、上手命令、目录、局限、路线。V0.1 §18（个人背景 / 求职）及相关 3 处删除。
+- **验证**：README 每个数字对照 `benchmarks/REPORT.md`；命令参数对照脚本 argparse；GIF 逐帧检查无隐私泄露；tracked 文件 secret scan 无 key / 邮箱 / 电话，个人信息只在 V0.1 §18（已删）。
+- **待定（Haichuan）**：① §18 仍在 git 历史里，转 Public 前选：只加新提交 / 改写历史 / 新建单提交仓库；② 许可证（pyproject 写 Apache-2.0，V0.1 §17.3 写「待确认」，还没有 LICENSE 文件）；③ 文档里「简历版」字样是否改名。
+- **下一步**：定完 ①–③ → 转 Public → 发帖收集试用信号。
+- **谁写的**：Claude（Haichuan 授权「你直接开始吧」）。
 
 ### 2026-12-01 (08:25) — ⑤ Benchmark 6 任务完成：合计 6.9×，T4–T6 零人工
 - **做了什么**：T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（bench 定义 + 离线测试）；冷启动 ×3、录制 ×3；`scripts/build_skill.py`（选录制 → 自动清理 → 后台编译 → 验证）；`scripts/report.py` + `benchmarks/manifest.json` → `REPORT.md` + `speed.png`（dataviz 规范，配色经校验）；清理报告复制到 `benchmarks/clean/`（runs/ 不进 git）。

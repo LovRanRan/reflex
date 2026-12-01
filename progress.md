@@ -67,10 +67,10 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | Field | Value |
 |---|---|
 | **Current Phase** | 验证期 ✅ → **简历版**（Go 2026-11-30；市场验证挪到用户版前） |
-| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 8/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
+| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-01 · README（英文）+ demo GIF；V0.1 §18 从全部历史移除（强推，旧历史备份在 runs/ bundle）；加 LICENSE（Apache-2.0） |
-| **Next Action** | ⑤ Haichuan 确认后切换 Public → 收集试用信号（发帖 + 问卷）。待补：设计口头检查 |
+| **Last Activity** | 2026-12-01 · repo 已转 Public（README + demo GIF + LICENSE；GitHub 识别为 Apache-2.0） |
+| **Next Action** | ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua Discord）+ 3 题问卷。可选：repo 描述 / topics。待补：设计口头检查 |
 
 ---
 
@@ -110,7 +110,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ④ 扰动测试 + 可选步 — D43–D47；弹窗 / 平移 / 缩小 / 边界全过，可选步 9/9，同时打字 T1、T3 0 丢、T2 0–1 丢（焦点归还）；语言未测 ✅ 2026-12-01
 - [x] ⑤ 5–10 任务 Benchmark + 分析脚本 — D48–D51；6 任务，热 30/30、合计 6.9×；`scripts/report.py` ✅ 2026-12-01
 - [x] ⑤ README（demo GIF + 数据表 + 架构图）— 英文；`docs/demo.gif`（T3 后台跑 + 用户同时打字）；数字全部对照 `REPORT.md` ✅ 2026-12-01
-- [/] ⑤ repo 转 Public — secret scan 通过；V0.1 §18 已从全部 25 个提交中移除（改写历史，强推）；Apache-2.0 + LICENSE；「简历版」字样保留；只差切换可见性 — LovRanRan/reflex
+- [x] ⑤ repo 转 Public — secret scan 通过；V0.1 §18 从全部历史移除；Apache-2.0 + LICENSE；https://github.com/LovRanRan/reflex ✅ 2026-12-01
 - [ ] ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua / browser-use Discord，附对比数据）+ 同学/前同事 3 题问卷（README 完成后）
 - [ ] ⑥ 可后推（用户版更需要）：技能存储与匹配（SQLite）· 副作用级别自动识别与安全检查 · 循环步骤 `for_each` · 定位补强（`uiautomation` AutomationId + 焦点，D13 方案 B）
 
@@ -234,6 +234,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-01 (08:45) — repo 转 Public
+- **做了什么**：`gh repo edit --visibility public`（一次性脚本，跑完移到 `runs/`）。
+- **验证**：`gh repo view` → PUBLIC，license 识别为 apache-2.0；外部访问 README 正常显示（GIF、对比图、结果表）。
+- **决策**：Haichuan「转」。
+- **下一步**：发帖 + 问卷收集试用信号。
+- **谁写的**：Claude。
 
 ### 2026-12-01 (08:40) — 公开前：历史改写 + LICENSE
 - **做了什么**：一次性脚本（跑完移到 `runs/scrub_history.py`，不进 git）逐个重建 25 个提交：作者 / 日期 / 提交说明不变，只把 V0.1 换成删掉 §18 的版本，progress.md 里引用的旧提交号换成新的。先 dry run 再实跑；旧历史备份 `runs/pre-scrub-20261201-083547.bundle`；`--force-with-lease` 强推，本地旧对象已清。加 `LICENSE`（Apache-2.0 官方原文）。

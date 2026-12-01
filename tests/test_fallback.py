@@ -277,3 +277,21 @@ def test_candidate_rejected_keeps_old(tmp_path):
     store.reject(p, tmp_path / "run")
     s, path, cand = store.load(sdir, "k")
     assert not cand and s["version"] == 1 and (tmp_path / "run" / "rejected_k.v2.candidate.json").exists()
+
+
+def test_probe_sees_task_done_when_only_the_chained_post_fails(tmp_path):
+    """§8 (T1 clean run 2): junk after the save makes step 4's post wait for a Save button that
+    never comes; the probe must still report the task done at step 4."""
+    junk = {"action": "click", "target": {"role": "Button", "label": "Save", "path": [], "window_app": "Notepad.exe",
+                                          "window_title": "Save as"}, "pre": [{"exists": "@target"}], "post": [],
+            "timeout_ms": 50, "side_effect": "none", "src_seq": [29]}
+    sk = short(SKILL)
+    sk["steps"][4]["post"] = [{"exists": junk["target"]}]
+    sk["steps"].append(junk)
+    path = tmp_path / "note.txt"
+    r = FakeReplayer(FakeUI(path)).replay(sk, params(tmp_path), tmp_path / "run", confirm="auto",
+                                         on_step=lambda k: path.exists())
+    assert r.ok and r.done_at == 4
+    r2 = FakeReplayer(FakeUI(tmp_path / "n2.txt")).replay(sk, {**params(tmp_path), "path": str(tmp_path / "n2.txt")},
+                                                         tmp_path / "run2", confirm="auto")
+    assert not r2.ok and r2.failed_step == 4  # without the probe it is a normal failure

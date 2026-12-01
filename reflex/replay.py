@@ -58,6 +58,7 @@ class ReplayResult:
     model_calls: int = 0
     cost_usd: float = 0.0
     repaired_steps: list[dict[str, Any]] | None = None  # raw steps to write as candidate (D24)
+    done_at: int | None = None  # probe mode: first step after which on_step said "task done"
 
 
 def _norm(v: str | None) -> str:
@@ -350,8 +351,9 @@ class Replayer:
 
     # ---------------- main loop ----------------
     def replay(self, skill: dict[str, Any], params: dict[str, str], run_dir: Path,
-               confirm: str = "ask", fallback: Any = None) -> ReplayResult:
-        """fallback: a reflex.fallback.Fallback, or None for pure replay (stop at first mismatch)."""
+               confirm: str = "ask", fallback: Any = None, on_step: Any = None) -> ReplayResult:
+        """fallback: a reflex.fallback.Fallback, or None for pure replay (stop at first mismatch).
+        on_step(k) -> bool: called after each finished step; True stops here as done (cleaner probe, §8)."""
         import copy
 
         steps = copy.deepcopy(skill["steps"])  # raw working copy; repairs edit it (§7.4)
@@ -393,6 +395,12 @@ class Replayer:
                     phase = "post"
                     rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to, "post"), 3)
                 except StepFailed as e:
+                    # probe (§8): the action ran and only the post failed - post(i) is the next
+                    # step's pre, so junk after success fails here although the task is done
+                    if on_step is not None and phase == "post" and e.phase == "post" and on_step(k):
+                        r.step_times.append({**rec, "post_failed_task_done": True})
+                        r.done_at, r.steps_done = k, k + 1
+                        break
                     if e.phase == "act" and phase == "act" and "vanished" not in e.detail and "refused" not in e.detail:
                         raise
                     if fallback is None or e.phase not in ("find", "pre", "act", "post"):
@@ -430,6 +438,9 @@ class Replayer:
                     self._dump(run_dir, k, s)
                 k += 1
                 r.steps_done = k
+                if on_step is not None and on_step(k - 1):
+                    r.done_at = k - 1
+                    break
             r.ok = True
             if r.repairs and not r.takeover:
                 r.repaired_steps = steps

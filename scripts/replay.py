@@ -86,7 +86,7 @@ def main() -> None:
     ap.add_argument("--t3", action="append", metavar="A,B,C",
                     help="T3 operands for (A+B)*C, repeatable (D36/D38); default: the recorded 123,456,7")
     ap.add_argument("--perturb", choices=Perturb.KINDS, help="④ perturbation during each replay (D43)")
-    ap.add_argument("--boundary", action="store_true", help="④ boundary params for T1 / T2 (D43)")
+    ap.add_argument("--boundary", action="store_true", help="④ boundary params for T1 / T2 / T4 (D43)")
     a = ap.parse_args()
     bench.use_boundary(a.boundary)
     t3_sets = [tuple(x.split(",")) for x in a.t3] if a.t3 else [bench.T3_DEFAULT]
@@ -132,7 +132,7 @@ def main() -> None:
         try:
             for n, (trial, tid, ps) in enumerate(plan, start=1):
                 bench.t3_use(*ps)
-                pstr = ",".join(ps) if tid == "T3" else ("boundary" if a.boundary and tid in ("T1", "T2") else "")
+                pstr = ",".join(ps) if tid == "T3" else ("boundary" if a.boundary and tid in ("T1", "T2", "T4") else "")
                 pre = skill_preset(tid)
                 task = TASKS[tid]
                 sdir = a.skills

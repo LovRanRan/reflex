@@ -386,4 +386,3 @@ def test_window_closing_mid_lookup_is_no_match(tmp_path):
 
     r = Gone(FakeUI(tmp_path / "note.txt")).replay(short(SKILL), params(tmp_path), tmp_path / "run", confirm="auto")
     assert r.ok, r.error
-

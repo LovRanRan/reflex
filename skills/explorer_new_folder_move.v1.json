@@ -1,0 +1,404 @@
+{
+  "skill_id": "explorer_new_folder_move",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "explorer.exe"
+  },
+  "params": {
+    "dir": "str",
+    "folder": "str",
+    "file": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "runs/bench_20261201-074255_claude-sonnet-5-5_rec/T5_1/record.jsonl",
+  "dropped_seq": [
+    11
+  ],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "explorer.exe",
+      "src_seq": [
+        0,
+        2,
+        3,
+        3
+      ],
+      "args": [
+        "{dir}"
+      ],
+      "pre": [],
+      "post": [
+        {
+          "folder_open": "{dir}"
+        },
+        {
+          "exists": {
+            "role": "Button",
+            "label": "新建",
+            "path": [
+              {
+                "role": "Button",
+                "label": "新建"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "新建",
+        "path": [
+          {
+            "role": "Button",
+            "label": "新建"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t5 - 文件资源管理器"
+      },
+      "src_seq": [
+        6
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "MenuItem",
+            "label": "文件夹",
+            "path": [
+              {
+                "role": "MenuItem",
+                "label": "文件夹"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "MenuItem",
+        "label": "文件夹",
+        "path": [
+          {
+            "role": "MenuItem",
+            "label": "文件夹"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t5 - 文件资源管理器"
+      },
+      "src_seq": [
+        6
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "新建文件夹",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "新建文件夹"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "新建文件夹",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "新建文件夹"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t5 - 文件资源管理器"
+      },
+      "value": "{folder}",
+      "rename_box": true,
+      "src_seq": [
+        8
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "{folder}",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "{folder}"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "explorer.exe",
+      "window_title": "t5 - 文件资源管理器",
+      "src_seq": [
+        8
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "ListItem",
+            "label": "{folder}",
+            "path": [],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        },
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "名称",
+            "path": [
+              {
+                "role": "ListItem",
+                "label": "{file}"
+              },
+              {
+                "role": "Edit",
+                "label": "名称"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Edit",
+        "label": "名称",
+        "path": [
+          {
+            "role": "ListItem",
+            "label": "{file}"
+          },
+          {
+            "role": "Edit",
+            "label": "名称"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t5 - 文件资源管理器"
+      },
+      "src_seq": [
+        14
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "剪切",
+            "path": [
+              {
+                "role": "Button",
+                "label": "剪切"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "剪切",
+        "path": [
+          {
+            "role": "Button",
+            "label": "剪切"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t5 - 文件资源管理器"
+      },
+      "src_seq": [
+        15
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "ListItem",
+            "label": "{folder}",
+            "path": [
+              {
+                "role": "List",
+                "label": "项目视图"
+              },
+              {
+                "role": "ListItem",
+                "label": "{folder}"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t5 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 2,
+      "button": "left",
+      "target": {
+        "role": "ListItem",
+        "label": "{folder}",
+        "path": [
+          {
+            "role": "List",
+            "label": "项目视图"
+          },
+          {
+            "role": "ListItem",
+            "label": "{folder}"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t5 - 文件资源管理器"
+      },
+      "src_seq": [
+        16
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "粘贴",
+            "path": [
+              {
+                "role": "Button",
+                "label": "粘贴"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "Archive 2026 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 5000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "粘贴",
+        "path": [
+          {
+            "role": "Button",
+            "label": "粘贴"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "Archive 2026 - 文件资源管理器"
+      },
+      "src_seq": [
+        18
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "file_exists": "{dir}\\{folder}\\{file}"
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "cleaned": "auto"
+}

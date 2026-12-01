@@ -63,6 +63,13 @@ def _exe_from(text: str) -> str:
     return word if "." in word else f"{word}.exe"
 
 
+def _args_from(text: str) -> list[str]:
+    """'notepad D:\\x\\report.txt' typed into Run -> ['D:\\x\\report.txt'] (⑤ T4: the file must
+    still be opened on replay); surrounding quotes are dropped."""
+    parts = text.strip().split(None, 1)
+    return [parts[1].strip().strip('"')] if len(parts) > 1 and parts[1].strip() else []
+
+
 def _target_from_click(before: dict[str, Any]) -> dict[str, Any]:
     el, path = before["element"], before.get("path") or []
     i = len(path) - 1
@@ -166,7 +173,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         r = recs[i]
         is_win_e = r["name"] == "key" and r["args"].get("text", "").lower() in {"win+e", "super+e"}
         if is_win_e or _is_launcher(r):
-            block, exe = [], None
+            block, exe, run_args = [], None, []
             if is_win_e:
                 block, exe, i = [r], "explorer.exe", i + 1
             else:
@@ -175,6 +182,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
                         and recs[i]["args"].get("text", "").lower() in EDIT_KEYS)):
                     if recs[i]["name"] == "type":
                         exe = _exe_from(recs[i]["args"].get("text", ""))
+                        run_args = _args_from(recs[i]["args"].get("text", ""))
                     block.append(recs[i]); i += 1
             if not exe and steps and steps[-1]["action"] == "launch":
                 exe = steps[-1]["value"]  # trailing launcher noise (e.g. Enter in Run) -> same launch
@@ -182,8 +190,11 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
                 raise CompileError(f"launch block seq {[b['seq'] for b in block]} has no typed program name")
             if steps and steps[-1]["action"] == "launch" and steps[-1]["value"] == exe:
                 steps[-1]["src_seq"] += [b["seq"] for b in block]  # retried launch -> one step
+                if run_args:
+                    steps[-1]["args"] = run_args
             else:
-                steps.append({"action": "launch", "value": exe, "src_seq": [b["seq"] for b in block]})
+                steps.append({"action": "launch", "value": exe, "src_seq": [b["seq"] for b in block],
+                              **({"args": run_args} if run_args else {})})
             continue
 
         n = r["name"]
@@ -315,7 +326,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         else:
             s["side_effect"] = "reversible" if s["action"] in {"set_value", "type_text", "keypad"} else "none"
 
-    add_dialog_gone(steps)
+    add_dialog_gone(steps, _navigated_titles(recs))
 
     first_app = next((s["target"]["window_app"] for s in steps if s.get("target")), None)
     skill = {
@@ -343,7 +354,23 @@ def _app(s: dict[str, Any]) -> str | None:
     return t.get("window_app") or s.get("window_app")
 
 
-def add_dialog_gone(steps: list[dict[str, Any]]) -> list[str]:
+def _navigated_titles(recs: list[dict[str, Any]]) -> set[str]:
+    """Titles that only ever belonged to an app's FIRST window: the same window after navigating
+    (T5: double-click into 'Archive 2026' renames the Explorer window) - not a dialog (D28)."""
+    first: dict[str, Any] = {}
+    wins: dict[str, set[Any]] = {}
+    for r in recs:
+        for side in ("before", "after"):
+            w = (r.get(side) or {}).get("window") or {}
+            app, title, wid = (w.get("app") or "").lower(), w.get("title"), w.get("window_id")
+            if not (app and title and wid is not None):
+                continue
+            first.setdefault(app, wid)
+            wins.setdefault(title, set()).add((app, wid))
+    return {t for t, ws in wins.items() if all(first.get(app) == wid for app, wid in ws)}
+
+
+def add_dialog_gone(steps: list[dict[str, Any]], same_window: set[str] | None = None) -> list[str]:
     """D28: the last step done inside a dialog must also see the dialog close.
     A dialog = a window title of an app that is not the first title seen for that app.
     Without it T1's final Enter passed on file_exists alone while a 'replace?' dialog sat open.
@@ -372,7 +399,7 @@ def add_dialog_gone(steps: list[dict[str, Any]]) -> list[str]:
     added = []
     for k, s in enumerate(steps):
         t, app = titles[k], _app(s)
-        if not t or not app or first.get(app) == t or t in mains.get(app, ()):
+        if not t or not app or first.get(app) == t or t in mains.get(app, ()) or t in (same_window or ()):
             continue
         nxt_t = titles[k + 1] if k + 1 < len(steps) else None
         if nxt_t == t:

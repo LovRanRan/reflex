@@ -1,0 +1,4 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,focus_back,run_dir
+T4,boundary,1,1,warm-boundary,notepad_replace,1,0,1,ok,1,,,2.115,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261201-081945\T4_1\run1
+T4,boundary,2,1,warm-boundary,notepad_replace,1,0,1,ok,1,,,2.349,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261201-081945\T4_2\run1
+T4,boundary,3,1,warm-boundary,notepad_replace,1,0,1,ok,1,,,2.313,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261201-081945\T4_3\run1

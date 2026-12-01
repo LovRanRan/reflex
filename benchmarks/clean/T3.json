@@ -1,0 +1,620 @@
+{
+  "task": "T3",
+  "record": "runs/bench_20261130-121257_claude-sonnet-5-5_rec/T3_1/record.jsonl",
+  "verified": true,
+  "trials": 62,
+  "minutes": 9.9,
+  "units_start": 20,
+  "steps_end": 12,
+  "drop": [
+    12,
+    16,
+    20,
+    23,
+    24,
+    27,
+    45
+  ],
+  "manual_drop": [
+    12,
+    15,
+    16,
+    20,
+    23,
+    24,
+    45
+  ],
+  "manual_steps": 12,
+  "log": [
+    {
+      "phase": "unblock",
+      "unit": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        11
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        12
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        15
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        16
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        20
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        23
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        24
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        27
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        28
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        30
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        31
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        32
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        35,
+        37,
+        42
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        45
+      ],
+      "dropped": true,
+      "why": "passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        65
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        63
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        59
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        58
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        32
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        31
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        30
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        27
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        24
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        23
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        20
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        16
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        15
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        12
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        11
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        63,
+        65
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        59,
+        63
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        58,
+        59
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        58
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        32,
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        31,
+        32
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        30,
+        31
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        28,
+        30
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        15,
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        11,
+        15
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        59,
+        63,
+        65
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        58,
+        59,
+        63
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        58,
+        59
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54,
+        58
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        31,
+        32,
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        30,
+        31,
+        32
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        28,
+        30,
+        31
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        15,
+        28,
+        30
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        11,
+        15,
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        58,
+        59,
+        63,
+        65
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        58,
+        59,
+        63
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54,
+        58,
+        59
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        32,
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54,
+        58
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        30,
+        31,
+        32,
+        35,
+        37,
+        42,
+        46,
+        47,
+        49,
+        54
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        28,
+        30,
+        31,
+        32
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        15,
+        28,
+        30,
+        31
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        11,
+        15,
+        28,
+        30
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": true,
+      "why": "3/3 with 12 steps"
+    }
+  ]
+}

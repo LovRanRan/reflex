@@ -224,3 +224,17 @@ def test_rename_that_did_not_land_is_caught(tmp_path):
     ui.key = lambda title, key: None  # the key went nowhere
     r = FakeReplayer(ui).replay(sk, p, tmp_path / "run", confirm="auto")
     assert not r.ok and r.failed_step == 4 and "b.txt" in r.error
+
+
+def test_run_dialog_arguments_reach_the_launch(tmp_path):
+    """⑤ T4: 'notepad <file>' typed into Run must reopen the file on replay (args were dropped)."""
+    run = {"app": "explorer.exe", "title": "运行"}
+    note = {"app": "Notepad.exe", "title": "report.txt - Notepad"}
+    path = r"D:\sb\t4\report.txt"
+    recs = [_key(0, note, "win+r"), _type(1, run, f"notepad {path}\n", None),
+            _click(2, note, "MenuItem", "Edit")]
+    f = tmp_path / "r.jsonl"
+    f.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in recs), encoding="utf-8")
+    sk, _ = compile_record(f, "x", {"path": path}, set(), set(), None)
+    assert sk["steps"][0] == {**sk["steps"][0], "action": "launch", "value": "notepad.exe", "args": ["{path}"]}
+

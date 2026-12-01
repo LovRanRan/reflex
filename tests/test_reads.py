@@ -104,6 +104,7 @@ class FakeUI:
         self.path, self.calc, self.windows, self.doc, self.fname = path, None, [], "", ""
         self.menu_open = False
         self.display = None  # force a display text (error message)
+        self.file_disabled_reads = 0  # 'File' reports IsEnabled=false for this many reads (⑤ T4)
 
     def elements(self, title):
         if title == "Calculator":
@@ -118,8 +119,12 @@ class FakeUI:
         else:
             spec_ = []
         vals = {"Text editor": self.doc, "File name:": self.fname}
+        disabled = title == "Untitled - Notepad" and self.file_disabled_reads > 0
+        if disabled:
+            self.file_disabled_reads -= 1
         return [NS(role=r, label=l, value=vals.get(l), element_index=i, parent_index=par,
-                   element_token=f"{title}/{i}", frame=NS(x=0, y=0, w=10, h=10))
+                   element_token=f"{title}/{i}", frame=NS(x=0, y=0, w=10, h=10),
+                   enabled=not (disabled and l == "File"))
                 for i, (r, l, par) in enumerate(spec_)]
 
     def launch(self, exe):
@@ -137,6 +142,7 @@ class FakeUI:
                    "Plus": lambda: self.calc.press("+"), "Equals": lambda: self.calc.press("=")}
             (ops.get(label) or (lambda: self.calc.press(DIGITS[label])))()
         elif label == "File":
+            assert self.file_disabled_reads == 0, "clicked a disabled menu"
             self.menu_open = True
         elif label == "Save" and self.menu_open:
             self.menu_open = False
@@ -317,3 +323,14 @@ def test_t3_operands(monkeypatch, tmp_path):
     (bench.sandbox() / "result.txt").write_text("4053", encoding="utf-8")
     ok, why = bench.t3_check()
     assert not ok and "want 12000" in why
+
+
+def test_disabled_menu_is_waited_for(tmp_path):
+    """⑤ T4: 'File' reported IsEnabled=false for a moment - the click waits instead of being refused."""
+    sk, _ = compiled(tmp_path)
+    ui = FakeUI(tmp_path / "result.txt")
+    ui.file_disabled_reads = 5
+    r = FakeReplayer(ui).replay(sk, params(tmp_path), tmp_path / "run", confirm="auto")
+    assert r.ok, r.error
+    assert (tmp_path / "result.txt").read_text() == "4053"
+

@@ -224,6 +224,9 @@ class Replayer:
             return os.path.exists(arg)
         if kind == "file_absent":
             return not os.path.exists(arg)
+        if kind == "file_readonly":  # ⑤ T6
+            import stat as _stat
+            return os.path.exists(arg) and not (os.stat(arg).st_mode & _stat.S_IWRITE)
         if kind == "file_updated":  # D28: written during THIS replay (an old file must not pass)
             return os.path.exists(arg) and os.path.getmtime(arg) >= self.t_wall - 1.0
         if kind == "window_gone":   # D28: the dialog this step worked in has closed
@@ -399,6 +402,23 @@ class Replayer:
     def _stale(x: Any) -> bool:
         return "stale" in str(x).lower()
 
+    @staticmethod
+    def _disabled(x: Any) -> bool:
+        return "isenabled=false" in str(x).lower().replace(" ", "")
+
+    def _wait_enabled(self, step: dict[str, Any]) -> tuple[Any, Any]:
+        """⑤ T4: right after Notepad opened a file its 'Edit' menu reported IsEnabled=false and the
+        driver refused the click. Exists is not enough to act: wait (within the step timeout) until
+        the target is enabled."""
+        t0, limit = time.perf_counter(), step.get("timeout_ms", 3000) / 1000
+        while True:
+            hit = self.find(step["target"])
+            if hit and getattr(hit[1], "enabled", True) is not False:
+                return hit
+            if time.perf_counter() - t0 > limit:
+                raise StepFailed("act", "target stays disabled" if hit else "target vanished between pre-check and action")
+            time.sleep(POLL_S)
+
     def _key_window(self, step: dict[str, Any]) -> Any:
         """The recorded window of the app (e.g. 'Save as'), else its front-most window."""
         wins = self._app_windows(step.get("window_app"))
@@ -442,10 +462,12 @@ class Replayer:
             self._keypad(step)
             return
         if a in ("click", "set_value"):
-            for attempt in (0, 1):
+            for attempt in (0, 1, 2):
                 hit = self.find(step["target"], reuse=attempt == 0)
                 if not hit:
                     raise StepFailed("act", "target vanished between pre-check and action")
+                if getattr(hit[1], "enabled", True) is False:
+                    hit = self._wait_enabled(step)
                 w, e = hit
                 if a == "click" and step.get("focus"):
                     # D21 corollary: a click that hands over to FOREGROUND keyboard steps must move
@@ -468,8 +490,10 @@ class Replayer:
                         self._set_value(w, e, step["value"])
                     return
                 except Exception as ex:  # a token is bound to the app's latest snapshot -> re-find once
-                    if attempt == 0 and self._stale(ex):
+                    if attempt < 2 and (self._stale(ex) or self._disabled(ex)):
                         self._cache.clear()
+                        if self._disabled(ex):  # enabled in our snapshot, refused by the driver: let it settle
+                            time.sleep(0.2)
                         continue
                     raise
         if a == "type_text":

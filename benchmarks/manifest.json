@@ -1,0 +1,130 @@
+{
+ "machine": "Windows 11 Pro (26200), i7-11800H, 32 GB, 1920x1080 @100%",
+ "cold": {
+  "T1": [
+   "20261130-131724_claude-sonnet-5-5_cold.csv"
+  ],
+  "T2": [
+   "20261130-131724_claude-sonnet-5-5_cold.csv"
+  ],
+  "T3": [
+   "20261130-131724_claude-sonnet-5-5_cold.csv"
+  ],
+  "T4": [
+   "20261201-073900_claude-sonnet-5-5_cold.csv"
+  ],
+  "T5": [
+   "20261201-073900_claude-sonnet-5-5_cold.csv"
+  ],
+  "T6": [
+   "20261201-073900_claude-sonnet-5-5_cold.csv"
+  ]
+ },
+ "warm": [
+  "20261201-081435_replay_warm.csv"
+ ],
+ "robustness": [
+  {
+   "name": "User keeps typing in another window",
+   "tasks": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6"
+   ],
+   "files": [
+    "20261201-071338_replay_warm-typing.csv",
+    "20261201-081830_replay_warm-typing.csv"
+   ],
+   "note": "pass = every keystroke arrived. T1 T3 T4 T5: 0 lost; T2 lost 1 key once; T6 lost 1-15 (its Properties dialog takes focus; the focus guard hands it back)"
+  },
+  {
+   "name": "Unrelated app pops up a top-most dialog",
+   "tasks": [
+    "T1",
+    "T2",
+    "T3"
+   ],
+   "files": [
+    "20261201-065718_replay_warm-popup.csv"
+   ],
+   "note": "no fallback needed"
+  },
+  {
+   "name": "Windows moved mid-run (twice)",
+   "tasks": [
+    "T1",
+    "T2",
+    "T3"
+   ],
+   "files": [
+    "20261201-065840_replay_warm-move.csv"
+   ],
+   "note": "targets are UI elements, not coordinates"
+  },
+  {
+   "name": "Windows shrunk to 560x520",
+   "tasks": [
+    "T1",
+    "T2",
+    "T3"
+   ],
+   "files": [
+    "20261201-065959_replay_warm+fb-shrink.csv"
+   ],
+   "note": "fallback enabled, 0 model calls needed"
+  },
+  {
+   "name": "Boundary params (Chinese, spaces, long text, 0, 900,000,000)",
+   "tasks": [
+    "T1",
+    "T2",
+    "T3",
+    "T4"
+   ],
+   "files": [
+    "20261201-070120_replay_warm-boundary.csv",
+    "20261201-070214_replay_warm.csv",
+    "20261201-081945_replay_warm-boundary.csv"
+   ],
+   "note": "T4 with new words proves the skill types them"
+  },
+  {
+   "name": "Mismatch: 'replace?' dialog appears (fallback -> optional step)",
+   "tasks": [
+    "T1"
+   ],
+   "files": [
+    "20261201-070531_replay_fallback-exists.csv"
+   ],
+   "note": "1 model call ($0.02) to repair; repaired skill then passes with and without the dialog"
+  },
+  {
+   "name": "Mismatch: field renamed (fallback -> rebind)",
+   "tasks": [
+    "T1"
+   ],
+   "files": [
+    "20261201-063816_replay_fallback-rename.csv"
+   ],
+   "note": "1 model call ($0.02) to repair, then 0"
+  }
+ ],
+ "clean_reports": {
+  "T1": "benchmarks/clean/T1.json",
+  "T2": "benchmarks/clean/T2.json",
+  "T3": "benchmarks/clean/T3.json",
+  "T4": "benchmarks/clean/T4.json",
+  "T5": "benchmarks/clean/T5.json",
+  "T6": "benchmarks/clean/T6.json"
+ },
+ "notes": [
+  "Cold: T1-T3 baseline v3 (2026-11-30), T4-T6 (2026-12-01), same harness (Sonnet, screenshots + mouse/keyboard). In T4 cold runs 2-3 Notepad remembered the find text from run 1, so the T4 cold mean is optimistic and its speed-up conservative.",
+  "Warm: current skills (T1 v2, T2 v2, T3 v3, T4-T6 v1), fully background (no real keyboard / mouse), focus guard on. Apps left in the background respond slower on Windows 11: the same skills ran T1 2.99 s / T3 4.48 s when launched apps kept the foreground.",
+  "T4-T6 skills were built by the pipeline (record -> pick the cleanest run -> auto clean-up -> background compile -> verify 3/3) with no manual edits. Clean-up of T1-T3 matched the hand-cleaned versions (T1 identical, T2/T3 equivalent).",
+  "Found and fixed on the way: Notepad remembers find/replace text and the clipboard kept a cut file - replays passed without the steps that typed or cut. The cleaner now never drops a step that carries a param, and every trial starts with an empty clipboard.",
+  "Not tested: UI languages other than this machine's (zh-CN Explorer, en Notepad / Calculator)."
+ ]
+}

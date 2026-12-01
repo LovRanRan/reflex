@@ -1,0 +1,286 @@
+{
+  "skill_id": "explorer_readonly",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "explorer.exe"
+  },
+  "params": {
+    "dir": "str",
+    "file": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "runs/bench_20261201-074255_claude-sonnet-5-5_rec/T6_3/record.jsonl",
+  "dropped_seq": [
+    15,
+    19
+  ],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "explorer.exe",
+      "src_seq": [
+        0,
+        2,
+        3,
+        3
+      ],
+      "args": [
+        "{dir}\\"
+      ],
+      "pre": [],
+      "post": [
+        {
+          "folder_open": "{dir}\\"
+        },
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "名称",
+            "path": [
+              {
+                "role": "ListItem",
+                "label": "{file}"
+              },
+              {
+                "role": "Edit",
+                "label": "名称"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t6 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Edit",
+        "label": "名称",
+        "path": [
+          {
+            "role": "ListItem",
+            "label": "{file}"
+          },
+          {
+            "role": "Edit",
+            "label": "名称"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t6 - 文件资源管理器"
+      },
+      "src_seq": [
+        6
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "更多选项",
+            "path": [
+              {
+                "role": "Button",
+                "label": "更多选项"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t6 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "更多选项",
+        "path": [
+          {
+            "role": "Button",
+            "label": "更多选项"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t6 - 文件资源管理器"
+      },
+      "src_seq": [
+        7
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "属性",
+            "path": [
+              {
+                "role": "AppBar",
+                "label": "FileExplorerCommandBar"
+              },
+              {
+                "role": "Button",
+                "label": "属性"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "t6 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "属性",
+        "path": [
+          {
+            "role": "AppBar",
+            "label": "FileExplorerCommandBar"
+          },
+          {
+            "role": "Button",
+            "label": "属性"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "t6 - 文件资源管理器"
+      },
+      "src_seq": [
+        7
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "CheckBox",
+            "label": "只读(R)",
+            "path": [
+              {
+                "role": "CheckBox",
+                "label": "只读(R)"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "contract.txt 属性"
+          }
+        }
+      ],
+      "timeout_ms": 5000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "CheckBox",
+        "label": "只读(R)",
+        "path": [
+          {
+            "role": "CheckBox",
+            "label": "只读(R)"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "contract.txt 属性"
+      },
+      "src_seq": [
+        10
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "确定",
+            "path": [
+              {
+                "role": "Button",
+                "label": "确定"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "contract.txt 属性"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "确定",
+        "path": [
+          {
+            "role": "Button",
+            "label": "确定"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "contract.txt 属性"
+      },
+      "src_seq": [
+        12
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "file_readonly": "{dir}\\{file}"
+        },
+        {
+          "window_gone": {
+            "title": "contract.txt 属性",
+            "app": "explorer.exe"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "cleaned": "auto"
+}

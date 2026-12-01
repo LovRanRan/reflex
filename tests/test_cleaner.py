@@ -126,3 +126,15 @@ def test_no_extra_round_when_only_singles_dropped():
     clean(compile_fn, calls)
     phases = [e["phase"] for e in clean(compile_fn, Runner()).log]
     assert phases.count("minimise") <= len(NEEDED) + len(HARMLESS) + 1
+
+
+def test_never_drops_a_param():
+    """⑤ T4: dropping the steps that type a param still replayed (the app remembered the text),
+    but the cleaned skill must keep every param it started with."""
+    def compile_p(drop):
+        steps = [{"src_seq": [s]} for s in range(7) if s not in drop]
+        return {"steps": steps, "params": {"text": "str"} if 2 not in drop else {}}
+
+    res = clean(compile_p, Runner(needed={0, 4}, blockers=frozenset(), tail=frozenset()))
+    assert res.verified and 2 not in res.drop  # seq 2 types the param: kept although not "needed"
+

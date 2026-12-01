@@ -119,7 +119,7 @@ def verify(skill: dict, preset: dict, task: bench.Task, run_dir: Path) -> tuple[
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--task", required=True, choices=["T1", "T2", "T3"])
+    ap.add_argument("--task", required=True, choices=sorted(bench.TASKS))
     ap.add_argument("--record", type=Path, help="required unless --from-skill")
     ap.add_argument("--drop", default="", help="record seq numbers to drop (manual clean-up)")
     ap.add_argument("--irreversible", default="", help="record seq numbers marked irreversible (D8)")

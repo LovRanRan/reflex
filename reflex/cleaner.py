@@ -65,6 +65,10 @@ def clean(compile_fn: CompileFn, run_fn: RunFn, base_drop: frozenset[int] = froz
     drop = frozenset(base_drop)
     skill = compile_fn(drop)
     res = CleanResult(drop=drop, skill=skill, units_start=len(skill["steps"]))
+    # ⑤ T4: a step whose effect is already in the environment (Notepad remembers the last find /
+    # replace text) replays fine without it - but then the skill silently loses that param.
+    # A cleaned skill must keep every param it started with.
+    required = set(skill.get("params") or {})
     accepted: list[frozenset[int]] = [drop]
 
     def run(sk: Skill, probe: bool = False) -> tuple[bool, int | None, int | None, str | None]:
@@ -73,9 +77,12 @@ def clean(compile_fn: CompileFn, run_fn: RunFn, base_drop: frozenset[int] = froz
 
     def try_drop(extra: frozenset[int]) -> Skill | None:
         try:
-            return compile_fn(drop | extra)
+            cand = compile_fn(drop | extra)
         except CompileError:
             return None
+        if not required <= set(cand.get("params") or {}):
+            return None  # would drop a param: treated like "does not compile"
+        return cand
 
     def note(phase: str, unit: frozenset[int] | None, kept: bool, why: str) -> None:
         res.log.append({"phase": phase, "unit": sorted(unit) if unit else None, "dropped": kept, "why": why})

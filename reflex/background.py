@@ -25,6 +25,7 @@ Element = tuple[str, str, "tuple[str, str] | None"]
 SHORTCUTS: dict[str, dict[str, list[Element]]] = {
     "notepad.exe": {
         "ctrl+s": [("MenuItem", "File", None), ("MenuItem", "Save", None)],
+        "ctrl+h": [("MenuItem", "Edit", None), ("MenuItem", "Replace", None)],          # ⑤ T4
     },
     "explorer.exe": {
         "f2": [("Button", "重命名", None)],
@@ -32,8 +33,14 @@ SHORTCUTS: dict[str, dict[str, list[Element]]] = {
         "ctrl+x": [("Button", "剪切", None)],
         "ctrl+c": [("Button", "复制", None)],
         "ctrl+v": [("Button", "粘贴", None)],
+        "ctrl+shift+n": [("Button", "新建", None), ("MenuItem", "文件夹", None)],          # ⑤ T5
+        "alt+return": [("Button", "更多选项", None), ("Button", "属性", ("AppBar", "FileExplorerCommandBar"))],  # T6
+        "alt+enter": [("Button", "更多选项", None), ("Button", "属性", ("AppBar", "FileExplorerCommandBar"))],
     },
 }
+
+# a shortcut that opens a name box: wait for it, and the typing that follows goes into it (like F2, D19)
+OPENS_BOX: dict[tuple[str, str], tuple[str, str]] = {("explorer.exe", "ctrl+shift+n"): ("Edit", "新建文件夹")}
 
 # Selecting a file: a background click on the ListItem itself is a UIA *Invoke* = OPEN the file
 # (T2 compile verify opened scan_001.pdf in Chrome; probe S0). A click on its name cell falls back to a
@@ -96,6 +103,10 @@ def rewrite(steps: list[dict[str, Any]], notes: list[str]) -> list[dict[str, Any
                         "src_seq": list(s["src_seq"])} for r, l, p in els]
                 if s.get("expect"):  # F2 waited for the rename box; the button opens the same box
                     new[-1]["expect"] = s["expect"]
+                box = OPENS_BOX.get((app, key))
+                if box:  # T5: Ctrl+Shift+N opens a name box called '新建文件夹'
+                    new[-1]["expect"] = _target(box[0], box[1], None, s.get("window_app"), s.get("window_title"))
+                    rename_box = new[-1]["expect"]
                 out += new
                 notes.append(f"seq {s['src_seq']}: {s['value']} -> click " + " > ".join(l for _, l, _ in els) + " (D39)")
             elif "+" not in key:
@@ -106,6 +117,13 @@ def rewrite(steps: list[dict[str, Any]], notes: list[str]) -> list[dict[str, Any
                 notes.append(f"seq {s['src_seq']}: {s['value']} has no background route -> foreground (D21)")
             if s.get("expect") and s["expect"].get("role") == "Edit":
                 rename_box = s["expect"]
+            continue
+        if a == "set_value" and rename_box is not None and out and out[-1].get("expect") is rename_box:
+            # T5: the recorder saw the typing land in a generic name cell (Edit '名称'): it went into the box
+            out.append({"action": "set_value", "target": copy.deepcopy(rename_box), "value": s["value"],
+                        "rename_box": True, "src_seq": list(s["src_seq"])})
+            notes.append(f"seq {s['src_seq']}: typing into the new name box -> set_value on it (D39)")
+            rename_box = None
             continue
         if a == "type_text":
             title = _last_title(out, app)

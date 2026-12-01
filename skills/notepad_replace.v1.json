@@ -1,0 +1,365 @@
+{
+  "skill_id": "notepad_replace",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "Notepad.exe"
+  },
+  "params": {
+    "path": "str",
+    "old": "str",
+    "new": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "runs/bench_20261201-075044_claude-sonnet-5-5_rec/T4_1/record.jsonl",
+  "dropped_seq": [
+    7,
+    10,
+    16
+  ],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "notepad.exe",
+      "src_seq": [
+        0,
+        2
+      ],
+      "args": [
+        "{path}"
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "MenuItem",
+            "label": "Edit",
+            "path": [
+              {
+                "role": "MenuItem",
+                "label": "Edit"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "MenuItem",
+        "label": "Edit",
+        "path": [
+          {
+            "role": "MenuItem",
+            "label": "Edit"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "report.txt - Notepad"
+      },
+      "src_seq": [
+        4
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "MenuItem",
+            "label": "Replace",
+            "path": [
+              {
+                "role": "MenuItem",
+                "label": "Replace"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "MenuItem",
+        "label": "Replace",
+        "path": [
+          {
+            "role": "MenuItem",
+            "label": "Replace"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "report.txt - Notepad"
+      },
+      "src_seq": [
+        4
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "Find",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "Find"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "Find",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "Find"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "report.txt - Notepad"
+      },
+      "value": "{old}",
+      "src_seq": [
+        9
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{old}"
+          ]
+        },
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "Replace",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "Replace"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "Replace",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "Replace"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "report.txt - Notepad"
+      },
+      "value": "{new}",
+      "src_seq": [
+        12
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{new}"
+          ]
+        },
+        {
+          "exists": {
+            "role": "Button",
+            "label": "Replace all",
+            "path": [
+              {
+                "role": "Pane",
+                "label": null
+              },
+              {
+                "role": "Button",
+                "label": "Replace all"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "Replace all",
+        "path": [
+          {
+            "role": "Pane",
+            "label": null
+          },
+          {
+            "role": "Button",
+            "label": "Replace all"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "report.txt - Notepad"
+      },
+      "src_seq": [
+        13
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "MenuItem",
+            "label": "File",
+            "path": [
+              {
+                "role": "MenuItem",
+                "label": "File"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "*report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 5000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "MenuItem",
+        "label": "File",
+        "path": [
+          {
+            "role": "MenuItem",
+            "label": "File"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "*report.txt - Notepad"
+      },
+      "src_seq": [
+        17
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "MenuItem",
+            "label": "Save",
+            "path": [
+              {
+                "role": "MenuItem",
+                "label": "Save"
+              }
+            ],
+            "window_app": "Notepad.exe",
+            "window_title": "*report.txt - Notepad"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "MenuItem",
+        "label": "Save",
+        "path": [
+          {
+            "role": "MenuItem",
+            "label": "Save"
+          }
+        ],
+        "window_app": "Notepad.exe",
+        "window_title": "*report.txt - Notepad"
+      },
+      "src_seq": [
+        17
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "file_updated": "{path}"
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "cleaned": "auto"
+}

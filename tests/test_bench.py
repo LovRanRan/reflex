@@ -57,3 +57,42 @@ def test_t3_accepts_thousands_separator():
 def test_prompts_use_sandbox_paths():
     for t in bench.TASKS.values():
         assert str(bench.sandbox()) in t.prompt()
+
+
+# ---------------- ⑤ T4-T6 (D48) ----------------
+def test_t4_replace_and_save():
+    bench.t4_setup()
+    assert not bench.t4_check()[0]  # untouched (and too old to count as saved)
+    bench.t4_path().write_text(bench.T4_TEXT.replace(bench.T4_OLD, bench.T4_NEW), encoding="utf-8")
+    assert bench.t4_check() == (True, "ok")
+    bench.t4_path().write_text(bench.T4_TEXT.replace(bench.T4_OLD, bench.T4_NEW, 1), encoding="utf-8")
+    assert not bench.t4_check()[0]  # only one occurrence replaced
+
+
+def test_t5_new_folder_and_move():
+    bench.t5_setup()
+    assert not bench.t5_check()[0]
+    d = bench.t5_dir()
+    (d / bench.T5_FOLDER).mkdir()
+    shutil.move(d / bench.T5_FILE, d / bench.T5_FOLDER / bench.T5_FILE)
+    assert bench.t5_check() == (True, "ok")
+    (d / "新建文件夹").mkdir()  # a leftover folder fails
+    assert not bench.t5_check()[0]
+
+
+def test_t6_readonly():
+    import os
+    import stat
+    bench.t6_setup()
+    assert bench.t6_check() == (False, "still writable")
+    os.chmod(bench.t6_path(), stat.S_IREAD)
+    assert bench.t6_check() == (True, "ok")
+    bench.t6_setup()  # setup can reset a read-only file
+    assert not bench.t6_check()[0]
+
+
+def test_new_presets_use_their_params():
+    for tid in ("T4", "T5", "T6"):
+        p = bench.skill_preset(tid)
+        assert p["params"] and p["final_post"] and p["id"]
+        assert len(set(p["params"].values())) == len(p["params"])  # D12: distinct values

@@ -1,0 +1,171 @@
+{
+  "task": "T6",
+  "record": "runs/bench_20261201-074255_claude-sonnet-5-5_rec/T6_3/record.jsonl",
+  "verified": true,
+  "trials": 20,
+  "minutes": 2.9,
+  "units_start": 9,
+  "steps_end": 6,
+  "drop": [
+    15,
+    19
+  ],
+  "manual_drop": null,
+  "manual_steps": null,
+  "log": [
+    {
+      "phase": "truncate",
+      "unit": [
+        15,
+        19
+      ],
+      "dropped": true,
+      "why": "task already done after step 5"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        7
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        6
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        0,
+        2,
+        3
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        10,
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        7,
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        7
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        0,
+        2,
+        3,
+        6
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        7,
+        10,
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        7,
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        6,
+        7
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        7,
+        10,
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        6,
+        7,
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        0,
+        2,
+        3,
+        6,
+        7
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": true,
+      "why": "3/3 with 6 steps"
+    }
+  ]
+}

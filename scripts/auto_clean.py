@@ -27,7 +27,7 @@ from reflex.replay import Replayer  # noqa: E402
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--task", required=True, choices=["T1", "T2", "T3"])
+    ap.add_argument("--task", required=True, choices=sorted(bench.TASKS))
     ap.add_argument("--record", type=Path, help="default: compiled_from of the newest skills/<id>.v<n>.json")
     ap.add_argument("--irreversible", default=None, help="seqs; default: from that skill")
     ap.add_argument("--verify", type=int, default=3)

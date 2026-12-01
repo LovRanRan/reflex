@@ -1,0 +1,284 @@
+{
+  "task": "T1",
+  "record": "runs/bench_20261130-121257_claude-sonnet-5-5_rec/T1_2/record.jsonl",
+  "verified": true,
+  "trials": 28,
+  "minutes": 3.5,
+  "units_start": 14,
+  "steps_end": 5,
+  "drop": [
+    10,
+    29,
+    32,
+    35,
+    40,
+    43,
+    44,
+    45,
+    48
+  ],
+  "manual_drop": [
+    10,
+    29,
+    32,
+    35,
+    40,
+    43,
+    44,
+    45,
+    48
+  ],
+  "manual_steps": 5,
+  "log": [
+    {
+      "phase": "unblock",
+      "unit": [
+        0,
+        2,
+        7
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        10
+      ],
+      "dropped": true,
+      "why": "passes"
+    },
+    {
+      "phase": "truncate",
+      "unit": [
+        29,
+        32,
+        35,
+        40,
+        43,
+        45,
+        48
+      ],
+      "dropped": true,
+      "why": "task already done after step 4"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        44
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        19
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        19,
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15,
+        19
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        20,
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15,
+        19,
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        19,
+        20,
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        19
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        19,
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15,
+        19
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        20,
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        0,
+        2,
+        7,
+        11,
+        12,
+        15,
+        19,
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        19,
+        20,
+        24
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": true,
+      "why": "3/3 with 5 steps"
+    }
+  ]
+}

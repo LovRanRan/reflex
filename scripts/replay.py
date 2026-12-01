@@ -120,7 +120,7 @@ def main() -> None:
     fields = ["task", "params", "trial", "run", "mode", "skill", "version", "candidate", "success", "check",
               "replay_ok", "failed_step", "error", "elapsed_s", "fg_steps", "repairs", "repair_kind",
               "fb_turns", "takeover", "model_calls", "cost_usd", "skill_action", "perturb", "perturb_ok",
-              "perturb_note", "skipped_optional", "run_dir"]
+              "perturb_note", "skipped_optional", "focus_back", "run_dir"]
     rp = Replayer()
     rp.debug = a.debug
     rows: list[dict] = []
@@ -191,6 +191,7 @@ def main() -> None:
                            "skill_action": action, "perturb": a.perturb or "", "perturb_ok": int(pok),
                            "perturb_note": pnote[:300],
                            "skipped_optional": sum(1 for t in r.step_times if t.get("skipped") == "optional"),
+                           "focus_back": sum(t.get("focus_back", 0) for t in r.step_times),
                            "run_dir": str(run_dir)}
                     w.writerow(row); fh.flush()
                     rows.append(row)
@@ -202,6 +203,7 @@ def main() -> None:
                           f"steps {r.steps_done}/{r.steps_total}{fbtxt}"
                           f"{' | ' + action if action else ''}{' | ' + r.error[:120] if r.error else ''}"
                           f"{' | skipped optional ' + str(row['skipped_optional']) if row['skipped_optional'] else ''}"
+                          f"{' | focus given back ' + str(row['focus_back']) + 'x' if row['focus_back'] else ''}"
                           f"{' | ' + pnote[:160] if pnote else ''}")
         except KeyboardInterrupt:
             print("\nStopped by user.")

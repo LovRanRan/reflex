@@ -287,6 +287,35 @@ class Replayer:
                 raise StepFailed("act", f"could not bring '{w.title}' to the front for foreground input")
             time.sleep(0.02)
 
+    # ---------------- D47 focus guard ----------------
+    @staticmethod
+    def _fg() -> int | None:
+        if sys.platform != "win32":
+            return None
+        import ctypes
+
+        u32 = ctypes.windll.user32
+        u32.GetForegroundWindow.restype = ctypes.c_void_p
+        return u32.GetForegroundWindow()
+
+    def _give_back(self, prev: int | None, apps: set[str], rec: dict[str, Any]) -> None:
+        """D47: a background step must not keep the user's focus. If one of the skill's windows took
+        the foreground from another window during this step (T2: the '全部选择' menu item activates
+        Explorer), hand it straight back - the user only loses keystrokes for the step itself."""
+        now = self._fg()
+        if prev is None or not now or now == prev:
+            return
+        mine = {w.window_id for a in apps for w in self._app_windows(a)}
+        if now not in mine or prev in mine:
+            return
+        from types import SimpleNamespace
+
+        try:
+            self._bring_front(SimpleNamespace(window_id=prev, title="previous foreground"))
+            rec["focus_back"] = rec.get("focus_back", 0) + 1
+        except StepFailed:
+            rec["focus_back_failed"] = True
+
     def _front_after_launch(self, rest: list[dict[str, Any]], rec: dict[str, Any]) -> None:
         """A newly launched window may open BEHIND the terminal (explorer.exe hands off to the
         running shell, which may not take focus). Bring it to the front right away, so a later
@@ -487,6 +516,7 @@ class Replayer:
         self._seen, self._seq, self._seeding = {}, 0, True  # windows already open = order 0
         self._app_windows(None)
         self._seeding = False
+        apps = {a for st in steps for a in [(st.get("target") or {}).get("window_app") or st.get("window_app")] if a}
         key = lambda c, tgt: json.dumps({kk: (tgt if v == "@target" else v) for kk, v in c.items()},  # noqa: E731
                                         sort_keys=True, ensure_ascii=False)
         try:
@@ -515,6 +545,7 @@ class Replayer:
                 if learned:
                     rec["to"] = [to_pre, to_post]
                 phase = "pre"
+                prev_fg = self._fg()
                 try:
                     # skip pre when the previous step's post verified the very same thing just now
                     pre = [c for c in s.get("pre", []) if key(c, tgt) not in last_post]
@@ -532,8 +563,12 @@ class Replayer:
                         params[reads.VAR_PREFIX + s["var"]] = rec["read"] = self.last_read
                     if self.fallbacks:
                         rec["fallback"] = "foreground"  # D21: keyboard steps run foreground
+                    else:
+                        self._give_back(prev_fg, apps, rec)  # D47
                     phase = "post"
                     rec["post_s"] = round(self.wait_for(s.get("post", []), tgt, to_post, "post"), 3)
+                    if not self.fallbacks:
+                        self._give_back(prev_fg, apps, rec)  # a late activation (menu closing, window opening)
                 except StepFailed as e:
                     # probe (§8): the action ran and only the post failed - post(i) is the next
                     # step's pre, so junk after success fails here although the task is done

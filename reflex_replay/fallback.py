@@ -209,9 +209,11 @@ class FallbackResult:
 # ---------------- the agent ----------------
 class Fallback:
     def __init__(self, client: Any, model: str = "claude-sonnet-5-5", confirm: str = "auto",
-                 step_turns: int = STEP_TURNS, takeover_turns: int = TAKEOVER_TURNS) -> None:
+                 step_turns: int = STEP_TURNS, takeover_turns: int = TAKEOVER_TURNS,
+                 max_cost_usd: float | None = None) -> None:
         self.client, self.model, self.confirm = client, model, confirm
         self.step_turns, self.takeover_turns = step_turns, takeover_turns
+        self.max_cost_usd, self.spent = max_cost_usd, 0.0  # D84: across all repairs of one replay
 
     # ---- UI state for the prompt ----
     def _state(self, rp: Any, app: str | None) -> tuple[list[dict[str, Any]], dict[int, tuple[Any, Any, dict]]]:
@@ -353,6 +355,9 @@ class Fallback:
                     else:
                         res.reason = "turn budget exhausted"
                         return res
+                if self.max_cost_usd is not None and self.spent >= self.max_cost_usd:
+                    res.reason = f"cost budget exhausted (${self.spent:.3f} of ${self.max_cost_usd:.2f})"
+                    return res
                 res.turns += 1
                 for m in messages[:-1]:  # only the latest screenshot stays (prompt size)
                     if isinstance(m["content"], list):
@@ -364,7 +369,9 @@ class Fallback:
                 res.model_calls += 1
                 u = {kk: int(getattr(resp.usage, kk, 0) or 0) for kk in
                      ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
-                res.cost_usd += cost_usd(self.model, u)
+                c = cost_usd(self.model, u)
+                res.cost_usd += c
+                self.spent += c
                 content = [b if isinstance(b, dict) else b.model_dump(exclude_none=True) for b in resp.content]
                 messages.append({"role": "assistant", "content": content})
                 calls = [b for b in content if b.get("type") == "tool_use"]

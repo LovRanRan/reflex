@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · 用户版 ① 完成：Benchmark 10 任务 7 个应用，热 50/50，合计 434.1 → 62.2 s（7.0×）；T7–T10 全由 SDK `learn()` 做成；REPORT / README 更新 |
-| **Next Action** | 用户版 ② MCP server（先定接口：工具清单 / 参数 / 确认方式）。发帖草稿里的数字（6 任务 6.9×）要改成 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-04 · MCP server 实现并冒烟通过：stdio 启动 `reflex-mcp`，4 个工具；`run_skill` 经 MCP 跑 T4 2.15 s、0 调用、判定通过；装 `mcp 2.3.0`（SDK v2） |
+| **Next Action** | 接入 Claude Code（`claude mcp add`，需 Haichuan 同意改配置）→ 对话里实测 list / run / learn。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -116,7 +116,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
 - [x] ① pip 包 + 稳定 SDK 接口 — D52–D81；`pip install -e .` 可用（PyPI 发布并入 ②）；验收：T7–T10 由 SDK 在 4 个新应用做成，Benchmark 10 任务热 50/50、7.0× ✅ 2026-12-04
-- [ ] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）
+- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅
 - [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
 - [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
@@ -242,6 +242,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-04 | MCP server（D82–D84）：工具 = `list_skills` / `run_skill` / `learn_skill`（后台任务，立即返回 job_id）/ `get_job`；`run_skill` 默认 `allow_irreversible=false`，有不可逆步就不执行、列出这些步，由 Claude 在对话里问用户后带开关重调；失配回退默认开、单次上限 $0.10 | Haichuan：都按推荐；learn 要 5–10 分钟，客户端会取消长调用（桌面版 stdio 约 60 s）；MCP 里不能用控制台 input() | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | 路径参数派生 `{p:dir}` / `{p:name}`（D79）；启动步超时不随学习降到编译值以下（D80）；菜单宿主「主机弹出窗口」排除在窗口列表外、`folder_open` 不再要求在最前（D81）；Word / Excel / 画图也先正常关闭（D75 扩展）；正式热数据改用一次 T1–T10 全量回归 | T10 录制先进文件夹再双击文件 → 参数未用；T9 在交替运行里被学到 1 s 的启动超时卡住、被强杀的 Word 自动重开上次文档；T2 被临时菜单窗口卡住 2/5 | DESIGN_SKILL_REPLAY §15 |
 | 2026-12-04 | T9：PDF 参数改为 `exported.pdf`（≠ Word 默认名），任务注明「文件 > 打开 > 浏览，输入完整路径」；D69 扩到组合框的下拉按钮；D78 复选框按录制后的勾选状态设置（已是目标状态则不点） | 首轮 3 次冷启动都没输入参数（默认名正好等于参数、从最近文件打开）→ `learn()` 拒绝编译（参数检查生效）；Word 记住「发布后打开文件」，盲点可能反而勾上 | DESIGN_SKILL_REPLAY §15 |
 | 2026-12-04 | T8 暴露的 4 处（D74–D77）：启动时 exe 不在 PATH → 查 App Paths（msedge）；先 WM_CLOSE 再强杀（Edge 被杀会提示还原页面）；D17 只对 Explorer 且文件夹路径生效；浏览器地址栏跳转 → `launch <浏览器> <url>`；D72 等待扩到启动步，带修饰键且要等元素的快捷键超时 6 s。D76（SwitchToThisWindow）未测即撤回 | Haichuan 发现网页被 Chrome 打开且切了桌面 → 查出清理删掉启动步后 D17 把 Edge 地址栏误编成 `launch explorer.exe page.html`（交给默认浏览器）；SwitchToThisWindow 会切虚拟桌面 | DESIGN_SKILL_REPLAY §15 |
@@ -260,6 +261,18 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (03:05) — MCP server 实现 + 冒烟通过
+- **做了什么**：`reflex_replay/mcp_server.py`（工具主体 `Reflex` 类不依赖 SDK，可单测；`Desk` 锁保证同一时间只有一个任务操作桌面；`Jobs` 后台线程跑 learn，日志进 job、打印重定向到 stderr；`gate` 拦不可逆步；SDK v2 `MCPServer`，v1 回退 `FastMCP`）；回退加金额上限 `Fallback(max_cost_usd=)`，`run(max_fallback_usd=)`；pyproject 加 `[project.scripts] reflex-mcp`、extra `mcp`；`scripts/install_extras.py`（卸旧 reflex-agent、`pip install -e .[mcp]`）、`scripts/mcp_smoke.py`（stdio 客户端）、`scripts/check_claude_code.py`。
+- **验证**：离线 99/99（新增 `tests/test_mcp.py` 5 个、回退金额上限 1 个）；冒烟：工具 4 个，`list_skills` 10 个，`run_skill` T4 经 MCP 2.15 s / 0 调用 / 判定通过，未知 job 正确报错。
+- **发现**：`calc_to_notepad` 有 1 个不可逆步（保存对话框 Return）→ 经 MCP 调用会先被拒，需确认。
+- **下一步**：接 Claude Code。
+- **谁写的**：Claude 实现与实跑。
+
+### 2026-12-04 (03:00) — 用户版 ② MCP 接口定稿（D82–D84）
+- **做了什么**：查 MCP Python SDK 现状：v2 用 `from mcp.server import MCPServer`（`FastMCP` 路径已移除，协议 2026-07-28）；stdout 是协议通道，不能打印；Claude Code 主对话里超过 2 分钟的调用转后台、stdio 空闲 30 分钟，但有桌面版约 60 s 取消的报告 → learn 必须是后台任务。定 M1–M3。
+- **下一步**：实现。
+- **谁写的**：Claude 调研与提方案，Haichuan 拍板。
 
 ### 2026-12-04 (02:45) — 用户版 ① 完成：10 任务 7.0×
 - **做了什么**：learn T10（$0.33）冷启动 3/3，但录制是「进文件夹 + 双击文件」，book 参数未用 → D79 路径参数派生 `{book:dir}` / `{book:name}`，复用录制清理 → 8 步 3/3；热 5/5 6.1 s，冷 3/3 42.7 s。T1–T10 全量回归：T9 0/5（学到 1 s 启动超时 → D80；被强杀的 Word 重开上次文档 → 正常关闭扩到 Word / Excel / 画图），T2 1/5（临时菜单宿主窗口 → D81）。修完再跑 50/50。`benchmarks/clean/T7–T10.json` 由 learn 运行目录补算；manifest、report.py（10 任务名）、REPORT.md、speed.png（云端 matplotlib 生成后写回）、README（10 任务表、SDK 用法、局限、路线图）更新。

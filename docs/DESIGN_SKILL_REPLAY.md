@@ -284,6 +284,9 @@ replay(skill, params, confirm):
 | D79 | 路径参数同时代表其文件夹与文件名：编译时识别 `{p:dir}` / `{p:name}`（无冲突时），重放时算出 | 实跑 T10 | 「进文件夹 + 双击文件」很常见，原先整值替换认不出 |
 | D80 | 启动步的等待超时不随学习降到编译值（10 s）以下 | 回归 T9 | 启动时间波动远大于其他步；学到 1 s 后 Word 慢启动即失败 |
 | D81 | 「主机弹出窗口」/ Host Popup Window 排除在窗口列表外；`folder_open` 只要有以该文件夹命名的 Explorer 窗口即可 | 回归 T2 | 临时菜单宿主窗口「在最前」使 T2 2/5 失败，也会提前放行 D61 |
+| D82 | MCP 工具：`list_skills` / `run_skill` / `learn_skill`（后台任务，返回 job_id）/ `get_job`；同一时间只允许一个占用桌面的任务 | 「都按推荐」 | 对话里能学新技能；learn 5–10 分钟，客户端会取消长调用 |
+| D83 | 不可逆步：`run_skill(allow_irreversible=false)` 默认不执行含不可逆步的技能，返回这些步；用户在对话里确认后带 `true` 重调 | 同上 | MCP 里没有控制台；所有客户端都支持；不依赖 elicitation |
+| D84 | 回退默认开，单次运行模型花费上限 $0.10，超出即停 | 同上 | 自动修复是卖点；上限防失控 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -621,4 +624,11 @@ replay(skill, params, confirm):
 - T10：录制「进文件夹 + 双击文件」→ D79 后 8 步 3/3；热 6.1 s，冷 42.7 s。
 - 全量回归（D80 / D81 / 正常关闭扩展后）：T1–T10 ×5 = 50/50；合计冷 434.1 s → 热 62.2 s（7.0×），`benchmarks/REPORT.md`。
 - 做法：`scripts/learn_bench.py --task Tn` 调 `rr.learn()`（重置 = bench setup + 关测试应用），冷基线 `bench.py`，热 `replay.py`。
+
+## 16. 用户版 ② MCP server（D82–）
+
+- 工具（D82）：`list_skills()`、`run_skill(skill_id, params, allow_irreversible=False, fallback=True)`、`learn_skill(skill_id, task, params, check=None, workdir=None)` → job_id、`get_job(job_id)`。
+- 确认（D83）、回退预算（D84）见决策表。
+- 实现要点：stdout 是协议通道 → 工具执行期间把打印重定向到 stderr；不用 `confirm="ask"`（会调 input()）；learn 跑在后台线程；占用桌面时拒绝新的 run / learn。
+- SDK：v2 `from mcp.server import MCPServer`，v1 回退 `mcp.server.fastmcp.FastMCP`；入口 `reflex-mcp`（`pip install -e .[mcp]`）。
 

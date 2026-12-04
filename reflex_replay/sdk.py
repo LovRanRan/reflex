@@ -259,7 +259,7 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 # ---------------- run ----------------
 def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool = True,
         model: str = DEFAULT_MODEL, confirm: str = "ask", client: Any = None,
-        skills_dir: str | Path | None = None) -> RunResult:
+        skills_dir: str | Path | None = None, max_fallback_usd: float | None = None) -> RunResult:
     """Replay the current version (a newer candidate first). confirm: 'ask' before irreversible steps
     (D8), 'auto' to skip asking. fallback: hand a mismatched step to Claude (costs model calls)."""
     from . import skills as store
@@ -280,7 +280,7 @@ def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool =
 
         from .fallback import Fallback
 
-        fb = Fallback(client or anthropic.Anthropic(), model=model, confirm=confirm)
+        fb = Fallback(client or anthropic.Anthropic(), model=model, confirm=confirm, max_cost_usd=max_fallback_usd)
     stats_p = tmo.stats_path(sdir, skill)
     stats = tmo.load(stats_p)
     rp = Replayer()

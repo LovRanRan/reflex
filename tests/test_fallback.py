@@ -301,6 +301,20 @@ def test_budget_exhausted_fails(tmp_path):
     assert not r.ok and c.calls == 5 and "budget" in r.error
 
 
+def test_cost_budget_stops_repairs_d84(tmp_path):
+    class Pricey(FakeClient):
+        def create(self, **kw):
+            self.calls += 1
+            return NS(content=[{"type": "text", "text": "hmm"}],
+                      usage=NS(input_tokens=20000, output_tokens=500, cache_creation_input_tokens=0, cache_read_input_tokens=0))
+
+    ui = FakeUI(tmp_path / "note.txt", file_exists_first=True)
+    c = Pricey("x")  # $0.045 per call on Sonnet -> the 3rd call would pass $0.10
+    r = FakeReplayer(ui).replay(short(SKILL), params(tmp_path), tmp_path / "run", confirm="auto",
+                                fallback=Fallback(c, step_turns=20, takeover_turns=20, max_cost_usd=0.10))
+    assert not r.ok and c.calls == 3 and "cost budget" in r.error
+
+
 # ---------------- pure helpers ----------------
 def test_unsub_longest_first():
     p = {"dir": r"C:\sb", "path": r"C:\sb\note.txt", "x": "ab"}

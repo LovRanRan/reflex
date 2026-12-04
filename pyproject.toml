@@ -15,11 +15,15 @@ dependencies = [
     "pyperclip>=1.8",
 ]
 
+[project.scripts]
+reflex-mcp = "reflex_replay.mcp_server:main"
+
 [project.urls]
 Repository = "https://github.com/LovRanRan/reflex"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
+mcp = ["mcp>=1.10"]
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · MCP server 实现并冒烟通过：stdio 启动 `reflex-mcp`，4 个工具；`run_skill` 经 MCP 跑 T4 2.15 s、0 调用、判定通过；装 `mcp 2.3.0`（SDK v2） |
-| **Next Action** | 接入 Claude Code（`claude mcp add`，需 Haichuan 同意改配置）→ 对话里实测 list / run / learn。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-04 · `reflex-mcp` 登记进 Claude 桌面 app（商店版配置，原无配置文件）；待重启 app 后在对话里实测 |
+| **Next Action** | Haichuan 重启 Claude 桌面 app → 新对话里实测 list_skills / run_skill（T8 Edge）/ 不可逆确认（T3）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -261,6 +261,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (03:10) — 接入 Claude 桌面 app
+- **做了什么**：本机没有 Claude Code CLI；Haichuan 选接 Claude 桌面 app。`scripts/register_desktop_mcp.py`（先预演、备份，只加 `mcpServers.reflex`）：商店版配置在 `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\`，原先无配置文件；写入 `reflex-mcp.exe --skills-dir D:\Reflex\skills`。
+- **下一步**：重启 app，对话里实测。
+- **谁写的**：Claude；Haichuan 同意改配置。
 
 ### 2026-12-04 (03:05) — MCP server 实现 + 冒烟通过
 - **做了什么**：`reflex_replay/mcp_server.py`（工具主体 `Reflex` 类不依赖 SDK，可单测；`Desk` 锁保证同一时间只有一个任务操作桌面；`Jobs` 后台线程跑 learn，日志进 job、打印重定向到 stderr；`gate` 拦不可逆步；SDK v2 `MCPServer`，v1 回退 `FastMCP`）；回退加金额上限 `Fallback(max_cost_usd=)`，`run(max_fallback_usd=)`；pyproject 加 `[project.scripts] reflex-mcp`、extra `mcp`；`scripts/install_extras.py`（卸旧 reflex-agent、`pip install -e .[mcp]`）、`scripts/mcp_smoke.py`（stdio 客户端）、`scripts/check_claude_code.py`。

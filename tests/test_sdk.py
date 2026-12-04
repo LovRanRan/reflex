@@ -146,3 +146,44 @@ def test_recorder_splits_trailing_enter_d63():
     rc.execute("type", {"text": "two\nlines"})
     rc.execute("type", {"text": "\n"})
     assert calls == [("type", "C:\\w\\n.txt"), ("key", "Return"), ("type", "two\nlines"), ("type", "\n")]
+
+
+def _toggle_rp(lands_on):
+    """lands_on: the click number that changes the box (None = never; 'unknown' = unreadable)."""
+    from types import SimpleNamespace as NS
+
+    from reflex_replay.replay import Replayer
+
+    rp = Replayer.__new__(Replayer)
+    rp._cache, rp.TOGGLE_WAIT_S = {}, 0.02
+    clicks = []
+    rp._check_state = lambda w, label: None if lands_on == "unknown" else int(
+        lands_on is not None and len(clicks) >= lands_on)
+    rp._bg_click = lambda w, e, step: clicks.append(1)
+    rp.find = lambda t, reuse=False: None
+    return rp, clicks, NS(role="CheckBox", label="只读(R)"), NS(app_name="explorer.exe", title="p")
+
+
+def test_toggle_click_retries_a_swallowed_first_click_d64(monkeypatch):
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
+    rp, clicks, e, w = _toggle_rp(2)
+    rp._toggle_click(w, e, {})
+    assert len(clicks) == 2
+
+
+def test_toggle_click_once_when_it_lands_or_state_unknown(monkeypatch):
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
+    for lands in (1, "unknown"):
+        rp, clicks, e, w = _toggle_rp(lands)
+        rp._toggle_click(w, e, {})
+        assert len(clicks) == 1
+
+
+def test_toggle_click_gives_up_after_two(monkeypatch):
+    from reflex_replay.replay import StepFailed
+
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
+    rp, clicks, e, w = _toggle_rp(None)
+    with pytest.raises(StepFailed, match="did not change"):
+        rp._toggle_click(w, e, {})
+    assert len(clicks) == 2

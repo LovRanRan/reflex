@@ -40,6 +40,7 @@ if sys.platform == "win32":  # element frames are physical pixels; match them fo
 POLL_S = 0.1
 _PG_KEYS = {"return": "enter", "escape": "esc", "win": "win", "ctrl": "ctrl", "alt": "alt", "shift": "shift"}          # D5: poll every 100 ms (a snapshot itself takes ~0.1-0.4 s)
 SKIP_TITLES = {"", "program manager"}
+TOGGLES = {"CheckBox"}  # D64: clicks whose effect is verified (Win32 BM_GETCHECK); a radio may already be on
 # Explorer's command-bar names carry invisible zero-width spaces ('重命名\u200b\u200b', ③b T2 verify)
 _ZW = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
 
@@ -405,6 +406,58 @@ class Replayer:
                 return
             time.sleep(POLL_S)
 
+    TOGGLE_WAIT_S = 1.0
+
+    def _toggle_click(self, w: Any, e: Any, step: dict[str, Any]) -> None:
+        """D64: the first click into a freshly opened Win32 dialog can be swallowed (T6 since 12-03:
+        Properties' read-only box needed two clicks, either Cua API). A check box's state is not in
+        Cua's snapshot, but a Win32 one answers BM_GETCHECK: read it, click, confirm it changed, click
+        once more if not. Unreadable (non-Win32) boxes: one click as before."""
+        before = self._check_state(w, e.label)
+        self._bg_click(w, e, step)
+        if before is None:
+            return
+        for attempt in range(2):
+            t0 = time.perf_counter()
+            while time.perf_counter() - t0 < self.TOGGLE_WAIT_S:
+                now = self._check_state(w, e.label)
+                if now is not None and now != before:
+                    return
+                time.sleep(POLL_S)
+            if attempt == 0:
+                self._cache.clear()
+                hit = self.find({"role": e.role, "label": e.label, "path": [],
+                                 "window_app": w.app_name, "window_title": w.title})
+                self._bg_click(w, hit[1] if hit else e, step)
+        raise StepFailed("act", f"{e.role} {e.label!r} did not change state after 2 clicks")
+
+    @staticmethod
+    def _check_state(w: Any, label: str | None) -> int | None:
+        """BM_GETCHECK of the Win32 button child of window w whose text (minus '&') is label."""
+        if sys.platform != "win32" or not label:
+            return None
+        import ctypes
+
+        u32 = ctypes.windll.user32
+        want = _ZW.sub("", label).replace("&", "").strip()
+        found: list[int] = []
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        def cb(h, _):
+            buf = ctypes.create_unicode_buffer(256)
+            u32.GetWindowTextW(ctypes.c_void_p(h), buf, 256)
+            cls = ctypes.create_unicode_buffer(64)
+            u32.GetClassNameW(ctypes.c_void_p(h), cls, 64)
+            if cls.value.lower() == "button" and buf.value.replace("&", "").strip() == want:
+                found.append(h)
+            return True
+
+        u32.EnumChildWindows(ctypes.c_void_p(w.window_id), cb, 0)
+        if len(found) != 1:
+            return None
+        u32.SendMessageW.restype = ctypes.c_ssize_t
+        return int(u32.SendMessageW(ctypes.c_void_p(found[0]), 0x00F0, 0, 0))  # BM_GETCHECK
+
     def _bg_click(self, w: Any, e: Any, step: dict[str, Any]) -> None:
         from cua_driver import ActionTarget, ClickButton, ClickInput, ClickPosition, InputDeliveryMode
 
@@ -512,7 +565,10 @@ class Replayer:
                                     button="right" if step.get("button") == "right" else "left")
                     return
                 try:
-                    if a == "click":
+                    if a == "click" and e.role in TOGGLES and step.get("count", 1) == 1 \
+                            and step.get("button", "left") == "left":
+                        self._toggle_click(w, e, step)
+                    elif a == "click":
                         self._bg_click(w, e, step)
                     else:
                         self._set_value(w, e, step["value"])

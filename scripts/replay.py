@@ -32,12 +32,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex import bench  # noqa: E402
-from reflex import skills as store  # noqa: E402
-from reflex import timeouts as tmo  # noqa: E402
-from reflex.bench import TASKS, close_test_apps, running, sandbox, skill_preset  # noqa: E402
-from reflex.perturb import Perturb  # noqa: E402
-from reflex.replay import Replayer  # noqa: E402
+from reflex_replay import bench  # noqa: E402
+from reflex_replay import skills as store  # noqa: E402
+from reflex_replay import timeouts as tmo  # noqa: E402
+from reflex_replay.bench import TASKS, close_test_apps, running, sandbox, skill_preset  # noqa: E402
+from reflex_replay.perturb import Perturb  # noqa: E402
+from reflex_replay.replay import Replayer  # noqa: E402
 
 RENAME_FROM, RENAME_TO = "File name:", "Filename:"
 
@@ -103,7 +103,7 @@ def main() -> None:
     if use_fb:
         import anthropic
 
-        from reflex.fallback import Fallback
+        from reflex_replay.fallback import Fallback
 
         fb = Fallback(anthropic.Anthropic(), model=a.model, confirm=a.confirm)
 

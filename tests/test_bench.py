@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from reflex import bench
+from reflex_replay import bench
 
 
 @pytest.fixture(autouse=True)

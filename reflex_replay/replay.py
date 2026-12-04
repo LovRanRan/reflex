@@ -4,7 +4,7 @@ Per step (docs/DESIGN_SKILL_REPLAY.md §3):
   substitute {params} -> wait for pre -> (confirm if irreversible) -> act -> wait for post
 Failure = a check not met within the step's timeout, or a target not found exactly once (D2).
 On failure: stop where we are (no undo, no retry - D7) and write report.json + fail.png;
-with a Fallback attached, find/pre/act/post failures go to Claude first (§7, reflex/fallback.py).
+with a Fallback attached, find/pre/act/post failures go to Claude first (§7, reflex_replay/fallback.py).
 
 Target lookup (D2 as revised by D13): windows of the target's app, front-most first; the first
 window that contains a match decides: level 1 role + label, level 2 role + label + parent path.
@@ -70,6 +70,17 @@ class ReplayResult:
     cost_usd: float = 0.0
     repaired_steps: list[dict[str, Any]] | None = None  # raw steps to write as candidate (D24)
     done_at: int | None = None  # probe mode: first step after which on_step said "task done"
+
+
+def _read_text(path: str) -> str:
+    """Notepad may save UTF-8 (with or without BOM), UTF-16 or the ANSI code page."""
+    data = open(path, "rb").read()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("mbcs" if sys.platform == "win32" else "latin-1", errors="replace")
 
 
 def _norm(v: str | None) -> str:
@@ -224,6 +235,8 @@ class Replayer:
             return os.path.exists(arg)
         if kind == "file_absent":
             return not os.path.exists(arg)
+        if kind == "file_contains":  # D53: user-task end-state check [path, text]
+            return os.path.exists(arg[0]) and _norm(arg[1]) in _norm(_read_text(arg[0]))
         if kind == "file_readonly":  # ⑤ T6
             import stat as _stat
             return os.path.exists(arg) and not (os.stat(arg).st_mode & _stat.S_IWRITE)
@@ -522,7 +535,7 @@ class Replayer:
     def replay(self, skill: dict[str, Any], params: dict[str, str], run_dir: Path,
                confirm: str = "ask", fallback: Any = None, on_step: Any = None,
                learned: dict[int, tuple[float | None, float | None]] | None = None) -> ReplayResult:
-        """fallback: a reflex.fallback.Fallback, or None for pure replay (stop at first mismatch).
+        """fallback: a reflex_replay.fallback.Fallback, or None for pure replay (stop at first mismatch).
         on_step(k) -> bool: called after each finished step; True stops here as done (cleaner probe, §8).
         learned: step -> (pre s, post s) adaptive timeouts (reflex.timeouts, §9); None = compiled."""
         import copy

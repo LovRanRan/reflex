@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex import skills as store  # noqa: E402
-from reflex import timeouts as tmo  # noqa: E402
+from reflex_replay import skills as store  # noqa: E402
+from reflex_replay import timeouts as tmo  # noqa: E402
 
 
 def main() -> None:

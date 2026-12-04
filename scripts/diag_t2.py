@@ -13,10 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex import bench  # noqa: E402
-from reflex import skills as store  # noqa: E402
-from reflex.compiler import compile_record  # noqa: E402
-from reflex.replay import Replayer  # noqa: E402
+from reflex_replay import bench  # noqa: E402
+from reflex_replay import skills as store  # noqa: E402
+from reflex_replay.compiler import compile_record  # noqa: E402
+from reflex_replay.replay import Replayer  # noqa: E402
 
 
 def main() -> None:

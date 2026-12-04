@@ -31,8 +31,8 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex import bench  # noqa: E402
-from reflex.replay import Replayer, StepFailed  # noqa: E402
+from reflex_replay import bench  # noqa: E402
+from reflex_replay.replay import Replayer, StepFailed  # noqa: E402
 
 NOTE, CALC, EXPL = "Notepad.exe", "ApplicationFrameHost.exe", "explorer.exe"
 # Win11 command-bar names may carry the shortcut ("重命名 (F2)") -> match by prefix

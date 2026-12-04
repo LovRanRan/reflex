@@ -23,8 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from reflex import bench  # noqa: E402
-from reflex.compiler import CompileError, compile_record  # noqa: E402
+from reflex_replay import bench  # noqa: E402
+from reflex_replay.compiler import CompileError, compile_record  # noqa: E402
 
 
 def main() -> None:

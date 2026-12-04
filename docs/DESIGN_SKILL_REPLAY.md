@@ -258,6 +258,8 @@ replay(skill, params, confirm):
 | D53 | 无 bench 判定器时：冷启动后 Claude 调用一次，从现有谓词里挑终态检查，用户可覆盖；没有检查不做自动清理（U2） | 同上 | 清理与候选转正都靠判定；只用最后一步 post 会重演 D33 |
 | D54 | 技能默认存 `~/.reflex/skills/`，环境变量 `REFLEX_HOME` 可改；repo `skills/` 留给 bench（U3） | 同上 | 用户技能与 repo 分离 |
 | D55 | pip 包名 `reflex-replay`、import 名 `reflex_replay`；项目名仍叫 Reflex（U4） | 同上 | `reflex-agent` 已被占；`import reflex` 与 reflex.dev 框架冲突；`reflex-replay` 2026-12-03 查 PyPI 未占用 |
+| D56 | 环境重置：workdir 快照每次试跑前还原 + 可选 `setup()`；关学习开始后新出现的窗口（新进程强杀，老进程的窗口 WM_CLOSE）+ 清剪贴板；两者都没有则不清理（U5） | 「都按推荐」 | 文件类任务零配置；应用状态交给调用方 |
+| D57 | 冷启动录制次数：有重置 3 次、无重置 1 次，`runs=` 可改（U6） | 同上 | 沿用 D10 挑最干净；无重置时第二次会被第一次的副作用污染 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -561,6 +563,16 @@ replay(skill, params, confirm):
 ### 14.1 已定（D52–D55）
 - 入口 `learn()` / `run()`；判定由 Claude 提议、用户可覆盖；技能存 `~/.reflex/skills/`；包名 `reflex-replay` / `reflex_replay`。
 
-### 14.2 待定
-- U5 环境重置（见 progress Next Action）。
+### 14.2 环境重置（D56–D57）
+- workdir：开始时整份复制，每次试跑前清空再拷回；拒绝家目录、盘根、超 2000 文件或 200 MB。
+- 桌面：记下开始时的窗口与进程；之后新进程的窗口 → 强杀（避免「是否保存」卡住），老进程的新窗口（Explorer、UWP 宿主）→ WM_CLOSE；清剪贴板。
+- learn 结束不还原 workdir（保留最后一次通过的结果），只关窗口。
+
+### 14.3 实现
+- `reflex_replay/home.py`、`env.py`、`checks.py`、`sdk.py`；重放新增 `file_contains`；测试 `tests/test_sdk.py`；冒烟 `scripts/sdk_smoke.py`。
+- 保存：清理验证通过 → `<id>.v<n>.json`；否则 `<id>.v<n>.candidate.json`，下次 `run()` 干净通过才转正（D24）。
+
+### 14.4 缺口
+- [ ] 读屏取值（D37）未接进 learn。
+- [ ] 录制器 + 重放器两个 Cua Driver 实例同进程，未实测。
 

@@ -21,8 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import anthropic  # noqa: E402
 
-from reflex.agent import run_task  # noqa: E402
-from reflex.computer import ScreenshotComputer  # noqa: E402
+from reflex_replay.agent import run_task  # noqa: E402
+from reflex_replay.computer import ScreenshotComputer  # noqa: E402
 
 
 def main() -> None:

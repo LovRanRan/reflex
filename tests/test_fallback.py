@@ -20,10 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from reflex import skills as store  # noqa: E402
-from reflex.compiler import add_dialog_gone  # noqa: E402
-from reflex.fallback import Fallback, apply_repair, rebind_steps, unsub  # noqa: E402
-from reflex.replay import Replayer, substitute  # noqa: E402
+from reflex_replay import skills as store  # noqa: E402
+from reflex_replay.compiler import add_dialog_gone  # noqa: E402
+from reflex_replay.fallback import Fallback, apply_repair, rebind_steps, unsub  # noqa: E402
+from reflex_replay.replay import Replayer, substitute  # noqa: E402
 
 SKILL = json.loads((ROOT / "skills" / "notepad_save.v1.json").read_text(encoding="utf-8"))
 MAIN = "*Reflex benchmark T1 - Notepad"
@@ -104,7 +104,7 @@ class FakeReplayer(Replayer):
 
     def act(self, step):
         if step["action"] in ("click", "set_value") and self.find(step["target"]) is None:
-            from reflex.replay import StepFailed
+            from reflex_replay.replay import StepFailed
             raise StepFailed("act", "target vanished between pre-check and action")
         self.ui.act(step)
 
@@ -143,7 +143,7 @@ def params(tmp_path):
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr("reflex.replay.POLL_S", 0.0)
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
     monkeypatch.setattr(Fallback, "_shot", staticmethod(lambda: None))
 
 

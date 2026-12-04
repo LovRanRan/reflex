@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from reflex.cleaner import clean  # noqa: E402
-from reflex.compiler import CompileError  # noqa: E402
+from reflex_replay.cleaner import clean  # noqa: E402
+from reflex_replay.compiler import CompileError  # noqa: E402
 
 # a recorded run: 0 launch, 1 junk error-dialog OK (blocks replay), 2 type, 3 harmless junk click,
 # 4 save (task done), 5-6 retries after success (fail in replay: their dialog is gone)

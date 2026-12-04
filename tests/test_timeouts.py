@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex import timeouts as tmo  # noqa: E402
+from reflex_replay import timeouts as tmo  # noqa: E402
 
 
 def runs(n, pre=0.1, post=0.2, skipped=False):

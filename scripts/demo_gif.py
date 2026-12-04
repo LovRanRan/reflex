@@ -20,10 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from reflex import bench  # noqa: E402
-from reflex import skills as store  # noqa: E402
-from reflex.perturb import Perturb  # noqa: E402
-from reflex.replay import Replayer  # noqa: E402
+from reflex_replay import bench  # noqa: E402
+from reflex_replay import skills as store  # noqa: E402
+from reflex_replay.perturb import Perturb  # noqa: E402
+from reflex_replay.replay import Replayer  # noqa: E402
 
 KEEP = [re.compile(p) for p in (r"^Reflex typing target$", r"^Calculator$", r" - Notepad$")]
 

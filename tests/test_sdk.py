@@ -1,0 +1,136 @@
+"""User-version SDK (D52-D56): pure parts only - no Windows, no model."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+from pathlib import Path
+
+import pytest
+
+from reflex_replay import checks, env, sdk
+from reflex_replay.replay import _read_text
+
+
+# ---------------- env ----------------
+def test_plan_tidy_kills_new_processes_closes_new_windows_of_old_ones():
+    base_h, base_p = {1, 2}, {100, 200}
+    now = [(1, 100, "notepad.exe"),          # was there -> untouched
+           (3, 300, "mspaint.exe"),          # new process -> kill
+           (4, 200, "explorer.exe"),         # new window of a running process -> WM_CLOSE
+           (5, 400, "explorer.exe"),         # never kill Explorer even if new
+           (6, 999, "python.exe")]           # ourselves -> untouched
+    kill, close = env.plan_tidy(base_h, base_p, now, self_pids={999})
+    assert kill == {300}
+    assert close == {4, 5}
+
+
+def test_snapshot_restore_roundtrip_incl_readonly(tmp_path):
+    wd = tmp_path / "work"
+    (wd / "inbox").mkdir(parents=True)
+    (wd / "inbox" / "a.txt").write_text("A")
+    snap = env.snapshot(wd, tmp_path / "snap")
+    # the "task" renames, adds, makes something read-only
+    (wd / "inbox" / "a.txt").rename(wd / "b.txt")
+    (wd / "new").mkdir()
+    (wd / "new" / "c.txt").write_text("C")
+    os.chmod(wd / "b.txt", stat.S_IREAD)
+    env.restore(wd, snap)
+    files = sorted(str(p.relative_to(wd)).replace("\\", "/") for p in wd.rglob("*"))
+    assert files == ["inbox", "inbox/a.txt"]
+    assert (wd / "inbox" / "a.txt").read_text() == "A"
+
+
+def test_workdir_refuses_home_and_big(tmp_path, monkeypatch):
+    with pytest.raises(env.WorkdirError):
+        env.check_workdir(Path.home())
+    with pytest.raises(env.WorkdirError):
+        env.check_workdir(tmp_path / "missing")
+    monkeypatch.setattr(env, "MAX_FILES", 2)
+    for i in range(3):
+        (tmp_path / f"{i}.txt").write_text("x")
+    with pytest.raises(env.WorkdirError):
+        env.check_workdir(tmp_path)
+
+
+# ---------------- checks ----------------
+def test_validate_accepts_known_and_param_refs():
+    c = checks.validate([{"file_updated": "{path}"}, {"file_contains": ["{path}", "{text}"]}],
+                        {"path": "x", "text": "y"})
+    assert c[1] == {"file_contains": ["{path}", "{text}"]}
+
+
+@pytest.mark.parametrize("bad", [
+    [], [{"exists": "x"}], [{"file_exists": "{nope}"}], [{"file_contains": "x"}],
+    [{"file_exists": "a", "file_absent": "b"}],
+])
+def test_validate_rejects(bad):
+    with pytest.raises(checks.CheckError):
+        checks.validate(bad, {"path": "x"})
+
+
+def test_parse_finds_array_in_chatter():
+    assert checks.parse('Sure:\n```json\n[{"file_exists": "{p}"}]\n```') == [{"file_exists": "{p}"}]
+    with pytest.raises(checks.CheckError):
+        checks.parse("no idea")
+
+
+class _Msg:
+    def __init__(self, text):
+        self.content = [type("B", (), {"type": "text", "text": text})()]
+        self.usage = {"input_tokens": 1000, "output_tokens": 50, "cache_read_input_tokens": None}
+
+
+def test_propose_one_call_validated():
+    calls = []
+
+    class C:
+        class messages:
+            @staticmethod
+            def create(**kw):
+                calls.append(kw)
+                return _Msg('[{"file_updated": "{path}"}]')
+
+    got, cost = checks.propose(C, "claude-sonnet-5-5", "save {text} to {path}", {"text": "a", "path": "b"})
+    assert got == [{"file_updated": "{path}"}] and len(calls) == 1 and cost > 0
+
+
+def test_read_text_encodings(tmp_path):
+    p = tmp_path / "f.txt"
+    for data in ["héllo 你好".encode("utf-8"), "héllo 你好".encode("utf-8-sig"), "héllo 你好".encode("utf-16")]:
+        p.write_bytes(data)
+        assert _read_text(str(p)) == "héllo 你好"
+
+
+# ---------------- sdk ----------------
+def test_pick_best_prefers_all_params_then_fewest_steps():
+    assert sdk.pick_best([(0, 9, 20, "a"), (0, 7, 30, "b"), (1, 3, 5, "c")]) == "b"
+    with pytest.raises(sdk.LearnError):
+        sdk.pick_best([(1, 3, 5, "c")])
+
+
+@pytest.mark.parametrize("kw,msg", [
+    ({"skill_id": "Bad Id"}, "skill_id"),
+    ({"params": {"text": "x", "other": "y"}}, "does not use"),
+    ({"runs": 3}, "needs workdir"),
+    ({"check": [{"exists": "x"}]}, "unknown check"),
+])
+def test_learn_rejects_bad_input_before_doing_anything(kw, msg, tmp_path, monkeypatch):
+    monkeypatch.setenv("REFLEX_HOME", str(tmp_path))
+    args = {"skill_id": "save_note", "task": "type {text}", "params": {"text": "x"}, **kw}
+    with pytest.raises((sdk.LearnError, checks.CheckError), match=msg):
+        sdk.learn(args.pop("skill_id"), args.pop("task"), **args)
+    assert not (tmp_path / "runs").exists() or not any((tmp_path / "runs").iterdir())
+
+
+def test_list_skills_and_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("REFLEX_HOME", str(tmp_path))
+    sd = tmp_path / "skills"
+    sd.mkdir()
+    base = {"skill_id": "save_note", "params": {"text": "x"}, "steps": [{}, {}], "task": "type {text}"}
+    (sd / "save_note.v1.json").write_text(json.dumps({**base, "version": 1}))
+    (sd / "save_note.v2.candidate.json").write_text(json.dumps({**base, "version": 2, "steps": [{}]}))
+    got = sdk.list_skills()
+    assert got == [{"id": "save_note", "version": 2, "candidate": True, "params": ["text"], "steps": 1,
+                    "task": "type {text}", "path": str(sd / "save_note.v2.candidate.json")}]

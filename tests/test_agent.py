@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from reflex.agent import HALT_TEXT, run_task
+from reflex_replay.agent import HALT_TEXT, run_task
 
 
 def _usage(i=100, o=20):

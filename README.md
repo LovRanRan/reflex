@@ -103,16 +103,16 @@ python scripts\replay.py --scenario rename --trials 3    # T1 with a renamed fie
 python scripts\report.py                       # benchmarks/REPORT.md + speed.png
 ```
 
-Tasks, their setup and their checks live in `reflex/bench.py`. Everything happens inside `sandbox/`.
+Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything happens inside `sandbox/`.
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `reflex/recorder.py` · `compiler.py` · `background.py` · `reads.py` | record → compile (incl. background routes, screen reads) |
-| `reflex/cleaner.py` | automatic trace clean-up (replay-driven) |
-| `reflex/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | verified replay, adaptive timeouts, 1-step fallback, versions / candidates |
-| `reflex/bench.py` · `perturb.py` | the 6 tasks, perturbations |
+| `reflex_replay/recorder.py` · `compiler.py` · `background.py` · `reads.py` | record → compile (incl. background routes, screen reads) |
+| `reflex_replay/cleaner.py` | automatic trace clean-up (replay-driven) |
+| `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | verified replay, adaptive timeouts, 1-step fallback, versions / candidates |
+| `reflex_replay/bench.py` · `perturb.py` | the 6 tasks, perturbations |
 | `skills/` | compiled skills (JSON, versioned) |
 | `benchmarks/` | CSVs, `manifest.json`, `REPORT.md`, chart |
 | `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D51) and experiment, in Chinese |

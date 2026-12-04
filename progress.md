@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-03 · 用户版 ① SDK 定 D52–D55（learn/run、Claude 提议判定、~/.reflex/skills、包名 reflex-replay） |
-| **Next Action** | 用户版 ① Haichuan 定 U5（清理/多次录制时的环境重置）→ 实现 SDK → 用 SDK 做 T7–T10（新应用）。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-03 · SDK 初版：包改名 `reflex_replay`；`learn()` / `run()` / `list_skills()`；环境重置（workdir 快照 + 关新窗口）；Claude 提议判定；离线 80/80 |
+| **Next Action** | `scripts/sdk_smoke.py` 实跑（Notepad，learn + 2 次 run，约 10 分钟、$0.15，需双手离开）→ 再用 SDK 做 T7–T10。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -229,6 +229,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-03 | 环境重置（D56）：workdir 快照每次还原 + 可选 setup；关掉学习开始后出现的窗口（新进程 kill、老进程窗口 WM_CLOSE）、清剪贴板；有重置录 3 次、没有录 1 次（D57） | Haichuan 选推荐；清理要重放几十次，每次都有真实副作用 | DESIGN_SKILL_REPLAY §14 |
 | 2026-12-03 | 用户版 ① SDK（D52–D55）：`learn()` / `run()`；无判定器时 Claude 提议终态检查、用户可覆盖；技能存 `~/.reflex/skills/`；包名 `reflex-replay` / `reflex_replay`；T7–T10 用 SDK 在新应用上做 | Haichuan：「都按照推荐来」；`reflex-agent` 已被占、`import reflex` 撞 reflex.dev；新应用回答「换应用能不能用」 | DESIGN_SKILL_REPLAY §14 |
 | 2026-12-03 | 开工用户版；试用信号门槛（≥2）从「用户版开工前」后移到「pip + MCP 完成后、继续投入前」；⑥ 拆进用户版，按需要拉入 | 能 pip 装、能接 Claude Code 后发帖更好试、反馈更有用；Haichuan：「按照你的意思，开工用户版」 | progress Roadmap |
 | 2026-12-01 | 公开前：改写 git 历史移除 V0.1 §18（保留全部提交）；许可证 Apache-2.0；文档「简历版」字样保留 | Haichuan：「都按照推荐」；保留提交记录可见真实迭代；Apache 2.0 含专利授权，与 Cua（MIT）兼容；「简历版」多处是 Haichuan 原话 | progress、LICENSE |
@@ -238,6 +239,14 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-03 (23:00) — SDK 初版（离线通过，待实跑）
+- **做了什么**：包 `reflex/` → `reflex_replay/`（pyproject 名 `reflex-replay` 0.1.0.dev0，pytest 加 pythonpath）；新增 `home.py`（`~/.reflex` / `REFLEX_HOME`）、`env.py`（workdir 快照/还原，拒绝家目录/盘根/超 2000 文件或 200 MB；`Desktop.tidy()`）、`checks.py`（判定谓词白名单 + Claude 一次提议 + 当场验证）、`sdk.py`（`learn` / `run` / `list_skills`）；重放新增 `file_contains` 谓词（UTF-8 / BOM / UTF-16 / ANSI 都能读）；`scripts/sdk_smoke.py`。
+- **规则**：清理验证通过 → 正式版本；否则存为候选，下次 `run()` 干净通过才转正（复用 D24）。learn 结束不还原 workdir（保留最后一次通过的结果），只关窗口。
+- **验证**：离线 80/80（新增 `tests/test_sdk.py` 18 个）。未实跑。
+- **已知限制**：读屏取值（D37 `--probe-reads`）还没接进 learn；两个 Cua Driver 实例同进程（录制器 + 重放器）未验证。
+- **下一步**：实跑 sdk_smoke。
+- **谁写的**：Claude 实现与单测；Haichuan 定 U5 / U6。
 
 ### 2026-12-03 (22:40) — 用户版 ① SDK 接口定稿 D52–D55
 - **做了什么**：定 U1–U4；查 PyPI：`reflex-agent` 已被占，`reflex-replay` 未占；DESIGN 新增 §14。Benchmark 扩到 10 的方式：用 SDK 在新应用上做 T7–T10（不走 bench 旧流程）。

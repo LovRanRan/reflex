@@ -12,7 +12,7 @@ Rules implemented (decision ids from the design doc):
   - manual clean-up is explicit and reproducible: --drop <seq,...>                       (D10)
   - last step inside a dialog also waits for the dialog to close (window_gone)           (D28)
   - a typed number seen on screen -> `read` step + {$var} (spec found by --probe-reads)  (D37)
-  - foreground keyboard steps -> background routes (reflex/background.py)             (D39-D41)
+  - foreground keyboard steps -> background routes (reflex_replay/background.py)             (D39-D41)
 """
 
 from __future__ import annotations

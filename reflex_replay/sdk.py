@@ -1,0 +1,311 @@
+"""Public API (D52): learn() a skill from your own task once, run() it with zero model calls.
+
+    import reflex_replay as rr
+    rr.learn("save_note", "Open Notepad, type {text} and save it as {path}",
+             params={"text": "hello", "path": r"C:\\work\\note.txt"}, workdir=r"C:\\work")
+    rr.run("save_note", params={"text": "bye", "path": r"C:\\work\\bye.txt"})
+
+learn(): cold run(s) with Claude computer use while recording UI Automation targets -> pick the
+cleanest run -> compile -> (with a check and a reset) clean up by replaying -> skill file.
+run(): verified replay; a mismatched step goes to Claude (fallback) and the repair is saved as a
+candidate version that the next clean pass promotes (D24).
+Skills live in ~/.reflex/skills (D54). Windows only.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from . import home
+
+DEFAULT_MODEL = "claude-sonnet-5-5"
+GUI_ONLY = "\n\nUse the graphical interface only; do not use a terminal, scripts or the Run dialog for file work."
+_ID = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
+
+
+class LearnError(Exception):
+    pass
+
+
+@dataclass
+class LearnResult:
+    skill_id: str
+    path: Path
+    version: int
+    steps: int
+    verified: bool            # cleaned and passed N replays in a row -> promoted; else saved as candidate
+    check: list[dict[str, Any]] | None
+    runs: list[dict[str, Any]] = field(default_factory=list)
+    clean_trials: int = 0
+    cost_usd: float = 0.0
+    notes: list[str] = field(default_factory=list)
+    run_dir: Path | None = None
+
+
+@dataclass
+class RunResult:
+    skill_id: str
+    version: int
+    ok: bool
+    elapsed_s: float
+    steps_done: int
+    steps_total: int
+    model_calls: int = 0
+    cost_usd: float = 0.0
+    repairs: list[str] = field(default_factory=list)
+    skill_action: str = ""     # "promoted ..." / "rejected ..." / "candidate ..."
+    error: str = ""
+    run_dir: Path | None = None
+
+
+def _sdir(skills_dir: str | Path | None) -> Path:
+    return Path(skills_dir) if skills_dir else home.skills_dir()
+
+
+def _next_version(sdir: Path, skill_id: str) -> int:
+    from .skills import _versions
+
+    return max([v for v, _, _ in _versions(sdir, skill_id)] + [0]) + 1
+
+
+def pick_best(cands: list[tuple[int, int, int, Any]]) -> Any:
+    """cands: (unused params, compiled steps, recorded actions, record) -> the cleanest record (D49)."""
+    ok = [c for c in cands if c[0] == 0]
+    if not ok:
+        raise LearnError("every successful run left some parameter unused - the skill would not be "
+                         "parametric. Make sure the task text uses every {param}, then learn again")
+    return min(ok, key=lambda c: c[:3])[3]
+
+
+# ---------------- learn ----------------
+def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
+          check: list[dict[str, Any]] | None = None, workdir: str | Path | None = None,
+          setup: Callable[[], None] | None = None, runs: int | None = None,
+          model: str = DEFAULT_MODEL, clean: bool = True, verify: int = 3,
+          max_cost_usd: float = 1.0, max_turns: int = 25, client: Any = None,
+          skills_dir: str | Path | None = None, log: Callable[[str], None] = print) -> LearnResult:
+    """task: what to do, with {name} for each param. check: end-state predicates (see checks.KINDS);
+    None = Claude proposes them once. workdir / setup: how to reset between trials (D56); without
+    either, runs defaults to 1 and no clean-up happens. max_cost_usd: per cold run."""
+    from .checks import CheckError, passes, propose, validate
+    from .env import Desktop, restore, snapshot
+    from .replay import substitute
+
+    if not _ID.match(skill_id):
+        raise LearnError("skill_id: lowercase letters, digits and _ (max 64), e.g. 'save_invoice'")
+    params = {k: str(v) for k, v in (params or {}).items()}
+    missing = [k for k in params if "{" + k + "}" not in task]
+    if missing:
+        raise LearnError(f"task text does not use param(s) {missing} - write them as {{name}}")
+    if check is not None:
+        check = validate(check, params)
+    wd = Path(workdir).resolve() if workdir else None
+    can_reset = bool(wd or setup)
+    runs = runs or (3 if can_reset else 1)
+    if runs > 1 and not can_reset:
+        raise LearnError("runs > 1 needs workdir= or setup= to reset between runs")
+    sdir = _sdir(skills_dir)
+    base = home.runs_dir() / f"learn_{time.strftime('%Y%m%d-%H%M%S')}_{skill_id}"
+    base.mkdir(parents=True)
+    res = LearnResult(skill_id=skill_id, path=base, version=0, steps=0, verified=False, check=check,
+                      run_dir=base)
+
+    desk = Desktop()
+    snap = snapshot(wd, base / "workdir_snapshot") if wd else None
+
+    def reset() -> None:
+        desk.tidy()
+        if snap:
+            restore(wd, snap)
+        if setup:
+            setup()
+        time.sleep(1.5)
+
+    import anthropic
+
+    from .agent import run_task
+    from .compiler import CompileError, compile_record
+    from .recorder import RecordingComputer
+    from .replay import Replayer
+
+    client = client or anthropic.Anthropic()
+    prompt = substitute(task, params) + GUI_ONLY
+    computer = RecordingComputer()
+    rp = Replayer()
+    try:
+        # ---- 1: cold runs, recorded ----
+        for i in range(1, runs + 1):
+            if i > 1:
+                reset()
+            run_dir = base / f"cold_{i}"
+            log(f"[learn {skill_id}] cold run {i}/{runs} ({model}) - hands off mouse and keyboard")
+            computer.start(run_dir)
+            rp.t_wall = time.time()  # file_updated: written during this run
+            s = run_task(prompt, computer, client, model=model, max_turns=max_turns,
+                         max_cost_usd=max_cost_usd, run_dir=run_dir)
+            computer.stop()
+            time.sleep(1.0)
+            res.cost_usd += s.cost_usd
+            if check is None and s.status == "done":
+                try:
+                    proposed, c = propose(client, model, task, params)
+                    res.cost_usd += c
+                    if passes(rp, proposed, params):
+                        check = res.check = proposed
+                        res.notes.append(f"check proposed by Claude: {json.dumps(check, ensure_ascii=False)}")
+                    else:
+                        res.notes.append(f"proposed check did not pass after a done run - dropped: {proposed}")
+                except (CheckError, ValueError) as e:
+                    res.notes.append(f"check proposal failed: {e}")
+            ok = passes(rp, check, params) if check else s.status == "done"
+            res.runs.append({"run": i, "ok": ok, "agent_status": s.status, "elapsed_s": round(s.elapsed_s, 1),
+                             "model_calls": s.model_calls, "cost_usd": round(s.cost_usd, 4),
+                             "record": str(run_dir / "record.jsonl")})
+            log(f"  -> {'PASS' if ok else 'FAIL'} | {s.elapsed_s:.1f}s | {s.model_calls} calls | ${s.cost_usd:.3f}")
+        if check is None:
+            res.notes.append("no end-state check: skill compiled but not cleaned; pass check= to clean")
+
+        # ---- 2: cleanest run -> compile ----
+        cands = []
+        for r in res.runs:
+            rec = Path(r["record"])
+            if not r["ok"] or not rec.exists():
+                continue
+            try:
+                sk, _ = compile_record(rec, skill_id, params, set(), set(), check)
+            except CompileError as e:
+                res.notes.append(f"cold run {r['run']} does not compile: {e}")
+                continue
+            n_rec = sum(1 for _ in rec.open(encoding="utf-8"))
+            cands.append((len(set(params) - set(sk["params"])), len(sk["steps"]), n_rec, rec))
+        if not cands:
+            raise LearnError(f"no successful run could be compiled - see {base}")
+        record = pick_best(cands)
+        version = _next_version(sdir, skill_id)
+
+        def compile_fn(drop: frozenset[int]) -> dict[str, Any]:
+            sk = compile_record(record, skill_id, params, set(drop), set(), check)[0]
+            sk.update(version=version, task=task, **({"check": check} if check else {}))
+            return sk
+
+        skill = compile_fn(frozenset())
+
+        # ---- 3: clean-up by replaying (needs a check and a reset) ----
+        if clean and check and can_reset:
+            from .cleaner import clean as do_clean
+
+            n = 0
+
+            def run_fn(sk: dict[str, Any], probe: bool):
+                nonlocal n
+                n += 1
+                reset()
+                on_step = (lambda k: passes(rp, check, params)) if probe else None
+                r = rp.replay(sk, params, base / "clean" / f"trial_{n:03d}", confirm="auto", on_step=on_step)
+                if probe:
+                    ok = r.ok and r.done_at is not None
+                else:
+                    time.sleep(1.0)
+                    ok = r.ok and passes(rp, check, params)
+                log(f"  clean trial {n:>3} {len(sk['steps']):>2} steps: {'PASS' if ok else 'FAIL'} {r.elapsed_s:.1f}s")
+                phase = r.error.split(":", 1)[0].strip() if r.error else None
+                return ok, r.done_at, r.failed_step, phase
+
+            log(f"[learn {skill_id}] cleaning {len(skill['steps'])} steps by replaying (0 model calls)")
+            cr = do_clean(compile_fn, run_fn, verify_n=verify)
+            res.clean_trials = cr.trials
+            (base / "clean_report.json").write_text(json.dumps(
+                {"verified": cr.verified, "trials": cr.trials, "drop": sorted(cr.drop), "log": cr.log},
+                indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+            if cr.verified and cr.skill:
+                skill, res.verified = {**cr.skill, "cleaned": "auto"}, True
+            else:
+                res.notes.append("clean-up did not verify - saved the uncleaned skill as a candidate")
+        elif clean and check:
+            res.notes.append("no workdir= or setup= - not cleaned (each trial needs a reset)")
+
+        # ---- 4: save: verified -> promoted version; otherwise a candidate the next run() verifies ----
+        name = f"{skill_id}.v{version}.json" if res.verified else f"{skill_id}.v{version}.candidate.json"
+        if not res.verified:
+            skill["candidate"] = True
+        out = sdir / name
+        out.write_text(json.dumps(skill, indent=2, ensure_ascii=False), encoding="utf-8")
+        res.path, res.version, res.steps = out, version, len(skill["steps"])
+        (base / "learn_result.json").write_text(json.dumps(asdict(res), indent=2, ensure_ascii=False,
+                                                           default=str), encoding="utf-8")
+        log(f"[learn {skill_id}] {'VERIFIED' if res.verified else 'saved as candidate'}: {out} "
+            f"({res.steps} steps, ${res.cost_usd:.3f})")
+        return res
+    finally:
+        computer.close()
+        rp.close()
+        desk.tidy()
+
+
+# ---------------- run ----------------
+def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool = True,
+        model: str = DEFAULT_MODEL, confirm: str = "ask", client: Any = None,
+        skills_dir: str | Path | None = None) -> RunResult:
+    """Replay the current version (a newer candidate first). confirm: 'ask' before irreversible steps
+    (D8), 'auto' to skip asking. fallback: hand a mismatched step to Claude (costs model calls)."""
+    from . import skills as store
+    from . import timeouts as tmo
+    from .checks import passes
+    from .replay import Replayer
+
+    sdir = _sdir(skills_dir)
+    skill, spath, is_cand = store.load(sdir, skill_id)
+    params = {k: str(v) for k, v in (params or {}).items()}
+    lacking = [k for k in skill["params"] if k not in params]
+    if lacking:
+        raise ValueError(f"missing params {lacking} (skill {skill_id} takes {sorted(skill['params'])})")
+    run_dir = home.runs_dir() / f"run_{time.strftime('%Y%m%d-%H%M%S')}_{skill_id}"
+    fb = None
+    if fallback:
+        import anthropic
+
+        from .fallback import Fallback
+
+        fb = Fallback(client or anthropic.Anthropic(), model=model, confirm=confirm)
+    stats_p = tmo.stats_path(sdir, skill)
+    stats = tmo.load(stats_p)
+    rp = Replayer()
+    try:
+        r = rp.replay(skill, params, run_dir, confirm=confirm, fallback=fb, learned=tmo.learned(stats))
+        time.sleep(0.5)
+        ok = r.ok and (passes(rp, skill["check"], params) if skill.get("check") else True)
+    finally:
+        rp.close()
+    if ok and not r.repairs:
+        tmo.save(stats_p, tmo.record(stats, r.step_times))
+    action = ""
+    if is_cand:
+        action = (f"promoted {store.promote(spath).name}" if ok and not r.repairs
+                  else f"rejected {store.reject(spath, run_dir).name}")
+    elif ok and r.repaired_steps:
+        rep = {"step": r.repairs[0]["step"], "kinds": [x["kind"] for x in r.repairs],
+               "run_dir": str(run_dir).replace("\\", "/")}
+        action = f"candidate {store.write_candidate(skill, r.repaired_steps, rep, sdir).name}"
+    return RunResult(skill_id=skill_id, version=skill["version"], ok=ok, elapsed_s=r.elapsed_s,
+                     steps_done=r.steps_done, steps_total=r.steps_total, model_calls=r.model_calls,
+                     cost_usd=r.cost_usd, repairs=[x["kind"] for x in r.repairs], skill_action=action,
+                     error=r.error, run_dir=run_dir)
+
+
+def list_skills(skills_dir: str | Path | None = None) -> list[dict[str, Any]]:
+    """Current version of every skill: id, version, candidate, params, steps, task."""
+    from . import skills as store
+
+    sdir = _sdir(skills_dir)
+    ids = sorted({m["id"] for p in sdir.glob("*.v*.json") if (m := store._NAME.match(p.name))})
+    out = []
+    for sid in ids:
+        sk, path, cand = store.load(sdir, sid)
+        out.append({"id": sid, "version": sk["version"], "candidate": cand, "params": sorted(sk["params"]),
+                    "steps": len(sk["steps"]), "task": sk.get("task", ""), "path": str(path)})
+    return out

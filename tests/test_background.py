@@ -13,9 +13,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from reflex import background  # noqa: E402
-from reflex.compiler import compile_record  # noqa: E402
-from reflex.replay import Replayer  # noqa: E402
+from reflex_replay import background  # noqa: E402
+from reflex_replay.compiler import compile_record  # noqa: E402
+from reflex_replay.replay import Replayer  # noqa: E402
 
 EX = "explorer.exe"
 
@@ -192,7 +192,7 @@ class FakeReplayer(Replayer):
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr("reflex.replay.POLL_S", 0.0)
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
 
 
 def test_replay_renames_and_moves_in_the_background(tmp_path):

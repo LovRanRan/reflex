@@ -13,9 +13,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from reflex import bench, reads  # noqa: E402
-from reflex.compiler import compile_record  # noqa: E402
-from reflex.replay import Replayer, substitute  # noqa: E402
+from reflex_replay import bench, reads  # noqa: E402
+from reflex_replay.compiler import compile_record  # noqa: E402
+from reflex_replay.replay import Replayer, substitute  # noqa: E402
 
 RUN = {"app": "explorer.exe", "title": "运行"}
 CALC = {"app": "ApplicationFrameHost.exe", "title": "Calculator"}
@@ -204,7 +204,7 @@ class FakeReplayer(Replayer):
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr("reflex.replay.POLL_S", 0.0)
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
 
 
 @pytest.fixture(autouse=True)

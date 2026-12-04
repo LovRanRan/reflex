@@ -26,10 +26,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reflex import bench  # noqa: E402
-from reflex import reads  # noqa: E402
-from reflex import skills as store  # noqa: E402
-from reflex.compiler import CompileError, compile_record, describe  # noqa: E402
+from reflex_replay import bench  # noqa: E402
+from reflex_replay import reads  # noqa: E402
+from reflex_replay import skills as store  # noqa: E402
+from reflex_replay.compiler import CompileError, compile_record, describe  # noqa: E402
 
 
 def ints(s: str) -> set[int]:
@@ -48,7 +48,7 @@ def skill_apps(skill: dict) -> list[str]:
 def probe_reads(skill: dict, preset: dict, task: bench.Task, run_root: Path) -> list[dict]:
     """D37: one partial replay per candidate, then look for the number in the skill's own apps
     (not the terminal, which is printing it). 0 matches = a constant; >1 = refuse to guess."""
-    from reflex.replay import Replayer, substitute
+    from reflex_replay.replay import Replayer, substitute
 
     cands = reads.candidates(skill["steps"])
     if not cands:
@@ -101,7 +101,7 @@ def probe_reads(skill: dict, preset: dict, task: bench.Task, run_root: Path) -> 
 
 
 def verify(skill: dict, preset: dict, task: bench.Task, run_dir: Path) -> tuple[bool, str]:
-    from reflex.replay import Replayer
+    from reflex_replay.replay import Replayer
 
     rp = Replayer()
     try:

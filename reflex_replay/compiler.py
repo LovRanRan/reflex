@@ -277,19 +277,28 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             if not b.get("element"):
                 raise CompileError(f"seq {r['seq']}: click with no element captured - drop it or re-record")
             tgt = _target_from_click(b)
-            later = [x for x in recs if x["seq"] > r["seq"]][:2]  # D69: value read before each of the next 2
-            seen = [x for x in later if (x.get("combo_before") or {}).get("label") == _target_from_click(b)["label"]]
-            nxt_r = seen[-1] if seen else None
-            if n == "left_click" and tgt["role"] == "ComboBox" and nxt_r \
-                    and (nxt_r["combo_before"].get("label") == tgt["label"]) and nxt_r["combo_before"].get("value"):
-                # D69: click a combo box, pick from its (unrecorded) list -> select that option directly
-                steps.append({"action": "set_value", "target": tgt, "value": nxt_r["combo_before"]["value"],
-                              "combo": True, "src_seq": [r["seq"]]})
-                notes.append(f"seq {r['seq']}: combo box {tgt['label']!r} -> select {nxt_r['combo_before']['value']!r} (D69)")
+            raw_path = b.get("path") or []
+            if tgt["role"] == "ComboBox":
+                combo_tgt = tgt
+            elif len(raw_path) >= 2 and raw_path[-2].get("role") == "ComboBox":  # its drop-down button (Word)
+                lbl = raw_path[-2].get("label")
+                combo_tgt = _target("ComboBox", lbl, [{"role": "ComboBox", "label": lbl}], _win(r))
             else:
-                steps.append({"action": "click", "count": CLICKS[n],
-                              "button": "right" if n == "right_click" else "left",
-                              "target": tgt, "src_seq": [r["seq"]]})
+                combo_tgt = None
+            later = [x for x in recs if x["seq"] > r["seq"]][:2]  # D69: value read before each of the next 2
+            seen = [x for x in later if combo_tgt and (x.get("combo_before") or {}).get("label") == combo_tgt["label"]]
+            nxt_r = seen[-1] if seen else None
+            if n == "left_click" and combo_tgt and nxt_r and nxt_r["combo_before"].get("value"):
+                # D69: click a combo box, pick from its (unrecorded) list -> select that option directly
+                steps.append({"action": "set_value", "target": combo_tgt, "value": nxt_r["combo_before"]["value"],
+                              "combo": True, "src_seq": [r["seq"]]})
+                notes.append(f"seq {r['seq']}: combo box {combo_tgt['label']!r} -> select {nxt_r['combo_before']['value']!r} (D69)")
+            else:
+                st = {"action": "click", "count": CLICKS[n], "button": "right" if n == "right_click" else "left",
+                      "target": tgt, "src_seq": [r["seq"]]}
+                if tgt["role"] == "CheckBox" and (r.get("after") or {}).get("checked") in (0, 1):
+                    st["want_checked"] = r["after"]["checked"]  # D78: set the box to this, not "toggle"
+                steps.append(st)
         elif n == "type":
             text = r["args"].get("text", "")
             enter = text.endswith("\n")

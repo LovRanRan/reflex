@@ -1,0 +1,6 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,focus_back,run_dir
+T9,,1,1,warm,word_to_pdf,1,0,1,ok,1,,,11.629,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-014650\T9_1\run1
+T9,,2,1,warm,word_to_pdf,1,0,1,ok,1,,,11.132,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-014650\T9_2\run1
+T9,,3,1,warm,word_to_pdf,1,0,1,ok,1,,,11.171,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-014650\T9_3\run1
+T9,,4,1,warm,word_to_pdf,1,0,1,ok,1,,,11.222,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-014650\T9_4\run1
+T9,,5,1,warm,word_to_pdf,1,0,1,ok,1,,,11.22,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-014650\T9_5\run1

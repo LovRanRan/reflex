@@ -280,6 +280,7 @@ replay(skill, params, confirm):
 | D75 | 关应用：先 WM_CLOSE，2–3 s 后仍在才强杀（SDK 重置与 bench 都是） | 同上 | 强杀的 Edge 下次提示「还原页面」并恢复旧标签 |
 | D76 | （撤回）拉前台失败时 SwitchToThisWindow | — | 会切换虚拟桌面 |
 | D77 | 浏览器主窗口里「Ctrl+L / 点地址栏 + 输入 + 回车」→ `launch <浏览器> <url>`；D17 只对 Explorer 且文件夹路径 | Haichuan 发现 Chrome 被打开 | D17 曾把 Edge 地址栏编成 `launch explorer.exe page.html`，网页交给了默认浏览器 |
+| D78 | 复选框：录制时点完读勾选状态（BM_GETCHECK），编成 `want_checked`；重放先读，已是目标状态就不点，点后须等于目标 | 实跑 T9 | 应用会记住复选框状态，「点一下」可能变成相反状态；D69 同时扩到组合框的下拉按钮（Word 的「保存类型」） |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -613,5 +614,6 @@ replay(skill, params, confirm):
 
 - T7：learn 3 轮（每轮都暴露问题 → D66–D72），第 3 轮由 `learn(records=)` 0 调用清理 15 → 11 步、3/3；热 5/5、9.6 s。
 - T8：清理先后卡在 D74 / D75 / D77 / 启动后等待，`learn(records=)` 0 调用 → 5 步 3/3；热 5/5 7.2 s，冷 49.2 s（6.8×）。T7 冷 64.7 s（6.7×）。
+- T9：首轮冷启动全没用上参数（默认名 = 参数、从最近文件打开）→ `learn()` 拒绝；改 pdf 名 + 提示输入路径后重录，10 步 3/3；热 5/5 11.3 s，冷 89.2 s（7.9×）。
 - 做法：`scripts/learn_bench.py --task Tn` 调 `rr.learn()`（重置 = bench setup + 关测试应用），冷基线 `bench.py`，热 `replay.py`。
 

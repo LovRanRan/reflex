@@ -497,6 +497,9 @@ class Replayer:
         Cua's snapshot, but a Win32 one answers BM_GETCHECK: read it, click, confirm it changed, click
         once more if not. Unreadable (non-Win32) boxes: one click as before."""
         before = self._check_state(w, e.label)
+        want = step.get("want_checked")  # D78: the state recorded after the user's click
+        if before is not None and want is not None and before == want:
+            return  # already as wanted (Word remembers 'Open file after publishing')
         self._bg_click(w, e, step)
         if before is None:
             return
@@ -504,7 +507,7 @@ class Replayer:
             t0 = time.perf_counter()
             while time.perf_counter() - t0 < self.TOGGLE_WAIT_S:
                 now = self._check_state(w, e.label)
-                if now is not None and now != before:
+                if now is not None and now != before and (want is None or now == want):
                     return
                 time.sleep(POLL_S)
             if attempt == 0:

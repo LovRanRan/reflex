@@ -1,0 +1,4 @@
+task,trial,mode,model,success,check,agent_status,elapsed_s,model_calls,actions,action_errors,cost_usd,run_dir
+T9,1,cold,claude-sonnet-5-5,1,ok,done,74.08,11,35,0,0.0812,runs\bench_20261204-014831_claude-sonnet-5-5\T9_1
+T9,2,cold,claude-sonnet-5-5,1,ok,done,102.62,13,50,0,0.09676,runs\bench_20261204-014831_claude-sonnet-5-5\T9_2
+T9,3,cold,claude-sonnet-5-5,1,ok,done,91.02,13,42,0,0.08377,runs\bench_20261204-014831_claude-sonnet-5-5\T9_3

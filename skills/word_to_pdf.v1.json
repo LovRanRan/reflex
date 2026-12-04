@@ -1,0 +1,376 @@
+{
+  "skill_id": "word_to_pdf",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "WINWORD.EXE"
+  },
+  "params": {
+    "doc": "str",
+    "pdf": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "D:/Reflex/runs/sdk_home/runs/learn_20261204-013505_word_to_pdf/cold_1/record.jsonl",
+  "dropped_seq": [
+    30
+  ],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "WINWORD.EXE",
+      "src_seq": [
+        1,
+        3,
+        6
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "ListItem",
+            "label": "Open",
+            "path": [
+              {
+                "role": "Pane",
+                "label": "OutSpaceNavBar"
+              },
+              {
+                "role": "ListItem",
+                "label": "Open"
+              }
+            ],
+            "window_app": "WINWORD.EXE",
+            "window_title": "Word"
+          }
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "ListItem",
+        "label": "Open",
+        "path": [
+          {
+            "role": "Pane",
+            "label": "OutSpaceNavBar"
+          },
+          {
+            "role": "ListItem",
+            "label": "Open"
+          }
+        ],
+        "window_app": "WINWORD.EXE",
+        "window_title": "Word"
+      },
+      "src_seq": [
+        9
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "Browse",
+            "path": [
+              {
+                "role": "Pane",
+                "label": "Backstage view"
+              },
+              {
+                "role": "Pane",
+                "label": null
+              },
+              {
+                "role": "Button",
+                "label": "Browse"
+              }
+            ],
+            "window_app": "WINWORD.EXE",
+            "window_title": "Word"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "Browse",
+        "path": [
+          {
+            "role": "Pane",
+            "label": "Backstage view"
+          },
+          {
+            "role": "Pane",
+            "label": null
+          },
+          {
+            "role": "Button",
+            "label": "Browse"
+          }
+        ],
+        "window_app": "WINWORD.EXE",
+        "window_title": "Word"
+      },
+      "src_seq": [
+        12
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "File name:",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "File name:"
+              }
+            ],
+            "window_app": "WINWORD.EXE",
+            "window_title": "Open"
+          }
+        }
+      ],
+      "timeout_ms": 5000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "File name:",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "File name:"
+          }
+        ],
+        "window_app": "WINWORD.EXE",
+        "window_title": "Open"
+      },
+      "value": "{doc}",
+      "src_seq": [
+        14
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{doc}"
+          ]
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "WINWORD.EXE",
+      "window_title": "Open",
+      "src_seq": [
+        15
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [
+        {
+          "window_title_contains": "report.docx  -  Compatibility Mode - Word"
+        },
+        {
+          "window_gone": {
+            "title": "Open",
+            "app": "WINWORD.EXE"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "F12",
+      "window_app": "WINWORD.EXE",
+      "window_title": "report.docx  -  Compatibility Mode - Word",
+      "src_seq": [
+        18
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "ComboBox",
+            "label": "Save as type:",
+            "path": [
+              {
+                "role": "ComboBox",
+                "label": "Save as type:"
+              }
+            ],
+            "window_app": "WINWORD.EXE",
+            "window_title": "Save As"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "ComboBox",
+        "label": "Save as type:",
+        "path": [
+          {
+            "role": "ComboBox",
+            "label": "Save as type:"
+          }
+        ],
+        "window_app": "WINWORD.EXE",
+        "window_title": "Save As"
+      },
+      "value": "PDF (*.pdf)",
+      "combo": true,
+      "src_seq": [
+        21
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "PDF (*.pdf)"
+          ]
+        },
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "File name:",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "File name:"
+              }
+            ],
+            "window_app": "WINWORD.EXE",
+            "window_title": "Save As"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "File name:",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "File name:"
+          }
+        ],
+        "window_app": "WINWORD.EXE",
+        "window_title": "Save As"
+      },
+      "value": "{pdf}",
+      "src_seq": [
+        26
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{pdf}"
+          ]
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+a",
+      "window_app": "WINWORD.EXE",
+      "window_title": "Save As",
+      "src_seq": [
+        29
+      ],
+      "pre": [],
+      "post": [],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "WINWORD.EXE",
+      "window_title": "Save As",
+      "src_seq": [
+        32
+      ],
+      "pre": [],
+      "post": [
+        {
+          "file_updated": "{pdf}"
+        },
+        {
+          "window_gone": {
+            "title": "Save As",
+            "app": "WINWORD.EXE"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "task": "In Microsoft Word, open the document {doc} (File > Open > Browse, type the full path), then save it as a PDF file at {pdf} (type the full path as the file name).",
+  "check": [
+    {
+      "file_updated": "{pdf}"
+    }
+  ],
+  "cleaned": "auto"
+}

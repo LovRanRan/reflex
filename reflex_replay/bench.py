@@ -305,8 +305,9 @@ APP_TASKS = {  # template with {param} (learn() needs it), params, end-state che
            "params": lambda d: {"page": str(d / "page.html"), "pdf": str(d / "page.pdf")},
            "check": [{"file_updated": "{pdf}"}]},
     "T9": {"id": "word_to_pdf", "dir": "t9",
-           "task": "Open {doc} in Microsoft Word and save it as a PDF file at {pdf}.",
-           "params": lambda d: {"doc": str(d / "report.docx"), "pdf": str(d / "report.pdf")},
+           "task": "In Microsoft Word, open the document {doc} (File > Open > Browse, type the full path), "
+                   "then save it as a PDF file at {pdf} (type the full path as the file name).",
+           "params": lambda d: {"doc": str(d / "report.docx"), "pdf": str(d / "exported.pdf")},
            "check": [{"file_updated": "{pdf}"}]},
     "T10": {"id": "excel_add_row", "dir": "t10",
             "task": "Open {book} in Microsoft Excel. In the first empty row under the table, type {date} in "

@@ -225,8 +225,11 @@ class RecordingComputer(ScreenshotComputer):
         if combo:
             rec["combo_before"] = combo  # the previous click's combo box, after its list closed (D69)
         el = (rec.get("before") or {}).get("element") or {}
-        if name in CLICKS and el.get("role") == "ComboBox":
-            self._pending_combo = ((rec["before"].get("window") or {}).get("window_id"), el.get("label"), 2)
+        path = (rec.get("before") or {}).get("path") or []
+        combo_label = el.get("label") if el.get("role") == "ComboBox" else (
+            path[-2].get("label") if len(path) >= 2 and path[-2].get("role") == "ComboBox" else None)
+        if name in CLICKS and combo_label is not None:  # the box itself or its drop-down button (Word)
+            self._pending_combo = ((rec["before"].get("window") or {}).get("window_id"), combo_label, 2)
 
         try:
             result = super().execute(name, args)
@@ -236,6 +239,19 @@ class RecordingComputer(ScreenshotComputer):
             self._write(rec)
             raise
 
+        if name in CLICKS and el.get("role") == "CheckBox":
+            try:  # D78: the state the user left the box in (Win32 boxes answer BM_GETCHECK)
+                from types import SimpleNamespace
+
+                from .replay import Replayer
+
+                time.sleep(0.15)
+                wid = (rec["before"].get("window") or {}).get("window_id")
+                st = Replayer._check_state(SimpleNamespace(window_id=wid), el.get("label")) if wid else None
+                if st is not None:
+                    rec["after"] = {**(rec.get("after") or {}), "checked": st}
+            except Exception as e:
+                rec["capture_error"] = f"checked: {type(e).__name__}: {e}"
         if name == "type":
             t1 = time.perf_counter()
             try:

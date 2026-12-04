@@ -215,3 +215,11 @@ def test_resolve_exe_keeps_path_programs_and_absolute(tmp_path):
     f.write_text("")
     assert resolve_exe(str(f)) == str(f)
     assert resolve_exe("surely_not_a_program_123.exe") == "surely_not_a_program_123.exe"
+
+
+def test_toggle_click_skips_a_box_already_as_wanted_d78(monkeypatch):
+    monkeypatch.setattr("reflex_replay.replay.POLL_S", 0.0)
+    rp, clicks, e, w = _toggle_rp(1)
+    rp._check_state = lambda w_, l_: 0  # unchecked, and unchecked is what was recorded
+    rp._toggle_click(w, e, {"want_checked": 0})
+    assert clicks == []

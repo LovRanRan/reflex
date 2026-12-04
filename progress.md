@@ -66,11 +66,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | Field | Value |
 |---|---|
-| **Current Phase** | 验证期 ✅ → **简历版**（Go 2026-11-30；市场验证挪到用户版前） |
+| **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-03 · GitHub 仓库补齐：描述 + 10 个 topics；pyproject 加仓库链接 |
-| **Next Action** | ⑤ 发帖 + 问卷：草稿已写好（claude.ai 项目文档 `claude/reflex-launch-posts.md`）；先定渠道（建议 r/LocalLLaMA 换成 Show HN，另加 Claude Developers Discord）。待补：设计口头检查 |
+| **Last Activity** | 2026-12-03 · 开工用户版；试用信号门槛后移到 pip + MCP 之后；Roadmap 重排 |
+| **Next Action** | 用户版 ① SDK 接口设计：Haichuan 定 U1–U4（入口函数 / 无 bench 时的成功判定 / 技能目录 / 包名），再实现。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -111,16 +111,18 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ⑤ 5–10 任务 Benchmark + 分析脚本 — D48–D51；6 任务，热 30/30、合计 6.9×；`scripts/report.py` ✅ 2026-12-01
 - [x] ⑤ README（demo GIF + 数据表 + 架构图）— 英文；`docs/demo.gif`（T3 后台跑 + 用户同时打字）；数字全部对照 `REPORT.md` ✅ 2026-12-01
 - [x] ⑤ repo 转 Public — secret scan 通过；V0.1 §18 从全部历史移除；Apache-2.0 + LICENSE；https://github.com/LovRanRan/reflex ✅ 2026-12-01
-- [ ] ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua / browser-use Discord，附对比数据）+ 同学/前同事 3 题问卷（README 完成后）
-- [ ] ⑥ 可后推（用户版更需要）：技能存储与匹配（SQLite）· 副作用级别自动识别与安全检查 · 循环步骤 `for_each` · 定位补强（`uiautomation` AutomationId + 焦点，D13 方案 B）
+- [~] ⑤ 收集试用信号（搁置 2026-12-03，挪到用户版 ④）：发帖（r/ClaudeAI、r/LocalLLaMA、Cua / browser-use Discord，附对比数据）+ 同学/前同事 3 题问卷（README 完成后）
+- [~] ⑥ 拆进用户版（2026-12-03）：技能存储与匹配（SQLite）· 副作用级别自动识别与安全检查 · 循环步骤 `for_each` · 定位补强（`uiautomation` AutomationId + 焦点，D13 方案 B）
 
-### 3. 用户版（+6–8 周）
-- [ ] Python SDK 稳定接口 + `pip install`
-- [ ] MCP server（可接 Claude Code / Codex）
-- [ ] 未传参数时可选由 Claude 自动标注参数
+### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
+- [ ] ① pip 包 + 稳定 SDK 接口（录制 / 编译 / 清理 / 重放 / 回退不再绑 bench 任务）
+- [ ] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）
+- [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
+- [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
+- [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
 - [ ] 后台替代规则自动化：表外快捷键编译时由 Claude 映射为元素动作，重放验证后转正（D39 方案 B，DESIGN §11.2）
+- [ ] 未传参数时可选由 Claude 自动标注参数
 - [ ] 文档 + quickstart（首次跑通 ≤10 分钟）
-- [ ] 发布推广（Reddit / HN / Discord）
 - [ ] 首批外部用户 + 反馈记录
 
 ---
@@ -227,6 +229,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-03 | 开工用户版；试用信号门槛（≥2）从「用户版开工前」后移到「pip + MCP 完成后、继续投入前」；⑥ 拆进用户版，按需要拉入 | 能 pip 装、能接 Claude Code 后发帖更好试、反馈更有用；Haichuan：「按照你的意思，开工用户版」 | progress Roadmap |
 | 2026-12-01 | 公开前：改写 git 历史移除 V0.1 §18（保留全部提交）；许可证 Apache-2.0；文档「简历版」字样保留 | Haichuan：「都按照推荐」；保留提交记录可见真实迭代；Apache 2.0 含专利授权，与 Cua（MIT）兼容；「简历版」多处是 Haichuan 原话 | progress、LICENSE |
 
 ---
@@ -234,6 +237,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-03 (22:30) — 开工用户版 + Roadmap 重排
+- **做了什么**：发帖搁置；用户版顺序定为 pip + SDK → MCP → 副作用自动识别 → 收信号 → 按反馈补强；⑥ 拆进用户版。
+- **决策**：见 Decisions 2026-12-03。
+- **下一步**：① SDK 接口，Haichuan 定 U1–U4。
+- **谁写的**：Claude 提方案，Haichuan 拍板。
 
 ### 2026-12-03 (22:20) — 发帖草稿 + 问卷
 - **做了什么**：r/ClaudeAI、Show HN、Discord（Cua / Claude Developers）三份英文草稿 + 3 题中文问卷，存 claude.ai 项目文档 `claude/reflex-launch-posts.md`（不进 repo）。

@@ -31,6 +31,7 @@ def test_list_skills_reports_irreversible_and_foreground(tmp_path):
 
 
 def test_run_refuses_irreversible_until_allowed_d83(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     rx = M.Reflex(_skill(tmp_path, irreversible=True))
     ran = []
     from reflex_replay.sdk import RunResult
@@ -88,3 +89,14 @@ def test_failed_job_reports_error(tmp_path):
             break
         time.sleep(0.05)
     assert rx.get_job(job["job_id"])["status"] == "failed" and "no successful run" in rx.get_job(job["job_id"])["error"]
+
+
+def test_run_without_key_turns_fallback_off(tmp_path, monkeypatch):
+    from reflex_replay.sdk import RunResult
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    seen = []
+    monkeypatch.setattr(M.sdk, "run", lambda *a, **k: seen.append(k) or RunResult("wipe", 1, True, 1.0, 3, 3))
+    r = M.Reflex(_skill(tmp_path)).run_skill("wipe", {"path": "x"})
+    assert seen[0]["fallback"] is False and "ANTHROPIC_API_KEY" in r["note"]

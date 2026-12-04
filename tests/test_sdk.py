@@ -236,3 +236,11 @@ def test_path_param_folder_and_name_d79(tmp_path):
     assert _sub("D:\\x\\t10\\sales.xlsx", order, set()) == "{book}"  # the whole value still wins
     p = {"book": "E:\\other\\q4.xlsx"}
     assert substitute(["{book:dir}", "{book:name}", "{book}"], p) == ["E:\\other", "q4.xlsx", "E:\\other\\q4.xlsx"]
+
+
+def test_learn_without_api_key_fails_before_the_desktop(tmp_path, monkeypatch):
+    monkeypatch.setenv("REFLEX_HOME", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    with pytest.raises(sdk.LearnError, match="ANTHROPIC_API_KEY"):
+        sdk.learn("x_task", "type {t}", {"t": "a"})

@@ -68,9 +68,9 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 |---|---|
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
-| **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · D85：技能存示例参数，list_skills 返回；T1–T6 补任务描述 + check + 示例参数，T7–T10 补示例参数；README 加 MCP 接入 |
-| **Next Action** | 经 MCP 实测 learn_skill（后台任务，5–10 分钟，约 $0.3，需双手离开）；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Blocker** | 桌面 app 启动的 reflex-mcp 没有 ANTHROPIC_API_KEY → learn_skill 无法冷启动；需 Haichuan 设用户级环境变量并重启 app |
+| **Last Activity** | 2026-12-04 · 经 MCP 首测 learn_skill 失败：app 进程无 API key（3 次冷启动 0 s 报认证错误）；learn 改为先查 key、失败原因带进结果，run_skill 无 key 时关回退 |
+| **Next Action** | Haichuan 设 `ANTHROPIC_API_KEY`（用户级）并重启 app → 重测 learn_skill（notepad_append_line，workdir `sandbox/mcp_learn`）；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -263,6 +263,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (03:25) — 经 MCP 首测 learn_skill：缺 API key
+- **做了什么**：在桌面 app 对话里调 `learn_skill`（notepad_append_line，workdir `sandbox/mcp_learn`）→ job 6.5 s 失败，3 次冷启动 0 s / 0 调用；`scripts/show_run.py` 看 summary：认证错误——桌面 app 启动的进程没有 `ANTHROPIC_API_KEY`（key 只在 VS Code 终端里）。改：`learn()` 在碰桌面前先查 key（`sdk.has_api_key` / `NO_KEY` 说明怎么设）；冷启动 error 原因写进 notes；`run_skill` 无 key 时自动关回退并注明。
+- **验证**：离线 101/101。
+- **下一步**：Haichuan 设用户级环境变量、重启 app，重测。
+- **谁写的**：Claude。
 
 ### 2026-12-04 (03:20) — 技能描述与示例参数（D85）；README MCP
 - **做了什么**：`learn()` 把参数值存为 `example_params`，`list_skills` 返回；`scripts/backfill_skill_meta.py` 给 T1–T6 补任务描述、check（= bench 终态检查）、示例参数，给 T7–T10 补示例参数；README 加「Use it from Claude (MCP)」（Claude Code / 桌面 app 配置、工具说明）。

@@ -150,10 +150,13 @@ class Reflex:
         refusal = gate(sk, allow_irreversible)
         if refusal:
             return refusal
+        note = None
+        if fallback and not sdk.has_api_key():  # a mismatch would crash the repair: plain replay instead
+            fallback, note = False, "fallback off: " + sdk.NO_KEY
         with self.desk.use(f"run_skill {skill_id}"), contextlib.redirect_stdout(sys.stderr):
             r = sdk.run(skill_id, params or {}, fallback=fallback, model=self.model, confirm="auto",
                         skills_dir=self.skills_dir, max_fallback_usd=MAX_FALLBACK_USD)
-        return {"ran": True, **jsonable(asdict(r))}
+        return {"ran": True, **jsonable(asdict(r)), **({"note": note} if note else {})}
 
     def learn_skill(self, skill_id: str, task: str, params: dict[str, str] | None = None,
                     check: list[dict[str, Any]] | None = None, workdir: str | None = None) -> dict[str, Any]:

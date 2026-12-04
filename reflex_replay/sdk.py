@@ -15,6 +15,7 @@ Skills live in ~/.reflex/skills (D54). Windows only.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import asdict, dataclass, field
@@ -30,6 +31,14 @@ _ID = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
 
 class LearnError(Exception):
     pass
+
+
+NO_KEY = ("no Anthropic API key in this process's environment. Set ANTHROPIC_API_KEY for the process that "
+          "runs Reflex - for the Claude desktop app (MCP) a user environment variable, then restart the app")
+
+
+def has_api_key() -> bool:
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
 
 
 @dataclass
@@ -101,6 +110,8 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 
     if not _ID.match(skill_id):
         raise LearnError("skill_id: lowercase letters, digits and _ (max 64), e.g. 'save_invoice'")
+    if client is None and not records and not has_api_key():
+        raise LearnError(NO_KEY)  # fail before touching the desktop (cold runs died at 0 s, MCP test)
     params = {k: str(v) for k, v in (params or {}).items()}
     missing = [k for k in params if "{" + k + "}" not in task]
     if missing:
@@ -172,6 +183,8 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
                 except (CheckError, ValueError) as e:
                     res.notes.append(f"check proposal failed: {e}")
             ok = passes(rp, check, params) if check else s.status == "done"
+            if s.status == "error":
+                res.notes.append(f"cold run {i} error: {s.final_text[:300]}")
             res.runs.append({"run": i, "ok": ok, "agent_status": s.status, "elapsed_s": round(s.elapsed_s, 1),
                              "model_calls": s.model_calls, "cost_usd": round(s.cost_usd, 4),
                              "record": str(run_dir / "record.jsonl")})

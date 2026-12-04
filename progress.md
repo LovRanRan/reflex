@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 验证期 ✅ → **简历版**（Go 2026-11-30；市场验证挪到用户版前） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-01 · repo 已转 Public（README + demo GIF + LICENSE；GitHub 识别为 Apache-2.0） |
-| **Next Action** | ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua Discord）+ 3 题问卷。可选：repo 描述 / topics。待补：设计口头检查 |
+| **Last Activity** | 2026-12-03 · GitHub 仓库补齐：描述 + 10 个 topics；pyproject 加仓库链接 |
+| **Next Action** | ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua Discord）+ 3 题问卷。待补：设计口头检查 |
 
 ---
 
@@ -234,6 +234,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-03 (22:15) — GitHub 仓库补齐
+- **做了什么**：`gh repo edit` 设描述（一句话 + 6.9×）和 10 个 topics（computer-use、ai-agents、llm-agents、desktop-automation、windows-automation、ui-automation、rpa、claude、anthropic、python）；一次性脚本跑完移到 `runs/`。`pyproject.toml` 加 `[project.urls]`。
+- **验证**：`gh repo view` 显示描述、topics、PUBLIC、apache-2.0。
+- **决策**：Haichuan「先把仓库补齐」。
+- **下一步**：发帖 + 问卷。
+- **谁写的**：Claude。
 
 ### 2026-12-01 (08:45) — repo 转 Public
 - **做了什么**：`gh repo edit --visibility public`（一次性脚本，跑完移到 `runs/`）。

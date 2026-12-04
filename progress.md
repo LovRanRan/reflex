@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · 经 MCP 学会新技能 notepad_append_line（4 分钟 $0.15，7 步 3/3），重放发现把文件整个覆盖 → D88 修编译；再发现新行接在行尾 → D89 `file_last_line`；runner 加固 |
-| **Next Action** | 重启桌面 app 让 reflex-mcp 加载 D88 / D89；② 剩 PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-04 · 重启 app 后经 MCP 复核：list_skills 11 个（含经 MCP 学会的 notepad_append_line，均带描述 + 示例参数）；notepad_append_line 重放 5.05 s，原内容保留、新行正确 |
+| **Next Action** | ② 剩 PyPI 发布（需 Haichuan 的 PyPI 账号 + 自己输入 token）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -266,6 +266,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (04:20) — 重启后经 MCP 复核
+- **验证**：reflex-mcp 04:13 启动（新代码）；list_skills 11 个，全部带 task / example_params；notepad_append_line 经 MCP 重放（文件末尾有换行时）5.05 s、0 调用，todo.txt = 原两行 + 新一行。
+- **下一步**：PyPI。
+- **谁写的**：Claude；Haichuan 重启 app。
 
 ### 2026-12-04 (04:15) — 经 MCP 学会新技能；D88 / D89
 - **做了什么**：重启 app 后经 MCP 调 `learn_skill`（notepad_append_line，workdir `sandbox/mcp_learn`）→ 4 分钟、$0.148，3 次冷启动全过，7 步 3/3。经 MCP 用新内容重放 4.73 s 通过，但 todo.txt 只剩新的一行：Ctrl+End 后打字被编成 `set_value`（整体替换），判定只查「包含」没发现 → D88。`scripts/learn_from_records.py`（任意技能用已有录制重学）按新规则重学 8 步 3/3（保留 Ctrl+End，判定加 `file_ends_with` + 原内容保留）；`scripts/run_skill.py` 重放：原内容保留，但新行接在上一行末尾（学习后文件末尾没有换行）→ D89 `file_last_line`，并把这一局限写进 README。期间 runner 被半截写入的任务文件弄崩 → 加固（os.replace、单任务异常不退出、读前等 0.3 s）；学习脚本加 faulthandler（每 90 s 打印调用栈，便于查卡住）。

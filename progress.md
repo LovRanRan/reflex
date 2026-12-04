@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · `reflex-mcp` 登记进 Claude 桌面 app（商店版配置，原无配置文件）；待重启 app 后在对话里实测 |
-| **Next Action** | Haichuan 重启 Claude 桌面 app → 新对话里实测 list_skills / run_skill（T8 Edge）/ 不可逆确认（T3）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-04 · MCP 在 Claude 桌面 app 对话里实测通过：list_skills 10 个；run_skill edge_print_pdf（新文件名）7.4 s / 0 调用；calc_to_notepad 先被拦、确认后 5.1 s 得 9 |
+| **Next Action** | ② 剩余：经 MCP 实测 learn_skill（后台任务）；T1–T6 技能补任务描述（list_skills 里为空）；README 加 MCP 用法；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -116,7 +116,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
 - [x] ① pip 包 + 稳定 SDK 接口 — D52–D81；`pip install -e .` 可用（PyPI 发布并入 ②）；验收：T7–T10 由 SDK 在 4 个新应用做成，Benchmark 10 任务热 50/50、7.0× ✅ 2026-12-04
-- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅
+- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；待：learn_skill 实测、PyPI
 - [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
 - [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
@@ -131,6 +131,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 任务 | 模式 | 次数 | 成功 | 平均耗时 | 模型调用 | 成本 | 备注 |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-04 | MCP（Claude 桌面 app 对话） | list / run / 不可逆确认 | 3 | 3/3 | edge_print_pdf 7.43 s；calc_to_notepad 5.07 s | 0 | $0 | edge 用新 pdf 名 test.pdf（参数化生效）；calc 不带开关被拒（`needs_confirmation`），确认后执行，result2.txt = 9 |
 | 2026-12-04 | T1–T10 | **warm · 正式（10 任务，当前代码）** | 5 ×10 | 50/50 | 3.42 / 7.95 / 5.00 / 2.10 / 4.60 / 4.50 / 10.18 / 7.17 / 10.95 / 6.36 s | 0 | $0 | 合计 434.1 → 62.2 s（7.0×）；T1–T6 比 12-01 慢约 2%（27.57 vs 27.14 s）。CSV `20261204-023659_replay_warm.csv` |
 | 2026-12-04 | T1–T10 | 回归（D81 前） | 5 ×10 | 46/50 | — | 0 | $0 | T2 1/5（临时菜单宿主窗口挡住 folder_open）；另一轮 T9 0/5（学到 1 s 启动超时 + 被强杀的 Word 重开文档）。CSV `20261204-021521`、`20261204-022700` |
 | 2026-12-04 | T10 | **warm（SDK learn）** | 5 | 5/5 | 6.09 s | 0 | $0 | 8 步。CSV `20261204-021049_replay_warm.csv` |
@@ -261,6 +262,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (03:15) — MCP 在 Claude 桌面 app 里实测通过
+- **做了什么**：设置里显示「No servers added」→ 查出商店版 18.x 实际读 `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json`（之前写的 Packages\…\Roaming 副本不被读取）；app 运行时会改写该文件 → `register_desktop_mcp.py --wait-exit` 等 app 退出后再改（已备份 `.bak-20261204-031308`）。重启后 `reflex` 状态 announced，4 个工具经桌面 app 转到本对话。
+- **验证**：list_skills 10 个（不可逆步标出 calc_to_notepad / notepad_save）；run_skill edge_print_pdf（page → test.pdf）7.43 s、0 调用、%PDF；calc_to_notepad 不带开关被拒，Haichuan 确认后带 `allow_irreversible=true` 执行，5.07 s，result2.txt = 9。
+- **发现**：T1–T6 技能是 SDK 之前编译的，没有 `task` 描述和 `check`，list_skills 里 task 为空，Claude 只能靠技能名猜用途。
+- **下一步**：learn_skill 实测；补描述；README。
+- **谁写的**：Claude；Haichuan 重启 app、确认不可逆步。
 
 ### 2026-12-04 (03:10) — 接入 Claude 桌面 app
 - **做了什么**：本机没有 Claude Code CLI；Haichuan 选接 Claude 桌面 app。`scripts/register_desktop_mcp.py`（先预演、备份，只加 `mcpServers.reflex`）：商店版配置在 `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\`，原先无配置文件；写入 `reflex-mcp.exe --skills-dir D:\Reflex\skills`。

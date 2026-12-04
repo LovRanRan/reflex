@@ -1,0 +1,51 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,focus_back,run_dir
+T1,,1,1,warm,notepad_save,2,0,1,ok,1,,,3.386,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T1_1\run1
+T2,,1,1,warm,explorer_rename_move,2,0,1,ok,1,,,7.506,0,0,,0,0,0,0.0,,,1,,0,6,runs\replay_20261204-021521\T2_1\run1
+T3,"123,456,7",1,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.792,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T3_1\run1
+T4,,1,1,warm,notepad_replace,1,0,1,ok,1,,,1.967,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T4_1\run1
+T5,,1,1,warm,explorer_new_folder_move,1,0,1,ok,1,,,4.387,0,0,,0,0,0,0.0,,,1,,0,3,runs\replay_20261204-021521\T5_1\run1
+T6,,1,1,warm,explorer_readonly,1,0,1,ok,1,,,4.331,0,0,,0,0,0,0.0,,,1,,0,4,runs\replay_20261204-021521\T6_1\run1
+T7,,1,1,warm,paint_resize,1,0,1,ok,1,,,10.065,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T7_1\run1
+T8,,1,1,warm,edge_print_pdf,1,0,1,ok,1,,,6.8,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T8_1\run1
+T9,,1,1,warm,word_to_pdf,1,0,0,exported.pdf missing,0,0,"post: not met within 1s: [{""exists"": {""role"": ""ListItem"", ""label"": ""Open"", ""path"": [{""role"": ""Pane"", ""label"": ""OutSpaceNavBar""}, {""role"": ""ListItem"", ""label"": ""Open""}], ""window_app"": ""WINWORD.EXE"", ""w",2.841,0,0,,0,0,0,0.0,,,1,,0,0,runs\replay_20261204-021521\T9_1\run1
+T10,,1,1,warm,excel_add_row,1,0,1,ok,1,,,6.038,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T10_1\run1
+T1,,2,1,warm,notepad_save,2,0,1,ok,1,,,3.3,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T1_2\run1
+T2,,2,1,warm,explorer_rename_move,2,0,1,ok,1,,,7.292,0,0,,0,0,0,0.0,,,1,,0,5,runs\replay_20261204-021521\T2_2\run1
+T3,"123,456,7",2,1,warm,calc_to_notepad,3,0,1,ok,1,,,4.847,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T3_2\run1
+T4,,2,1,warm,notepad_replace,1,0,1,ok,1,,,1.976,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T4_2\run1
+T5,,2,1,warm,explorer_new_folder_move,1,0,1,ok,1,,,4.192,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T5_2\run1
+T6,,2,1,warm,explorer_readonly,1,0,1,ok,1,,,4.272,0,0,,0,0,0,0.0,,,1,,0,3,runs\replay_20261204-021521\T6_2\run1
+T7,,2,1,warm,paint_resize,1,0,1,ok,1,,,10.024,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T7_2\run1
+T8,,2,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.017,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T8_2\run1
+T9,,2,1,warm,word_to_pdf,1,0,0,exported.pdf missing,0,0,"post: not met within 1s: [{""exists"": {""role"": ""ListItem"", ""label"": ""Open"", ""path"": [{""role"": ""Pane"", ""label"": ""OutSpaceNavBar""}, {""role"": ""ListItem"", ""label"": ""Open""}], ""window_app"": ""WINWORD.EXE"", ""w",2.754,0,0,,0,0,0,0.0,,,1,,0,0,runs\replay_20261204-021521\T9_2\run1
+T10,,2,1,warm,excel_add_row,1,0,1,ok,1,,,6.161,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T10_2\run1
+T1,,3,1,warm,notepad_save,2,0,1,ok,1,,,3.404,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T1_3\run1
+T2,,3,1,warm,explorer_rename_move,2,0,1,ok,1,,,7.373,0,0,,0,0,0,0.0,,,1,,0,5,runs\replay_20261204-021521\T2_3\run1
+T3,"123,456,7",3,1,warm,calc_to_notepad,3,0,1,ok,1,,,5.012,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T3_3\run1
+T4,,3,1,warm,notepad_replace,1,0,1,ok,1,,,2.141,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T4_3\run1
+T5,,3,1,warm,explorer_new_folder_move,1,0,1,ok,1,,,4.763,0,0,,0,0,0,0.0,,,1,,0,3,runs\replay_20261204-021521\T5_3\run1
+T6,,3,1,warm,explorer_readonly,1,0,1,ok,1,,,4.463,0,0,,0,0,0,0.0,,,1,,0,4,runs\replay_20261204-021521\T6_3\run1
+T7,,3,1,warm,paint_resize,1,0,1,ok,1,,,10.232,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T7_3\run1
+T8,,3,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.172,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T8_3\run1
+T9,,3,1,warm,word_to_pdf,1,0,0,exported.pdf missing,0,0,"post: not met within 1s: [{""exists"": {""role"": ""ListItem"", ""label"": ""Open"", ""path"": [{""role"": ""Pane"", ""label"": ""OutSpaceNavBar""}, {""role"": ""ListItem"", ""label"": ""Open""}], ""window_app"": ""WINWORD.EXE"", ""w",2.971,0,0,,0,0,0,0.0,,,1,,0,0,runs\replay_20261204-021521\T9_3\run1
+T10,,3,1,warm,excel_add_row,1,0,1,ok,1,,,6.409,3,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T10_3\run1
+T1,,4,1,warm,notepad_save,2,0,1,ok,1,,,3.537,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T1_4\run1
+T2,,4,1,warm,explorer_rename_move,2,0,1,ok,1,,,8.03,0,0,,0,0,0,0.0,,,1,,0,5,runs\replay_20261204-021521\T2_4\run1
+T3,"123,456,7",4,1,warm,calc_to_notepad,3,0,1,ok,0,12,FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'D:\\Reflex\\sandbox\\result.txt',4.939,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T3_4\run1
+T4,,4,1,warm,notepad_replace,1,0,1,ok,1,,,2.162,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T4_4\run1
+T5,,4,1,warm,explorer_new_folder_move,1,0,1,ok,1,,,4.651,0,0,,0,0,0,0.0,,,1,,0,3,runs\replay_20261204-021521\T5_4\run1
+T6,,4,1,warm,explorer_readonly,1,0,1,ok,1,,,4.425,0,0,,0,0,0,0.0,,,1,,0,3,runs\replay_20261204-021521\T6_4\run1
+T7,,4,1,warm,paint_resize,1,0,1,ok,1,,,10.365,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T7_4\run1
+T8,,4,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.091,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T8_4\run1
+T9,,4,1,warm,word_to_pdf,1,0,0,exported.pdf missing,0,0,"post: not met within 1s: [{""exists"": {""role"": ""ListItem"", ""label"": ""Open"", ""path"": [{""role"": ""Pane"", ""label"": ""OutSpaceNavBar""}, {""role"": ""ListItem"", ""label"": ""Open""}], ""window_app"": ""WINWORD.EXE"", ""w",2.93,0,0,,0,0,0,0.0,,,1,,0,0,runs\replay_20261204-021521\T9_4\run1
+T10,,4,1,warm,excel_add_row,1,0,1,ok,1,,,6.645,3,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T10_4\run1
+T1,,5,1,warm,notepad_save,2,0,1,ok,1,,,3.492,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T1_5\run1
+T2,,5,1,warm,explorer_rename_move,2,0,1,ok,1,,,8.127,0,0,,0,0,0,0.0,,,1,,0,6,runs\replay_20261204-021521\T2_5\run1
+T3,"123,456,7",5,1,warm,calc_to_notepad,3,0,1,ok,1,,,5.174,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T3_5\run1
+T4,,5,1,warm,notepad_replace,1,0,1,ok,1,,,2.128,0,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T4_5\run1
+T5,,5,1,warm,explorer_new_folder_move,1,0,1,ok,1,,,4.371,0,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T5_5\run1
+T6,,5,1,warm,explorer_readonly,1,0,1,ok,1,,,4.618,0,0,,0,0,0,0.0,,,1,,0,4,runs\replay_20261204-021521\T6_5\run1
+T7,,5,1,warm,paint_resize,1,0,1,ok,1,,,10.39,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T7_5\run1
+T8,,5,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.051,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-021521\T8_5\run1
+T9,,5,1,warm,word_to_pdf,1,0,0,exported.pdf missing,0,0,"post: not met within 1s: [{""exists"": {""role"": ""ListItem"", ""label"": ""Open"", ""path"": [{""role"": ""Pane"", ""label"": ""OutSpaceNavBar""}, {""role"": ""ListItem"", ""label"": ""Open""}], ""window_app"": ""WINWORD.EXE"", ""w",2.996,0,0,,0,0,0,0.0,,,1,,0,0,runs\replay_20261204-021521\T9_5\run1
+T10,,5,1,warm,excel_add_row,1,0,1,ok,1,,,6.484,3,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-021521\T10_5\run1

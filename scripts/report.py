@@ -16,7 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "benchmarks" / "results"
 NAMES = {"T1": "Notepad: type + save as", "T2": "Explorer: rename 3 + move", "T3": "Calculator -> Notepad",
-         "T4": "Notepad: find & replace", "T5": "Explorer: new folder + move", "T6": "Explorer: set read-only"}
+         "T4": "Notepad: find & replace", "T5": "Explorer: new folder + move", "T6": "Explorer: set read-only",
+         "T7": "Paint: resize 50% + save as", "T8": "Edge: print page to PDF", "T9": "Word: save as PDF",
+         "T10": "Excel: add a row + save"}
 
 
 def rows(files: list[str], task: str | None = None, params: str | None = None) -> list[dict]:
@@ -63,7 +65,7 @@ def main() -> None:
     for p in m["robustness"]:
         rs = [r for f in p["files"] for r in rows([f]) if r["task"] in p["tasks"]]
         L.append(f"| {p['name']} | {', '.join(p['tasks'])} | {passed(rs)} | {p['note']} |")
-    L += ["", "## Skill building (no manual edits for T4-T6)", "", "| Task | Recorded → cleaned steps | Clean-up replays | Minutes |",
+    L += ["", "## Skill building (no manual edits for T4-T10; T7-T10 via the SDK's learn())", "", "| Task | Recorded → cleaned steps | Clean-up replays | Minutes |",
           "|---|---|---|---|"]
     for t, rep in m["clean_reports"].items():
         r = json.loads((ROOT / rep).read_text(encoding="utf-8"))

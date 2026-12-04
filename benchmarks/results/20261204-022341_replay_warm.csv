@@ -1,0 +1,16 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,focus_back,run_dir
+T8,,1,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.337,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T8_1\run1
+T9,,1,1,warm,word_to_pdf,1,0,0,exported.pdf missing,0,0,"post: not met within 10s: [{""exists"": {""role"": ""ListItem"", ""label"": ""Open"", ""path"": [{""role"": ""Pane"", ""label"": ""OutSpaceNavBar""}, {""role"": ""ListItem"", ""label"": ""Open""}], ""window_app"": ""WINWORD.EXE"", """,11.899,0,0,,0,0,0,0.0,,,1,,0,0,runs\replay_20261204-022341\T9_1\run1
+T10,,1,1,warm,excel_add_row,1,0,1,ok,1,,,6.177,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T10_1\run1
+T8,,2,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.039,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T8_2\run1
+T9,,2,1,warm,word_to_pdf,1,0,1,ok,1,,,10.993,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T9_2\run1
+T10,,2,1,warm,excel_add_row,1,0,1,ok,1,,,6.389,3,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-022341\T10_2\run1
+T8,,3,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.114,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T8_3\run1
+T9,,3,1,warm,word_to_pdf,1,0,1,ok,1,,,10.956,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T9_3\run1
+T10,,3,1,warm,excel_add_row,1,0,1,ok,1,,,6.345,3,0,,0,0,0,0.0,,,1,,0,2,runs\replay_20261204-022341\T10_3\run1
+T8,,4,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.034,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T8_4\run1
+T9,,4,1,warm,word_to_pdf,1,0,1,ok,1,,,10.826,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T9_4\run1
+T10,,4,1,warm,excel_add_row,1,0,1,ok,1,,,6.265,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T10_4\run1
+T8,,5,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.022,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T8_5\run1
+T9,,5,1,warm,word_to_pdf,1,0,1,ok,1,,,10.924,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T9_5\run1
+T10,,5,1,warm,excel_add_row,1,0,1,ok,1,,,6.351,3,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-022341\T10_5\run1

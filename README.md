@@ -16,23 +16,29 @@ arrived. Other windows are blanked out in this recording.*
 
 ## Results
 
-6 Windows tasks, measured on one machine (Windows 11, i7-11800H). Cold = Claude Sonnet doing computer
-use from scratch (screenshots + mouse/keyboard). Warm = replaying the compiled skill.
+10 Windows tasks in 7 apps, measured on one machine (Windows 11, i7-11800H). Cold = Claude Sonnet doing
+computer use from scratch (screenshots + mouse/keyboard). Warm = replaying the compiled skill.
 
 ![Cold start vs warm replay per task](benchmarks/speed.png)
 
 | Task | Cold start | Warm replay | Speed-up | Model calls | Cost per run |
 |---|---|---|---|---|---|
-| T1 Notepad: type text, save as | 16.8 s | 3.36 s | 5.0× | 4.0 → 0 | $0.034 → $0 |
-| T2 Explorer: rename 3 files, move them | 47.6 s | 7.81 s | 6.1× | 8.0 → 0 | $0.066 → $0 |
-| T3 Calculator → Notepad | 56.4 s | 5.25 s | 10.7× | 9.3 → 0 | $0.066 → $0 |
-| T4 Notepad: find & replace, save | 16.2 s | 2.30 s | 7.0× | 4.7 → 0 | $0.037 → $0 |
-| T5 Explorer: new folder, move a file | 21.1 s | 4.23 s | 5.0× | 5.3 → 0 | $0.041 → $0 |
-| T6 Explorer: Properties → read-only | 30.1 s | 4.19 s | 7.2× | 7.3 → 0 | $0.051 → $0 |
-| **All six** | 188.2 s | 27.1 s | **6.9×** | | |
+| T1 Notepad: type text, save as | 16.8 s | 3.42 s | 4.9× | 4.0 → 0 | $0.034 → $0 |
+| T2 Explorer: rename 3 files, move them | 47.6 s | 7.95 s | 6.0× | 8.0 → 0 | $0.066 → $0 |
+| T3 Calculator → Notepad | 56.4 s | 5.00 s | 11.3× | 9.3 → 0 | $0.066 → $0 |
+| T4 Notepad: find & replace, save | 16.2 s | 2.10 s | 7.7× | 4.7 → 0 | $0.037 → $0 |
+| T5 Explorer: new folder, move a file | 21.1 s | 4.60 s | 4.6× | 5.3 → 0 | $0.041 → $0 |
+| T6 Explorer: Properties → read-only | 30.1 s | 4.50 s | 6.7× | 7.3 → 0 | $0.051 → $0 |
+| T7 Paint: resize 50 %, save as PNG | 64.7 s | 10.18 s | 6.4× | 11.7 → 0 | $0.073 → $0 |
+| T8 Edge: print a page to PDF | 49.2 s | 7.17 s | 6.9× | 7.3 → 0 | $0.053 → $0 |
+| T9 Word: save a document as PDF | 89.2 s | 10.95 s | 8.1× | 12.3 → 0 | $0.087 → $0 |
+| T10 Excel: add a row, save | 42.7 s | 6.36 s | 6.7× | 7.0 → 0 | $0.054 → $0 |
+| **All ten** | 434.1 s | 62.2 s | **7.0×** | | |
 
-Warm replays passed 30/30, with 0 foreground keyboard or mouse steps. Cold numbers are means of
-3 runs and warm numbers means of 5. Full report and the CSV behind every number:
+Warm replays passed 50/50 in one regression run of all ten skills. T1–T6 run fully in the background;
+T7–T10 keep 1–4 foreground keyboard steps (shortcuts with no background route yet). T7–T10 were made
+with the SDK's `learn()` on apps Reflex had not seen before, with no manual edits. Cold numbers are
+means of 3 runs and warm numbers means of 5. Full report and the CSV behind every number:
 [`benchmarks/REPORT.md`](benchmarks/REPORT.md).
 
 **Robustness** (warm replay under perturbation):
@@ -92,12 +98,36 @@ The model is used only to explore (cold runs) and to repair steps (fallback).
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # checks, .venv, deps incl. cua-driver (-Install: also Python/Git via winget)
 $env:ANTHROPIC_API_KEY = "<your key>"
 .\.venv\Scripts\Activate.ps1
+pip install -e .                               # the SDK: import reflex_replay (not on PyPI yet)
 python scripts\hello_driver.py                 # sanity check: Calculator 6 × 7 via UI Automation
-# close Notepad first; keep hands off during cold runs (they use the real mouse and keyboard)
+```
 
-python scripts\bench.py --model claude-sonnet-5-5 --tasks T4 --trials 3 --record --yes  # explore + record
+Your own task, from Python (keep hands off while it learns: cold runs use the real mouse and keyboard):
+
+```python
+import reflex_replay as rr
+
+rr.learn("save_note", "Open Notepad, type exactly: {text}\nThen save the file as {path}",
+         params={"text": "hello", "path": r"C:\work\note.txt"},
+         workdir=r"C:\work")          # restored before every clean-up trial
+rr.run("save_note", params={"text": "bye", "path": r"C:\work\bye.txt"}, confirm="auto")  # 0 model calls
+rr.list_skills()                      # skills live in ~/.reflex/skills
+```
+
+`learn()` runs Claude 3 times while recording, compiles the cleanest run, asks Claude once for an
+end-state check (or takes yours: `check=[{"file_updated": "{path}"}]`), removes junk steps by replaying,
+and saves a skill verified 3/3. A path param also covers its folder and file name, so "go to the folder,
+double-click the file" stays parametric. Tip: use param values that differ from the app's defaults
+(e.g. not the PDF name Word suggests), otherwise the run never types them and `learn()` refuses.
+
+The benchmark:
+
+```powershell
+# close Notepad / Paint / Word / Excel first
+python scripts\learn_bench.py --task T7        # T7-T10: make the skill with the SDK
+python scripts\bench.py --model claude-sonnet-5-5 --tasks T4 --trials 3 --record --yes  # T1-T6: explore + record
 python scripts\build_skill.py --task T4        # cleanest run -> auto clean-up -> compile -> verify 3/3
-python scripts\replay.py --tasks T4 --trials 5 # replay: 0 model calls
+python scripts\replay.py --tasks T1,T7 --trials 5   # replay: 0 model calls
 python scripts\replay.py --tasks T4 --trials 3 --perturb typing   # keep typing elsewhere meanwhile
 python scripts\replay.py --scenario rename --trials 3    # T1 with a renamed field -> 1-step repair
 python scripts\report.py                       # benchmarks/REPORT.md + speed.png
@@ -112,26 +142,29 @@ Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything
 | `reflex_replay/recorder.py` · `compiler.py` · `background.py` · `reads.py` | record → compile (incl. background routes, screen reads) |
 | `reflex_replay/cleaner.py` | automatic trace clean-up (replay-driven) |
 | `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | verified replay, adaptive timeouts, 1-step fallback, versions / candidates |
-| `reflex_replay/bench.py` · `perturb.py` | the 6 tasks, perturbations |
+| `reflex_replay/sdk.py` · `checks.py` · `env.py` · `home.py` | public API (`learn` / `run` / `list_skills`), end-state checks, resets between trials |
+| `reflex_replay/bench.py` · `perturb.py` | the 10 tasks, perturbations |
 | `skills/` | compiled skills (JSON, versioned) |
 | `benchmarks/` | CSVs, `manifest.json`, `REPORT.md`, chart |
-| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D51) and experiment, in Chinese |
+| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D81) and experiment, in Chinese |
 | `progress.md` | progress log with all experiments, including failed ones (Chinese) |
 
 ## Limitations
 
-- **Windows only, and tested on one machine.** UI languages other than this machine's were not tested (zh-CN Explorer, en-US Notepad / Calculator).
-- **The shortcut → UI-element table is hand-written** for Notepad, Explorer and Calculator. An unmapped shortcut falls back to the foreground keyboard. Planned: Claude maps unknown shortcuts once at compile time.
+- **Windows only, and tested on one machine.** UI languages other than this machine's were not tested (zh-CN Explorer / Edge, en-US Notepad / Calculator / Paint / Word / Excel).
+- **The shortcut → UI-element table is hand-written** for Notepad, Explorer and Calculator. Elsewhere an unmapped shortcut uses the foreground keyboard (T7–T10: 1–4 steps each). Planned: Claude maps unknown shortcuts once at compile time.
+- **App state a skill relies on is not reset by Reflex**: e.g. T9 assumes Word's "Open file after publishing" stays off (Word remembers it). `learn()` resets files in `workdir=` and closes the windows it opened; anything else is your `setup=`.
 - **Some system dialogs take focus** (T6's Properties). The focus guard hands focus back, but a few keystrokes can be lost.
-- **Not supported yet:** modifier clicks (Ctrl+click multi-select), loops over a variable number of items, automatic marking of irreversible steps.
-- **Not packaged yet:** no `pip install` and no MCP server; see the roadmap.
+- **Not supported yet:** modifier clicks (Ctrl+click multi-select), loops over a variable number of items, automatic marking of irreversible steps, check-box state in non-Win32 dialogs.
+- **Not on PyPI and no MCP server yet** (`pip install -e .` from this repo works).
 
 ## Roadmap
 
-- `pip install` SDK + MCP server, so Claude Code / Codex can call skills.
+- Publish `reflex-replay` to PyPI; MCP server so Claude Code / Codex can list and run skills.
+- Automatic side-effect levels and safety checks (needed before strangers compile skills for their own apps).
 - Compile-time mapping of unknown shortcuts by Claude (verified by replay before use).
 - UIA-native multi-select and AutomationId targets, to remove the remaining focus grabs.
-- Skill store + matching, `for_each` steps, automatic side-effect levels.
+- Skill store + matching, `for_each` steps.
 
 ## License
 

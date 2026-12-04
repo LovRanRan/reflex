@@ -1,0 +1,159 @@
+{
+  "task": "T8",
+  "via": "SDK learn() (clean-up from the recorded cold runs)",
+  "run_dir": "runs/learn_20261204-011915_edge_print_pdf",
+  "verified": true,
+  "trials": 8,
+  "minutes": 2.0,
+  "units_start": 5,
+  "steps_end": 5,
+  "drop": [],
+  "log": [
+    {
+      "phase": "minimise",
+      "unit": [
+        15
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        7
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        14,
+        15
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        10,
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        7,
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        10,
+        14,
+        15
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        7,
+        10,
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        10
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        7,
+        10,
+        14,
+        15
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        10,
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": true,
+      "why": "3/3 with 5 steps"
+    }
+  ]
+}

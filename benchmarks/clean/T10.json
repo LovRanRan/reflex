@@ -1,0 +1,260 @@
+{
+  "task": "T10",
+  "via": "SDK learn() (clean-up from the recorded cold runs)",
+  "run_dir": "runs/learn_20261204-020540_excel_add_row",
+  "verified": true,
+  "trials": 20,
+  "minutes": 4.5,
+  "units_start": 8,
+  "steps_end": 8,
+  "drop": [],
+  "log": [
+    {
+      "phase": "unblock",
+      "unit": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        8
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        11
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        12
+      ],
+      "dropped": false,
+      "why": "no progress"
+    },
+    {
+      "phase": "unblock",
+      "unit": [
+        13
+      ],
+      "dropped": true,
+      "why": "passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        16
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        15
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        11
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        8
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        14,
+        16
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        12,
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        11,
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        8,
+        11
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        1,
+        3,
+        4,
+        5,
+        8
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        12,
+        14,
+        16
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        11,
+        12,
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        8,
+        11,
+        12
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        1,
+        3,
+        4,
+        5,
+        8,
+        11
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        11,
+        12,
+        14,
+        16
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        8,
+        11,
+        12,
+        14
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        1,
+        3,
+        4,
+        5,
+        8,
+        11,
+        12
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": false,
+      "why": "0/3 with 6 steps"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": false,
+      "why": "0/3 with 7 steps"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": true,
+      "why": "3/3 with 8 steps"
+    }
+  ]
+}

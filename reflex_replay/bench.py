@@ -493,7 +493,7 @@ def close_test_apps() -> None:
     _empty_clipboard()
 
 
-GRACEFUL = ("msedge.exe",)
+GRACEFUL = ("msedge.exe", "WINWORD.EXE", "EXCEL.EXE", "mspaint.exe")  # D75: a killed Word reopens its last document
 
 
 def graceful_close(procs: tuple[str, ...], wait_s: float = 3.0) -> None:

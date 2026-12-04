@@ -39,7 +39,7 @@ if sys.platform == "win32":  # element frames are physical pixels; match them fo
 
 POLL_S = 0.1
 _PG_KEYS = {"return": "enter", "escape": "esc", "win": "win", "ctrl": "ctrl", "alt": "alt", "shift": "shift"}          # D5: poll every 100 ms (a snapshot itself takes ~0.1-0.4 s)
-SKIP_TITLES = {"", "program manager"}
+SKIP_TITLES = {"", "program manager", "主机弹出窗口", "host popup window"}  # D81: menu host windows come and go
 LAUNCH_IGNORE = {"textinputhost.exe", "searchhost.exe", "shellexperiencehost.exe",
                  "startmenuexperiencehost.exe", "lockapp.exe"}  # D61
 INVOKE_ROLES = {"Button", "MenuItem", "Hyperlink", "SplitButton"}  # D71: invoked, never a focus click
@@ -122,7 +122,16 @@ def _norm(v: str | None) -> str:
 def substitute(obj: Any, params: dict[str, str]) -> Any:
     """Replace {name} for declared params (and {$var} read at runtime, D37) everywhere in a step."""
     if isinstance(obj, str):
-        return re.sub(r"\{(\$?\w+)\}", lambda m: params.get(m.group(1), m.group(0)), obj)
+        def one(m: re.Match) -> str:
+            name, part = m.group(1), m.group(2)
+            if name not in params:
+                return m.group(0)
+            v = params[name]
+            if part:  # D79: {path:dir} / {path:name}
+                parts = re.split(r"[\\/]", v.rstrip("\\/"))
+                return parts[-1] if part == "name" else v.rstrip("\\/")[: -len(parts[-1]) - 1]
+            return v
+        return re.sub(r"\{(\$?\w+)(?::(dir|name))?\}", one, obj)
     if isinstance(obj, list):
         return [substitute(x, params) for x in obj]
     if isinstance(obj, dict):
@@ -291,8 +300,9 @@ class Replayer:
                            for w in self._app_windows(arg.get("app")))
         if kind == "folder_open":  # D17: an Explorer window titled after the folder is in front
             name = re.split(r"[\\/]", arg.rstrip("\\/"))[-1].lower()
-            wins = self._app_windows("explorer.exe")
-            return bool(wins) and (wins[0].title or "").lower().startswith(name)
+            # D81: any Explorer window named after the folder (not only the front one: a transient menu
+            # host window was 'in front' and failed T2 2 of 5)
+            return any((w.title or "").lower().startswith(name) for w in self._app_windows("explorer.exe"))
         if kind == "any_of":  # D44: either outcome passes (a dialog that only sometimes appears)
             return any(all(self._check(c, step_target) for c in group) for group in arg)
         if kind == "window_title_contains":
@@ -756,6 +766,10 @@ class Replayer:
                 rec: dict[str, Any] = {"step": k, "action": s["action"]}
                 lp, lq = (learned or {}).get(k, (None, None))
                 to_pre, to_post = lp or to, lq or to
+                if s["action"] == "launch":
+                    # D80: never learn a launch's wait down - start-up time varies far more than any
+                    # other step's (Word after Edge: splash first, 'Open' list > 1 s learned timeout)
+                    to_post = max(to_post, to)
                 if learned:
                     rec["to"] = [to_pre, to_post]
                 phase = "pre"

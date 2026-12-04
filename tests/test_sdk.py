@@ -223,3 +223,16 @@ def test_toggle_click_skips_a_box_already_as_wanted_d78(monkeypatch):
     rp._check_state = lambda w_, l_: 0  # unchecked, and unchecked is what was recorded
     rp._toggle_click(w, e, {"want_checked": 0})
     assert clicks == []
+
+
+def test_path_param_folder_and_name_d79(tmp_path):
+    from reflex_replay.compiler import _check_params, _sub
+    from reflex_replay.replay import substitute
+
+    order = _check_params({"book": "D:\\x\\t10\\sales.xlsx", "customer": "Contoso"})
+    used: set[str] = set()
+    assert _sub("D:\\x\\t10", order, used) == "{book:dir}"
+    assert _sub("sales.xlsx", order, used) == "{book:name}" and used == {"book"}
+    assert _sub("D:\\x\\t10\\sales.xlsx", order, set()) == "{book}"  # the whole value still wins
+    p = {"book": "E:\\other\\q4.xlsx"}
+    assert substitute(["{book:dir}", "{book:name}", "{book}"], p) == ["E:\\other", "q4.xlsx", "E:\\other\\q4.xlsx"]

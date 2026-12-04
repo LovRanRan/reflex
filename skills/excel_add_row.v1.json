@@ -1,0 +1,281 @@
+{
+  "skill_id": "excel_add_row",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "explorer.exe"
+  },
+  "params": {
+    "book": "str",
+    "date": "str",
+    "customer": "str",
+    "amount": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "D:/Reflex/runs/sdk_home/runs/learn_20261204-015514_excel_add_row/cold_3/record.jsonl",
+  "dropped_seq": [],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "explorer.exe",
+      "src_seq": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "args": [
+        "{book:dir}"
+      ],
+      "pre": [],
+      "post": [
+        {
+          "folder_open": "{book:dir}"
+        },
+        {
+          "exists": {
+            "role": "ListItem",
+            "label": "{book:name}",
+            "path": [
+              {
+                "role": "List",
+                "label": "HomeListView"
+              },
+              {
+                "role": "ListItem",
+                "label": "{book:name}"
+              }
+            ],
+            "window_app": "explorer.exe",
+            "window_title": "主文件夹 - 文件资源管理器"
+          }
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 2,
+      "button": "left",
+      "target": {
+        "role": "ListItem",
+        "label": "{book:name}",
+        "path": [
+          {
+            "role": "List",
+            "label": "HomeListView"
+          },
+          {
+            "role": "ListItem",
+            "label": "{book:name}"
+          }
+        ],
+        "window_app": "explorer.exe",
+        "window_title": "主文件夹 - 文件资源管理器"
+      },
+      "src_seq": [
+        8
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "ComboBox",
+            "label": "Name Box",
+            "path": [
+              {
+                "role": "ComboBox",
+                "label": "Name Box"
+              }
+            ],
+            "window_app": "EXCEL.EXE",
+            "window_title": "sales.xlsx - Excel"
+          }
+        }
+      ],
+      "timeout_ms": 5000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "ComboBox",
+        "label": "Name Box",
+        "path": [
+          {
+            "role": "ComboBox",
+            "label": "Name Box"
+          }
+        ],
+        "window_app": "EXCEL.EXE",
+        "window_title": "sales.xlsx - Excel"
+      },
+      "value": "A4",
+      "combo": true,
+      "src_seq": [
+        11
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "A4"
+          ]
+        },
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "Name Box",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "Name Box"
+              }
+            ],
+            "window_app": "EXCEL.EXE",
+            "window_title": "sales.xlsx - Excel"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "Name Box",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "Name Box"
+          }
+        ],
+        "window_app": "EXCEL.EXE",
+        "window_title": "sales.xlsx - Excel"
+      },
+      "value": "A4",
+      "src_seq": [
+        12
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "A4"
+          ]
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "EXCEL.EXE",
+      "window_title": "sales.xlsx - Excel",
+      "src_seq": [
+        13
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "type_text",
+      "value": "{date}\t{customer}\t{amount}",
+      "window_app": "EXCEL.EXE",
+      "window_title": "sales.xlsx - Excel",
+      "src_seq": [
+        14
+      ],
+      "pre": [],
+      "post": [],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "EXCEL.EXE",
+      "window_title": "sales.xlsx - Excel",
+      "src_seq": [
+        15
+      ],
+      "pre": [],
+      "post": [],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+s",
+      "window_app": "EXCEL.EXE",
+      "window_title": "sales.xlsx - Excel",
+      "src_seq": [
+        16
+      ],
+      "pre": [],
+      "post": [
+        {
+          "file_updated": "{book}"
+        },
+        {
+          "file_contains": [
+            "{book}",
+            "{customer}"
+          ]
+        },
+        {
+          "file_contains": [
+            "{book}",
+            "{amount}"
+          ]
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "task": "Open {book} in Microsoft Excel. In the first empty row under the table, type {date} in column A, {customer} in column B and {amount} in column C. Then save the workbook (keep the .xlsx format).",
+  "check": [
+    {
+      "file_updated": "{book}"
+    },
+    {
+      "file_contains": [
+        "{book}",
+        "{customer}"
+      ]
+    },
+    {
+      "file_contains": [
+        "{book}",
+        "{amount}"
+      ]
+    }
+  ],
+  "cleaned": "auto"
+}

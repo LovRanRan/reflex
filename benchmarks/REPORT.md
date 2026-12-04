@@ -7,13 +7,17 @@
 
 | Task | Cold (s) | Calls | Cost | Warm (s) | Speed-up | Warm pass | Foreground steps |
 |---|---|---|---|---|---|---|---|
-| T1 Notepad: type + save as | 16.8 (3/3) | 4.0 | $0.034 | 3.36 | **5.0×** | 5/5 | 0 |
-| T2 Explorer: rename 3 + move | 47.6 (3/3) | 8.0 | $0.066 | 7.81 | **6.1×** | 5/5 | 0 |
-| T3 Calculator -> Notepad | 56.4 (3/3) | 9.3 | $0.066 | 5.25 | **10.7×** | 5/5 | 0 |
-| T4 Notepad: find & replace | 16.2 (3/3) | 4.7 | $0.037 | 2.30 | **7.0×** | 5/5 | 0 |
-| T5 Explorer: new folder + move | 21.1 (3/3) | 5.3 | $0.041 | 4.23 | **5.0×** | 5/5 | 0 |
-| T6 Explorer: set read-only | 30.1 (3/3) | 7.3 | $0.051 | 4.19 | **7.2×** | 5/5 | 0 |
-| **All 6** | 188.2 | | | 27.14 | **6.9×** | | |
+| T1 Notepad: type + save as | 16.8 (3/3) | 4.0 | $0.034 | 3.42 | **4.9×** | 5/5 | 0 |
+| T2 Explorer: rename 3 + move | 47.6 (3/3) | 8.0 | $0.066 | 7.95 | **6.0×** | 5/5 | 0 |
+| T3 Calculator -> Notepad | 56.4 (3/3) | 9.3 | $0.066 | 5.00 | **11.3×** | 5/5 | 0 |
+| T4 Notepad: find & replace | 16.2 (3/3) | 4.7 | $0.037 | 2.10 | **7.7×** | 5/5 | 0 |
+| T5 Explorer: new folder + move | 21.1 (3/3) | 5.3 | $0.041 | 4.60 | **4.6×** | 5/5 | 0 |
+| T6 Explorer: set read-only | 30.1 (3/3) | 7.3 | $0.051 | 4.50 | **6.7×** | 5/5 | 0 |
+| T7 Paint: resize 50% + save as | 64.7 (3/3) | 11.7 | $0.073 | 10.18 | **6.4×** | 5/5 | 4 |
+| T8 Edge: print page to PDF | 49.2 (3/3) | 7.3 | $0.053 | 7.17 | **6.9×** | 5/5 | 1 |
+| T9 Word: save as PDF | 89.2 (3/3) | 12.3 | $0.087 | 10.95 | **8.1×** | 5/5 | 3 |
+| T10 Excel: add a row + save | 42.7 (3/3) | 7.0 | $0.054 | 6.36 | **6.7×** | 5/5 | 3 |
+| **All 10** | 434.1 | | | 62.23 | **7.0×** | | |
 
 Cold: mean of 3 runs; warm: mean of 5. Cost of a warm replay: $0.
 
@@ -29,7 +33,7 @@ Cold: mean of 3 runs; warm: mean of 5. Cost of a warm replay: $0.
 | Mismatch: 'replace?' dialog appears (fallback -> optional step) | T1 | 9/9 | 1 model call ($0.02) to repair; repaired skill then passes with and without the dialog |
 | Mismatch: field renamed (fallback -> rebind) | T1 | 6/6 | 1 model call ($0.02) to repair, then 0 |
 
-## Skill building (no manual edits for T4-T6)
+## Skill building (no manual edits for T4-T10; T7-T10 via the SDK's learn())
 
 | Task | Recorded → cleaned steps | Clean-up replays | Minutes |
 |---|---|---|---|
@@ -39,11 +43,17 @@ Cold: mean of 3 runs; warm: mean of 5. Cost of a warm replay: $0.
 | T4 | 11 → 8 | 13 | 1.6 |
 | T5 | 10 → 9 | 34 | 4.5 |
 | T6 | 9 → 6 | 20 | 2.9 |
+| T7 | 15 → 11 | 28 | 5.8 |
+| T8 | 5 → 5 | 8 | 2.0 |
+| T9 | 10 → 10 | 21 | 5.7 |
+| T10 | 8 → 8 | 20 | 4.5 |
 
 ## Notes
 
-- Cold: T1-T3 baseline v3 (2026-11-30), T4-T6 (2026-12-01), same harness (Sonnet, screenshots + mouse/keyboard). In T4 cold runs 2-3 Notepad remembered the find text from run 1, so the T4 cold mean is optimistic and its speed-up conservative.
-- Warm: current skills (T1 v2, T2 v2, T3 v3, T4-T6 v1), fully background (no real keyboard / mouse), focus guard on. Apps left in the background respond slower on Windows 11: the same skills ran T1 2.99 s / T3 4.48 s when launched apps kept the foreground.
+- Cold: T1-T3 baseline v3 (2026-11-30), T4-T6 (2026-12-01), T7-T10 (2026-12-04), same harness (Sonnet, screenshots + mouse/keyboard). In T4 cold runs 2-3 Notepad remembered the find text from run 1, so the T4 cold mean is optimistic and its speed-up conservative.
+- Warm: one regression run of all 10 current skills with the current code (2026-12-04), 50/50. T1-T6 are fully background; T7-T10 keep some foreground keyboard steps (shortcuts with no background route in Paint, Edge, Word, Excel). T1-T6 here total 27.57 s vs 27.14 s in the 2026-12-01 run (about 2% slower: the waits added for T7-T10, e.g. for a new window after launch).
 - T4-T6 skills were built by the pipeline (record -> pick the cleanest run -> auto clean-up -> background compile -> verify 3/3) with no manual edits. Clean-up of T1-T3 matched the hand-cleaned versions (T1 identical, T2/T3 equivalent).
+- T7-T10 (four apps not used before) were built with the public SDK (`reflex_replay.learn`), no manual edits. Each app exposed gaps that were fixed in the compiler / replayer (D66-D81: Start-menu launches, invisible drop-down lists, a resize Paint applies after its dialog closes, msedge not on PATH, killed Edge/Word restoring old state, path params used as folder + file name). Their clean-up reused the recorded cold runs (0 model calls).
+- T9 relies on Word's 'Open file after publishing' being off (it was switched off in a recorded run and Word remembers it); T10's cold runs vary (30-158 s while learning) because Claude tried to stop Excel turning the date into a date value.
 - Found and fixed on the way: Notepad remembers find/replace text and the clipboard kept a cut file - replays passed without the steps that typed or cut. The cleaner now never drops a step that carries a param, and every trial starts with an empty clipboard.
-- Not tested: UI languages other than this machine's (zh-CN Explorer, en Notepad / Calculator).
+- Not tested: UI languages other than this machine's (zh-CN Explorer, en Notepad / Calculator / Paint / Word / Excel, zh-CN Edge).

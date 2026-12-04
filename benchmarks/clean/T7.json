@@ -1,0 +1,412 @@
+{
+  "task": "T7",
+  "via": "SDK learn() (clean-up from the recorded cold runs)",
+  "run_dir": "runs/learn_20261204-004144_paint_resize",
+  "verified": true,
+  "trials": 28,
+  "minutes": 5.8,
+  "units_start": 15,
+  "steps_end": 11,
+  "drop": [
+    37,
+    38,
+    39,
+    40,
+    41
+  ],
+  "log": [
+    {
+      "phase": "truncate",
+      "unit": [
+        37,
+        38,
+        40,
+        41
+      ],
+      "dropped": true,
+      "why": "task already done after step 10"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        39
+      ],
+      "dropped": true,
+      "why": "still passes"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        34
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        33
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        25
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        23
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        16
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        13
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        12
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "minimise",
+      "unit": [
+        1,
+        2,
+        4,
+        7
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        33,
+        34
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        28,
+        33
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        25,
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        23,
+        25
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        20,
+        23
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        16,
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        13,
+        16
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        12,
+        13
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        10,
+        12
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block2",
+      "unit": [
+        1,
+        2,
+        4,
+        7,
+        10
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        28,
+        33,
+        34
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        25,
+        28,
+        33
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        23,
+        25,
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        20,
+        23,
+        25
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        16,
+        20,
+        23
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        13,
+        16,
+        20
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        12,
+        13,
+        16
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        10,
+        12,
+        13
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block3",
+      "unit": [
+        1,
+        2,
+        4,
+        7,
+        10,
+        12
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        25,
+        28,
+        33,
+        34
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        23,
+        25,
+        28,
+        33
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        20,
+        23,
+        25,
+        28
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        16,
+        20,
+        23,
+        25
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        13,
+        16,
+        20,
+        23
+      ],
+      "dropped": false,
+      "why": "needed"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        12,
+        13,
+        16,
+        20
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        10,
+        12,
+        13,
+        16
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "block4",
+      "unit": [
+        1,
+        2,
+        4,
+        7,
+        10,
+        12,
+        13
+      ],
+      "dropped": false,
+      "why": "does not compile"
+    },
+    {
+      "phase": "verify",
+      "unit": null,
+      "dropped": true,
+      "why": "3/3 with 11 steps"
+    }
+  ]
+}

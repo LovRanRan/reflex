@@ -281,6 +281,9 @@ replay(skill, params, confirm):
 | D76 | （撤回）拉前台失败时 SwitchToThisWindow | — | 会切换虚拟桌面 |
 | D77 | 浏览器主窗口里「Ctrl+L / 点地址栏 + 输入 + 回车」→ `launch <浏览器> <url>`；D17 只对 Explorer 且文件夹路径 | Haichuan 发现 Chrome 被打开 | D17 曾把 Edge 地址栏编成 `launch explorer.exe page.html`，网页交给了默认浏览器 |
 | D78 | 复选框：录制时点完读勾选状态（BM_GETCHECK），编成 `want_checked`；重放先读，已是目标状态就不点，点后须等于目标 | 实跑 T9 | 应用会记住复选框状态，「点一下」可能变成相反状态；D69 同时扩到组合框的下拉按钮（Word 的「保存类型」） |
+| D79 | 路径参数同时代表其文件夹与文件名：编译时识别 `{p:dir}` / `{p:name}`（无冲突时），重放时算出 | 实跑 T10 | 「进文件夹 + 双击文件」很常见，原先整值替换认不出 |
+| D80 | 启动步的等待超时不随学习降到编译值（10 s）以下 | 回归 T9 | 启动时间波动远大于其他步；学到 1 s 后 Word 慢启动即失败 |
+| D81 | 「主机弹出窗口」/ Host Popup Window 排除在窗口列表外；`folder_open` 只要有以该文件夹命名的 Explorer 窗口即可 | 回归 T2 | 临时菜单宿主窗口「在最前」使 T2 2/5 失败，也会提前放行 D61 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -615,5 +618,7 @@ replay(skill, params, confirm):
 - T7：learn 3 轮（每轮都暴露问题 → D66–D72），第 3 轮由 `learn(records=)` 0 调用清理 15 → 11 步、3/3；热 5/5、9.6 s。
 - T8：清理先后卡在 D74 / D75 / D77 / 启动后等待，`learn(records=)` 0 调用 → 5 步 3/3；热 5/5 7.2 s，冷 49.2 s（6.8×）。T7 冷 64.7 s（6.7×）。
 - T9：首轮冷启动全没用上参数（默认名 = 参数、从最近文件打开）→ `learn()` 拒绝；改 pdf 名 + 提示输入路径后重录，10 步 3/3；热 5/5 11.3 s，冷 89.2 s（7.9×）。
+- T10：录制「进文件夹 + 双击文件」→ D79 后 8 步 3/3；热 6.1 s，冷 42.7 s。
+- 全量回归（D80 / D81 / 正常关闭扩展后）：T1–T10 ×5 = 50/50；合计冷 434.1 s → 热 62.2 s（7.0×），`benchmarks/REPORT.md`。
 - 做法：`scripts/learn_bench.py --task Tn` 调 `rr.learn()`（重置 = bench setup + 关测试应用），冷基线 `bench.py`，热 `replay.py`。
 

@@ -191,7 +191,18 @@ def _check_params(params: dict[str, str]) -> list[tuple[str, str]]:
     dup = {v for v in vals if vals.count(v) > 1}
     if dup:
         raise CompileError(f"params share a value {sorted(dup)} - ambiguous, record with distinct values")
-    return sorted(params.items(), key=lambda kv: -len(kv[1]))  # longest first
+    order = list(params.items())
+    # D79: a path param also stands for its folder and its file name (navigate to the folder, then
+    # double-click the file - T10). Added only when unambiguous: no clash with another value.
+    taken = set(vals)
+    for k, v in params.items():
+        if not re.search(r"[\\/]", v or ""):
+            continue
+        d, n = re.split(r"[\\/](?=[^\\/]*$)", v.rstrip("\\/"))[0], re.split(r"[\\/]", v.rstrip("\\/"))[-1]
+        for sub, val in (("dir", d), ("name", n)):
+            if val and len(val) > 2 and val not in taken:
+                order.append((f"{k}:{sub}", val)); taken.add(val)
+    return sorted(order, key=lambda kv: -len(kv[1]))  # longest first
 
 
 def _sub(s: str | None, order: list[tuple[str, str]], used: set[str]) -> str | None:
@@ -201,7 +212,7 @@ def _sub(s: str | None, order: list[tuple[str, str]], used: set[str]) -> str | N
     while i < len(s):  # single left-to-right pass so a replaced span is never re-replaced
         for name, val in order:
             if val and s.startswith(val, i):
-                out.append("{" + name + "}"); used.add(name); i += len(val)
+                out.append("{" + name + "}"); used.add(name.split(":")[0]); i += len(val)
                 break
         else:
             out.append("{" if s[i] == "{" else "}" if s[i] == "}" else s[i]); i += 1

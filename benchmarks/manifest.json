@@ -18,10 +18,22 @@
   ],
   "T6": [
    "20261201-073900_claude-sonnet-5-5_cold.csv"
+  ],
+  "T7": [
+   "20261204-005244_claude-sonnet-5-5_cold.csv"
+  ],
+  "T8": [
+   "20261204-012255_claude-sonnet-5-5_cold.csv"
+  ],
+  "T9": [
+   "20261204-014831_claude-sonnet-5-5_cold.csv"
+  ],
+  "T10": [
+   "20261204-021217_claude-sonnet-5-5_cold.csv"
   ]
  },
  "warm": [
-  "20261201-081435_replay_warm.csv"
+  "20261204-023659_replay_warm.csv"
  ],
  "robustness": [
   {
@@ -118,13 +130,19 @@
   "T3": "benchmarks/clean/T3.json",
   "T4": "benchmarks/clean/T4.json",
   "T5": "benchmarks/clean/T5.json",
-  "T6": "benchmarks/clean/T6.json"
+  "T6": "benchmarks/clean/T6.json",
+  "T7": "benchmarks/clean/T7.json",
+  "T8": "benchmarks/clean/T8.json",
+  "T9": "benchmarks/clean/T9.json",
+  "T10": "benchmarks/clean/T10.json"
  },
  "notes": [
-  "Cold: T1-T3 baseline v3 (2026-11-30), T4-T6 (2026-12-01), same harness (Sonnet, screenshots + mouse/keyboard). In T4 cold runs 2-3 Notepad remembered the find text from run 1, so the T4 cold mean is optimistic and its speed-up conservative.",
-  "Warm: current skills (T1 v2, T2 v2, T3 v3, T4-T6 v1), fully background (no real keyboard / mouse), focus guard on. Apps left in the background respond slower on Windows 11: the same skills ran T1 2.99 s / T3 4.48 s when launched apps kept the foreground.",
+  "Cold: T1-T3 baseline v3 (2026-11-30), T4-T6 (2026-12-01), T7-T10 (2026-12-04), same harness (Sonnet, screenshots + mouse/keyboard). In T4 cold runs 2-3 Notepad remembered the find text from run 1, so the T4 cold mean is optimistic and its speed-up conservative.",
+  "Warm: one regression run of all 10 current skills with the current code (2026-12-04), 50/50. T1-T6 are fully background; T7-T10 keep some foreground keyboard steps (shortcuts with no background route in Paint, Edge, Word, Excel). T1-T6 here total 27.57 s vs 27.14 s in the 2026-12-01 run (about 2% slower: the waits added for T7-T10, e.g. for a new window after launch).",
   "T4-T6 skills were built by the pipeline (record -> pick the cleanest run -> auto clean-up -> background compile -> verify 3/3) with no manual edits. Clean-up of T1-T3 matched the hand-cleaned versions (T1 identical, T2/T3 equivalent).",
+  "T7-T10 (four apps not used before) were built with the public SDK (`reflex_replay.learn`), no manual edits. Each app exposed gaps that were fixed in the compiler / replayer (D66-D81: Start-menu launches, invisible drop-down lists, a resize Paint applies after its dialog closes, msedge not on PATH, killed Edge/Word restoring old state, path params used as folder + file name). Their clean-up reused the recorded cold runs (0 model calls).",
+  "T9 relies on Word's 'Open file after publishing' being off (it was switched off in a recorded run and Word remembers it); T10's cold runs vary (30-158 s while learning) because Claude tried to stop Excel turning the date into a date value.",
   "Found and fixed on the way: Notepad remembers find/replace text and the clipboard kept a cut file - replays passed without the steps that typed or cut. The cleaner now never drops a step that carries a param, and every trial starts with an empty clipboard.",
-  "Not tested: UI languages other than this machine's (zh-CN Explorer, en Notepad / Calculator)."
+  "Not tested: UI languages other than this machine's (zh-CN Explorer, en Notepad / Calculator / Paint / Word / Excel, zh-CN Edge)."
  ]
 }

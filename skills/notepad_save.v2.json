@@ -250,5 +250,15 @@
     "runs": 0,
     "success": 0,
     "last_verified": null
+  },
+  "task": "Open Notepad, type {text} and save it as {path}.",
+  "check": [
+    {
+      "file_updated": "{path}"
+    }
+  ],
+  "example_params": {
+    "text": "Reflex benchmark T1\nThe quick brown fox jumps over the lazy dog.\nLine three: 2026",
+    "path": "D:\\Reflex\\sandbox\\note.txt"
   }
 }

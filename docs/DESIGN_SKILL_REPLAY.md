@@ -287,6 +287,7 @@ replay(skill, params, confirm):
 | D82 | MCP 工具：`list_skills` / `run_skill` / `learn_skill`（后台任务，返回 job_id）/ `get_job`；同一时间只允许一个占用桌面的任务 | 「都按推荐」 | 对话里能学新技能；learn 5–10 分钟，客户端会取消长调用 |
 | D83 | 不可逆步：`run_skill(allow_irreversible=false)` 默认不执行含不可逆步的技能，返回这些步；用户在对话里确认后带 `true` 重调 | 同上 | MCP 里没有控制台；所有客户端都支持；不依赖 elicitation |
 | D84 | 回退默认开，单次运行模型花费上限 $0.10，超出即停 | 同上 | 自动修复是卖点；上限防失控 |
+| D85 | 技能存 `example_params`（学习时的参数值），`list_skills` 返回；SDK 之前的 T1–T6 补 `task` / `check` / 示例参数 | 实测 MCP | 对话里 Claude 要知道每个技能做什么、参数怎么填 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 

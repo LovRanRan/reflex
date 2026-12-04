@@ -542,5 +542,17 @@
     "runs": 0,
     "success": 0,
     "last_verified": null
+  },
+  "task": "Compute ({a} + {b}) x {c} in Calculator, then save the result with Notepad as {path}.",
+  "check": [
+    {
+      "file_updated": "{path}"
+    }
+  ],
+  "example_params": {
+    "path": "D:\\Reflex\\sandbox\\result.txt",
+    "a": "123",
+    "b": "456",
+    "c": "7"
   }
 }

@@ -372,5 +372,9 @@
       "file_updated": "{pdf}"
     }
   ],
-  "cleaned": "auto"
+  "cleaned": "auto",
+  "example_params": {
+    "doc": "D:\\Reflex\\sandbox\\t9\\report.docx",
+    "pdf": "D:\\Reflex\\sandbox\\t9\\exported.pdf"
+  }
 }

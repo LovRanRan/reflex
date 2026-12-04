@@ -199,7 +199,8 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 
         def compile_fn(drop: frozenset[int]) -> dict[str, Any]:
             sk = compile_record(record, skill_id, params, set(drop), set(), check)[0]
-            sk.update(version=version, task=task, **({"check": check} if check else {}))
+            sk.update(version=version, task=task, example_params=dict(params),  # D85: shows how to fill them
+                      **({"check": check} if check else {}))
             return sk
 
         skill = compile_fn(frozenset())
@@ -323,5 +324,6 @@ def list_skills(skills_dir: str | Path | None = None) -> list[dict[str, Any]]:
     for sid in ids:
         sk, path, cand = store.load(sdir, sid)
         out.append({"id": sid, "version": sk["version"], "candidate": cand, "params": sorted(sk["params"]),
-                    "steps": len(sk["steps"]), "task": sk.get("task", ""), "path": str(path)})
+                    "example_params": sk.get("example_params", {}), "steps": len(sk["steps"]),
+                    "task": sk.get("task", ""), "path": str(path)})
     return out

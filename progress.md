@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · MCP 在 Claude 桌面 app 对话里实测通过：list_skills 10 个；run_skill edge_print_pdf（新文件名）7.4 s / 0 调用；calc_to_notepad 先被拦、确认后 5.1 s 得 9 |
-| **Next Action** | ② 剩余：经 MCP 实测 learn_skill（后台任务）；T1–T6 技能补任务描述（list_skills 里为空）；README 加 MCP 用法；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-04 · D85：技能存示例参数，list_skills 返回；T1–T6 补任务描述 + check + 示例参数，T7–T10 补示例参数；README 加 MCP 接入 |
+| **Next Action** | 经 MCP 实测 learn_skill（后台任务，5–10 分钟，约 $0.3，需双手离开）；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -243,6 +243,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-04 | 技能存学习时的示例参数（D85），`list_skills` 返回；T1–T6 补 `task` / `check` / 示例参数，T7–T10 补示例参数（步骤不变） | 对话里 Claude 只看到参数名，不知道填完整路径还是文件名；T1–T6 无描述 | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | MCP server（D82–D84）：工具 = `list_skills` / `run_skill` / `learn_skill`（后台任务，立即返回 job_id）/ `get_job`；`run_skill` 默认 `allow_irreversible=false`，有不可逆步就不执行、列出这些步，由 Claude 在对话里问用户后带开关重调；失配回退默认开、单次上限 $0.10 | Haichuan：都按推荐；learn 要 5–10 分钟，客户端会取消长调用（桌面版 stdio 约 60 s）；MCP 里不能用控制台 input() | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | 路径参数派生 `{p:dir}` / `{p:name}`（D79）；启动步超时不随学习降到编译值以下（D80）；菜单宿主「主机弹出窗口」排除在窗口列表外、`folder_open` 不再要求在最前（D81）；Word / Excel / 画图也先正常关闭（D75 扩展）；正式热数据改用一次 T1–T10 全量回归 | T10 录制先进文件夹再双击文件 → 参数未用；T9 在交替运行里被学到 1 s 的启动超时卡住、被强杀的 Word 自动重开上次文档；T2 被临时菜单窗口卡住 2/5 | DESIGN_SKILL_REPLAY §15 |
 | 2026-12-04 | T9：PDF 参数改为 `exported.pdf`（≠ Word 默认名），任务注明「文件 > 打开 > 浏览，输入完整路径」；D69 扩到组合框的下拉按钮；D78 复选框按录制后的勾选状态设置（已是目标状态则不点） | 首轮 3 次冷启动都没输入参数（默认名正好等于参数、从最近文件打开）→ `learn()` 拒绝编译（参数检查生效）；Word 记住「发布后打开文件」，盲点可能反而勾上 | DESIGN_SKILL_REPLAY §15 |
@@ -262,6 +263,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (03:20) — 技能描述与示例参数（D85）；README MCP
+- **做了什么**：`learn()` 把参数值存为 `example_params`，`list_skills` 返回；`scripts/backfill_skill_meta.py` 给 T1–T6 补任务描述、check（= bench 终态检查）、示例参数，给 T7–T10 补示例参数；README 加「Use it from Claude (MCP)」（Claude Code / 桌面 app 配置、工具说明）。
+- **验证**：离线 99/99；MCP 冒烟：list_skills 带描述与示例，run_skill T4（补 check 后）2.09 s 通过。
+- **注意**：桌面 app 里正在跑的 reflex-mcp 进程还是旧代码（看不到 example_params），重启 app 后才更新。
+- **下一步**：learn_skill 实测。
+- **谁写的**：Claude。
 
 ### 2026-12-04 (03:15) — MCP 在 Claude 桌面 app 里实测通过
 - **做了什么**：设置里显示「No servers added」→ 查出商店版 18.x 实际读 `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json`（之前写的 Packages\…\Roaming 副本不被读取）；app 运行时会改写该文件 → `register_desktop_mcp.py --wait-exit` 等 app 退出后再改（已备份 `.bak-20261204-031308`）。重启后 `reflex` 状态 announced，4 个工具经桌面 app 转到本对话。

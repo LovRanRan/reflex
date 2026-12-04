@@ -120,6 +120,30 @@ and saves a skill verified 3/3. A path param also covers its folder and file nam
 double-click the file" stays parametric. Tip: use param values that differ from the app's defaults
 (e.g. not the PDF name Word suggests), otherwise the run never types them and `learn()` refuses.
 
+### Use it from Claude (MCP)
+
+`reflex-mcp` exposes four tools over stdio: `list_skills`, `run_skill` (0 model calls; refuses skills with
+irreversible steps until the user confirms, then `allow_irreversible=true`; repairs one mismatched step
+for at most $0.10), `learn_skill` (a background job that drives the real mouse and keyboard for minutes)
+and `get_job`.
+
+```powershell
+pip install -e ".[mcp]"
+claude mcp add reflex -- D:\Reflex\.venv\Scripts\reflex-mcp.exe          # Claude Code
+```
+
+Claude desktop app: add this to `claude_desktop_config.json` while the app is closed, then start it
+(Settings → Desktop app → Extensions → Local MCP servers → *Edit config* opens the right file; the
+Microsoft Store build keeps it under `%LOCALAPPDATA%\Claude-Data\claude_*\`):
+
+```json
+{ "mcpServers": { "reflex": { "command": "D:\\Reflex\\.venv\\Scripts\\reflex-mcp.exe",
+                              "args": ["--skills-dir", "D:\\Reflex\\skills"] } } }
+```
+
+Then ask in a chat: *"Use Reflex to print D:\work\page.html to D:\work\out.pdf"*. Claude picks
+`edge_print_pdf` from `list_skills` (each skill lists its task and example params) and replays it.
+
 The benchmark:
 
 ```powershell
@@ -143,10 +167,11 @@ Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything
 | `reflex_replay/cleaner.py` | automatic trace clean-up (replay-driven) |
 | `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | verified replay, adaptive timeouts, 1-step fallback, versions / candidates |
 | `reflex_replay/sdk.py` · `checks.py` · `env.py` · `home.py` | public API (`learn` / `run` / `list_skills`), end-state checks, resets between trials |
+| `reflex_replay/mcp_server.py` | MCP server `reflex-mcp` (list / run / learn / job status) |
 | `reflex_replay/bench.py` · `perturb.py` | the 10 tasks, perturbations |
 | `skills/` | compiled skills (JSON, versioned) |
 | `benchmarks/` | CSVs, `manifest.json`, `REPORT.md`, chart |
-| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D81) and experiment, in Chinese |
+| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D85) and experiment, in Chinese |
 | `progress.md` | progress log with all experiments, including failed ones (Chinese) |
 
 ## Limitations
@@ -156,11 +181,11 @@ Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything
 - **App state a skill relies on is not reset by Reflex**: e.g. T9 assumes Word's "Open file after publishing" stays off (Word remembers it). `learn()` resets files in `workdir=` and closes the windows it opened; anything else is your `setup=`.
 - **Some system dialogs take focus** (T6's Properties). The focus guard hands focus back, but a few keystrokes can be lost.
 - **Not supported yet:** modifier clicks (Ctrl+click multi-select), loops over a variable number of items, automatic marking of irreversible steps, check-box state in non-Win32 dialogs.
-- **Not on PyPI and no MCP server yet** (`pip install -e .` from this repo works).
+- **Not on PyPI yet** (`pip install -e ".[mcp]"` from this repo works). The MCP server was tried with the Claude desktop app on Windows only.
 
 ## Roadmap
 
-- Publish `reflex-replay` to PyPI; MCP server so Claude Code / Codex can list and run skills.
+- Publish `reflex-replay` to PyPI.
 - Automatic side-effect levels and safety checks (needed before strangers compile skills for their own apps).
 - Compile-time mapping of unknown shortcuts by Claude (verified by replay before use).
 - UIA-native multi-select and AutomationId targets, to remove the remaining focus grabs.

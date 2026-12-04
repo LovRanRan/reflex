@@ -400,5 +400,16 @@
     "success": 0,
     "last_verified": null
   },
-  "cleaned": "auto"
+  "cleaned": "auto",
+  "task": "In the folder {dir}, create a new folder named {folder} with File Explorer and move {file} into it.",
+  "check": [
+    {
+      "file_exists": "{dir}\\{folder}\\{file}"
+    }
+  ],
+  "example_params": {
+    "dir": "D:\\Reflex\\sandbox\\t5",
+    "folder": "Archive 2026",
+    "file": "report.pdf"
+  }
 }

@@ -796,5 +796,21 @@
     "runs": 0,
     "success": 0,
     "last_verified": null
+  },
+  "task": "In File Explorer, rename {old1}, {old2} and {old3} in the folder {src_dir} to {new1}, {new2} and {new3}, then move them to the folder {dst_dir}.",
+  "check": [
+    {
+      "file_exists": "{dst_dir}\\{new3}"
+    }
+  ],
+  "example_params": {
+    "src_dir": "D:\\Reflex\\sandbox\\inbox",
+    "dst_dir": "D:\\Reflex\\sandbox\\archive",
+    "old1": "scan_001.pdf",
+    "old2": "scan_002.pdf",
+    "old3": "scan_003.pdf",
+    "new1": "invoice_01.pdf",
+    "new2": "invoice_02.pdf",
+    "new3": "invoice_03.pdf"
   }
 }

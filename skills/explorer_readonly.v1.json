@@ -282,5 +282,15 @@
     "success": 0,
     "last_verified": null
   },
-  "cleaned": "auto"
+  "cleaned": "auto",
+  "task": "Using File Explorer's Properties dialog, make the file {file} in the folder {dir} read-only.",
+  "check": [
+    {
+      "file_readonly": "{dir}\\{file}"
+    }
+  ],
+  "example_params": {
+    "dir": "D:\\Reflex\\sandbox\\t6",
+    "file": "contract.txt"
+  }
 }

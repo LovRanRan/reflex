@@ -361,5 +361,16 @@
     "success": 0,
     "last_verified": null
   },
-  "cleaned": "auto"
+  "cleaned": "auto",
+  "task": "Open {path} in Notepad, replace every {old} with {new}, then save the file.",
+  "check": [
+    {
+      "file_updated": "{path}"
+    }
+  ],
+  "example_params": {
+    "path": "D:\\Reflex\\sandbox\\t4\\report.txt",
+    "old": "pending",
+    "new": "approved"
+  }
 }

@@ -180,5 +180,9 @@
       "file_updated": "{pdf}"
     }
   ],
-  "cleaned": "auto"
+  "cleaned": "auto",
+  "example_params": {
+    "page": "D:\\Reflex\\sandbox\\t8\\page.html",
+    "pdf": "D:\\Reflex\\sandbox\\t8\\page.pdf"
+  }
 }

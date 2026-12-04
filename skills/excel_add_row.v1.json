@@ -277,5 +277,11 @@
       ]
     }
   ],
-  "cleaned": "auto"
+  "cleaned": "auto",
+  "example_params": {
+    "book": "D:\\Reflex\\sandbox\\t10\\sales.xlsx",
+    "date": "2026-12-03",
+    "customer": "Contoso",
+    "amount": "1234.5"
+  }
 }

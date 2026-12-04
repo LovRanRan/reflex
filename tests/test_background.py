@@ -130,6 +130,26 @@ def test_keyboard_step_without_app_is_refused_d60():
         rp._window_target(None)
 
 
+def test_combo_click_with_unseen_list_pick_becomes_select_d69(tmp_path):
+    """Save as type: click the combo, pick PNG from a list the recorder sees as the desktop -> one
+    set_value on the combo with the value read afterwards; the 'desktop' click is dropped (D66)."""
+    P = "mspaint.exe"
+    ed, dlg = {"app": P, "title": "photo.png - Paint"}, {"app": P, "title": "Save as"}
+    desk = {"app": "explorer.exe", "title": "Program Manager"}
+    recs = [_key(1, ed, "ctrl+shift+s"),
+            _click(2, dlg, "ComboBox", "Save as type:"),
+            {**_click(3, desk, "ListItem", "VALORANT"), "combo_before": {"label": "Save as type:", "value": "Paint (*.paint)"}},
+            {**_type(4, dlg, "C:\\w\\s.png", {"role": "Edit", "label": "File name:"}),
+             "combo_before": {"label": "Save as type:", "value": "PNG (*.png)"}},  # read after the pick
+            _key(5, dlg, "Return")]
+    f = tmp_path / "record.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in recs), encoding="utf-8")
+    sk, notes = compile_record(f, "save_png", {"dst": "C:\\w\\s.png"}, set(), set(), [{"file_updated": "{dst}"}])
+    acts = [(s["action"], (s.get("target") or {}).get("label"), s.get("value")) for s in sk["steps"]]
+    assert ("set_value", "Save as type:", "PNG (*.png)") in acts
+    assert not any(lbl == "VALORANT" for _, lbl, _ in acts)
+
+
 # ---------------- replay against a fake Explorer ----------------
 class FakeExplorer:
     BAR = ["重命名", "剪切", "粘贴", "更多选项"]

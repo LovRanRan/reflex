@@ -88,10 +88,13 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
           setup: Callable[[], None] | None = None, runs: int | None = None,
           model: str = DEFAULT_MODEL, clean: bool = True, verify: int = 3,
           max_cost_usd: float = 1.0, max_turns: int = 25, client: Any = None,
-          skills_dir: str | Path | None = None, log: Callable[[str], None] = print) -> LearnResult:
+          skills_dir: str | Path | None = None, records: list[str | Path] | None = None,
+          log: Callable[[str], None] = print) -> LearnResult:
     """task: what to do, with {name} for each param. check: end-state predicates (see checks.KINDS);
     None = Claude proposes them once. workdir / setup: how to reset between trials (D56); without
-    either, runs defaults to 1 and no clean-up happens. max_cost_usd: per cold run."""
+    either, runs defaults to 1 and no clean-up happens. max_cost_usd: per cold run.
+    records: record.jsonl files of earlier successful runs of this task -> no cold runs (0 model
+    calls), compile + clean from them; needs check=."""
     from .checks import CheckError, passes, propose, validate
     from .env import Desktop, restore, snapshot
     from .replay import substitute
@@ -138,7 +141,13 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
     computer = RecordingComputer()
     rp = Replayer()
     try:
-        # ---- 1: cold runs, recorded ----
+        # ---- 1: cold runs, recorded (or earlier records reused, D67) ----
+        if records:
+            if check is None:
+                raise LearnError("records= needs check= (there is no run to propose a check from)")
+            res.runs = [{"run": i, "ok": True, "agent_status": "reused", "record": str(Path(p))}
+                        for i, p in enumerate(records, start=1)]
+            runs = 0
         for i in range(1, runs + 1):
             if i > 1:
                 reset()
@@ -184,7 +193,7 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
             n_rec = sum(1 for _ in rec.open(encoding="utf-8"))
             cands.append((len(set(params) - set(sk["params"])), len(sk["steps"]), n_rec, rec))
         if not cands:
-            raise LearnError(f"no successful run could be compiled - see {base}")
+            raise LearnError(f"no successful run could be compiled - see {base}\n  " + "\n  ".join(res.notes))
         record = pick_best(cands)
         version = _next_version(sdir, skill_id)
 

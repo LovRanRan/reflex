@@ -185,7 +185,31 @@ class RecordingComputer(ScreenshotComputer):
             return out
         return self._execute_one(name, args)
 
+    def _combo_value(self) -> dict[str, Any] | None:
+        """D69: value of the combo box clicked by the previous action, read now (after its popup
+        list closed). The popup itself is invisible to the recorder (seen as the desktop under it)."""
+        pend = getattr(self, "_pending_combo", None)
+        if not pend:
+            return None
+        wid, label, left = pend
+        # read before each of the next TWO actions: the first is usually the pick in the list itself
+        # (value still old), the second comes after it (value = the pick) - the compiler takes the last
+        self._pending_combo = (wid, label, left - 1) if left > 1 else None
+        w = next((x for x in self._windows() if x.window_id == wid), None)
+        if w is None:
+            return None
+        for e in self._snapshot(w).elements or []:
+            if e.role == "ComboBox" and e.label == label:
+                return {"label": label, "value": e.value}
+        return None
+
     def _execute_one(self, name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
+        combo = None
+        if name not in ("screenshot", "zoom", "wait", "cursor_position"):
+            try:
+                combo = self._combo_value()
+            except Exception:
+                combo = None
         rec: dict[str, Any] = {"seq": self._seq, "t": round(time.time(), 3), "name": name,
                                "args": args}
         self._seq += 1
@@ -198,6 +222,11 @@ class RecordingComputer(ScreenshotComputer):
         except Exception as e:
             rec["capture_error"] = f"{type(e).__name__}: {e}"
         rec["capture_ms"] = round((time.perf_counter() - t0) * 1000)
+        if combo:
+            rec["combo_before"] = combo  # the previous click's combo box, after its list closed (D69)
+        el = (rec.get("before") or {}).get("element") or {}
+        if name in CLICKS and el.get("role") == "ComboBox":
+            self._pending_combo = ((rec["before"].get("window") or {}).get("window_id"), el.get("label"), 2)
 
         try:
             result = super().execute(name, args)

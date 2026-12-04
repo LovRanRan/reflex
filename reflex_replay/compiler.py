@@ -193,8 +193,30 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
                         exe = _exe_from(recs[i]["args"].get("text", ""))
                         run_args = _args_from(recs[i]["args"].get("text", ""))
                     block.append(recs[i]); i += 1
+            typed_in_run = any(b["name"] == "type" and (_win(b).get("title") or "").strip().lower() in {"运行", "run"}
+                               for b in block)
+            nxt_app = next((_win(x).get("app") for x in recs[i:] if _win(x).get("app")
+                            and (_win(x).get("app") or "").lower() not in LAUNCHER_APPS
+                            and (_win(x).get("title") or "").strip().lower() not in LAUNCHER_TITLES), None)
+            prev_app = next((_app(st) for st in reversed(steps) if _app(st)), None)
             if not exe and steps and steps[-1]["action"] == "launch":
                 exe = steps[-1]["value"]  # trailing launcher noise (e.g. Enter in Run) -> same launch
+            elif exe and not typed_in_run and nxt_app and nxt_app.lower().endswith(".exe"):
+                # D66: a name typed into Start search is a display name ('Paint'), not a program:
+                # launch the process whose window came up next (mspaint.exe)
+                notes.append(f"seq {[b['seq'] for b in block]}: searched {exe!r} -> launch {nxt_app}")
+                exe, run_args = nxt_app, []
+            if not exe and all(b["name"] in CLICKS for b in block) and prev_app and nxt_app \
+                    and nxt_app.lower() == prev_app.lower():
+                # D66: a 'desktop' click mid-task that changes nothing: a popup list the recorder could
+                # not see (Save as type dropdown -> recorded as the desktop icon under it). Dropped;
+                # if it mattered, the clean-up verification catches it.
+                notes.append(f"seq {[b['seq'] for b in block]}: click on desktop/shell mid-task in {prev_app} "
+                             "-> dropped (popup the recorder could not see)")
+                continue
+            if not exe and nxt_app and nxt_app.lower().endswith(".exe"):
+                notes.append(f"seq {[b['seq'] for b in block]}: started from Start menu -> launch {nxt_app} (D66)")
+                exe = nxt_app
             if not exe:
                 raise CompileError(f"launch block seq {[b['seq'] for b in block]} has no typed program name")
             if steps and steps[-1]["action"] == "launch" and steps[-1]["value"] == exe:
@@ -211,9 +233,20 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             b = r.get("before") or {}
             if not b.get("element"):
                 raise CompileError(f"seq {r['seq']}: click with no element captured - drop it or re-record")
-            steps.append({"action": "click", "count": CLICKS[n],
-                          "button": "right" if n == "right_click" else "left",
-                          "target": _target_from_click(b), "src_seq": [r["seq"]]})
+            tgt = _target_from_click(b)
+            later = [x for x in recs if x["seq"] > r["seq"]][:2]  # D69: value read before each of the next 2
+            seen = [x for x in later if (x.get("combo_before") or {}).get("label") == _target_from_click(b)["label"]]
+            nxt_r = seen[-1] if seen else None
+            if n == "left_click" and tgt["role"] == "ComboBox" and nxt_r \
+                    and (nxt_r["combo_before"].get("label") == tgt["label"]) and nxt_r["combo_before"].get("value"):
+                # D69: click a combo box, pick from its (unrecorded) list -> select that option directly
+                steps.append({"action": "set_value", "target": tgt, "value": nxt_r["combo_before"]["value"],
+                              "combo": True, "src_seq": [r["seq"]]})
+                notes.append(f"seq {r['seq']}: combo box {tgt['label']!r} -> select {nxt_r['combo_before']['value']!r} (D69)")
+            else:
+                steps.append({"action": "click", "count": CLICKS[n],
+                              "button": "right" if n == "right_click" else "left",
+                              "target": tgt, "src_seq": [r["seq"]]})
         elif n == "type":
             text = r["args"].get("text", "")
             enter = text.endswith("\n")
@@ -326,7 +359,9 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         if nxt and nxt.get("target"):
             post.append({"exists": nxt["target"]})
         elif nxt and nxt["action"] in ("key", "type_text") and nxt.get("window_title") \
-                and nxt["window_title"] not in seen_titles:
+                and nxt["window_title"] not in seen_titles \
+                and nxt["window_title"].strip().lower() not in LAUNCHER_TITLES \
+                and (nxt.get("window_app") or "").lower() not in LAUNCHER_APPS:
             # D62: the next keyboard step works in a window that first appears now (Save as after
             # Ctrl+Shift+S) and has no target to wait for -> wait for the window, else its keys race
             # ahead and land in the editor. Only NEW titles: an editor title can carry param text.

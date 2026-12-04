@@ -424,8 +424,13 @@ def _app_check(tid: str) -> tuple[bool, str]:
     if tid == "T7":
         from PIL import Image
 
-        with Image.open(out) as im:
-            return (im.size == (200, 150), "ok" if im.size == (200, 150) else f"size {im.size}")
+        try:
+            with Image.open(out) as im:
+                fmt, size = im.format, im.size
+        except Exception:
+            return False, f"{out.name} is not a readable image"
+        ok = fmt == "PNG" and size == (200, 150)
+        return ok, "ok" if ok else f"{fmt} {size}"
     if tid in ("T8", "T9"):
         head = out.read_bytes()[:5]
         return (head == b"%PDF-", "ok" if head == b"%PDF-" else "not a PDF")

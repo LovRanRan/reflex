@@ -40,6 +40,8 @@ if sys.platform == "win32":  # element frames are physical pixels; match them fo
 POLL_S = 0.1
 _PG_KEYS = {"return": "enter", "escape": "esc", "win": "win", "ctrl": "ctrl", "alt": "alt", "shift": "shift"}          # D5: poll every 100 ms (a snapshot itself takes ~0.1-0.4 s)
 SKIP_TITLES = {"", "program manager"}
+LAUNCH_IGNORE = {"textinputhost.exe", "searchhost.exe", "shellexperiencehost.exe",
+                 "startmenuexperiencehost.exe", "lockapp.exe"}  # D61
 TOGGLES = {"CheckBox"}  # D64: clicks whose effect is verified (Win32 BM_GETCHECK); a radio may already be on
 # Explorer's command-bar names carry invisible zero-width spaces ('重命名\u200b\u200b', ③b T2 verify)
 _ZW = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
@@ -252,8 +254,10 @@ class Replayer:
             try:
                 from PIL import Image
 
-                with Image.open(arg[0]) as im:
-                    return im.size == (int(arg[1]), int(arg[2]))
+                ext = os.path.splitext(arg[0])[1].lower().lstrip(".")
+                want_fmt = {"jpg": "JPEG", "jpeg": "JPEG", "png": "PNG", "bmp": "BMP", "gif": "GIF"}.get(ext)
+                with Image.open(arg[0]) as im:  # the format must match the name (T7 saved AVIF as .png)
+                    return im.size == (int(arg[1]), int(arg[2])) and (want_fmt is None or im.format == want_fmt)
             except Exception:  # half-written file
                 return False
         if kind == "file_readonly":  # ⑤ T6
@@ -375,6 +379,16 @@ class Replayer:
         self._bring_front(w)
         pyautogui.hotkey(*[_PG_KEYS.get(k, k) for k in keys])
 
+    def _click_paste(self, w: Any, e: Any, text: str) -> None:
+        import pyautogui
+
+        fr = e.frame
+        self._bring_front(w)
+        self.fallbacks += 1
+        pyautogui.click(int(fr.x + fr.w / 2), int(fr.y + fr.h / 2))
+        pyautogui.hotkey("ctrl", "a")
+        self._foreground_paste(w, text)
+
     def _foreground_paste(self, w: Any, text: str) -> None:
         import pyautogui
         import pyperclip
@@ -408,7 +422,7 @@ class Replayer:
         self.last_read = v
 
     # ---------------- driver calls (overridden by the offline tests) ----------------
-    LAUNCH_NEW_S = 5.0
+    LAUNCH_NEW_S = 10.0
 
     def _launch(self, step: dict[str, Any]) -> None:
         """D61: wait until a window that was not there before appears. Otherwise, with the app already
@@ -419,7 +433,10 @@ class Replayer:
         subprocess.Popen([step["value"], *step.get("args", [])])
         t0 = time.perf_counter()
         while time.perf_counter() - t0 < self.LAUNCH_NEW_S:
-            if any(w.window_id not in before for w in self._app_windows(None)):
+            # system windows that come and go on their own do not count (the IME's 'Windows 输入体验'
+            # appeared first and let Paint's next step run before Paint existed - T7)
+            if any(w.window_id not in before and (w.app_name or "").lower() not in LAUNCH_IGNORE
+                   for w in self._app_windows(None)):
                 self._cache.clear()
                 return
             time.sleep(POLL_S)
@@ -589,7 +606,16 @@ class Replayer:
                     elif a == "click":
                         self._bg_click(w, e, step)
                     else:
-                        self._set_value(w, e, step["value"])
+                        try:
+                            self._set_value(w, e, step["value"])
+                        except StepFailed as sf:
+                            if step.get("combo") or ("option_not_found" not in str(sf)
+                                                     and "combo" not in str(sf).lower()):
+                                raise
+                            # D15 fallback, wired for D68: an edit inside a combo box (Open dialog's
+                            # file name) refuses set_value as "no such option" -> real click on the box's
+                            # CURRENT centre, select all, paste
+                            self._click_paste(w, e, step["value"])
                     return
                 except Exception as ex:  # a token is bound to the app's latest snapshot -> re-find once
                     if attempt < 2 and (self._stale(ex) or self._disabled(ex)):

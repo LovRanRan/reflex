@@ -284,13 +284,20 @@ def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool =
     if ok and not r.repairs:
         tmo.save(stats_p, tmo.record(stats, r.step_times))
     action = ""
-    if is_cand:
-        action = (f"promoted {store.promote(spath).name}" if ok and not r.repairs
-                  else f"rejected {store.reject(spath, run_dir).name}")
-    elif ok and r.repaired_steps:
+    has_promoted = any(not c for _, c, _ in store._versions(sdir, skill_id))
+    if is_cand and ok and not r.repairs:
+        action = f"promoted {store.promote(spath).name}"
+    elif is_cand and (has_promoted or (ok and r.repaired_steps)):
+        # D24: an unverified candidate goes; a repair of it becomes the next candidate.
+        # With no promoted version, a failed candidate is kept: it is the only skill there is (D59)
+        action = f"rejected {store.reject(spath, run_dir).name}"
+    elif is_cand:
+        action = "kept candidate (failed, no promoted version yet)"
+    if ok and r.repaired_steps:
         rep = {"step": r.repairs[0]["step"], "kinds": [x["kind"] for x in r.repairs],
                "run_dir": str(run_dir).replace("\\", "/")}
-        action = f"candidate {store.write_candidate(skill, r.repaired_steps, rep, sdir).name}"
+        action = (action + "; " if action else "") + \
+            f"candidate {store.write_candidate(skill, r.repaired_steps, rep, sdir).name}"
     return RunResult(skill_id=skill_id, version=skill["version"], ok=ok, elapsed_s=r.elapsed_s,
                      steps_done=r.steps_done, steps_total=r.steps_total, model_calls=r.model_calls,
                      cost_usd=r.cost_usd, repairs=[x["kind"] for x in r.repairs], skill_action=action,

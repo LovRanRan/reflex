@@ -174,6 +174,18 @@ class RecordingComputer(ScreenshotComputer):
 
     # ---- dispatcher ----
     def execute(self, name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
+        text = args.get("text", "") if name == "type" else ""
+        if text.endswith("\n") and text.rstrip("\n"):
+            # D63: 'path\n' in a Save as box: the Enter closes the dialog before the box can be
+            # seen, so the compiler had no box and fell back to a foreground paste. Typing first,
+            # capturing, then Return as its own key gives set_value on the box + a Return step.
+            out = self._execute_one("type", {**args, "text": text.rstrip("\n")})
+            for _ in range(len(text) - len(text.rstrip("\n"))):
+                self._execute_one("key", {"text": "Return"})
+            return out
+        return self._execute_one(name, args)
+
+    def _execute_one(self, name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
         rec: dict[str, Any] = {"seq": self._seq, "t": round(time.time(), 3), "name": name,
                                "args": args}
         self._seq += 1

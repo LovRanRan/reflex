@@ -134,3 +134,15 @@ def test_list_skills_and_home(tmp_path, monkeypatch):
     got = sdk.list_skills()
     assert got == [{"id": "save_note", "version": 2, "candidate": True, "params": ["text"], "steps": 1,
                     "task": "type {text}", "path": str(sd / "save_note.v2.candidate.json")}]
+
+
+def test_recorder_splits_trailing_enter_d63():
+    from reflex_replay.recorder import RecordingComputer
+
+    rc = RecordingComputer.__new__(RecordingComputer)
+    calls = []
+    rc._execute_one = lambda name, args: calls.append((name, args["text"])) or [{"type": "text", "text": "OK"}]
+    rc.execute("type", {"text": "C:\\w\\n.txt\n"})
+    rc.execute("type", {"text": "two\nlines"})
+    rc.execute("type", {"text": "\n"})
+    assert calls == [("type", "C:\\w\\n.txt"), ("key", "Return"), ("type", "two\nlines"), ("type", "\n")]

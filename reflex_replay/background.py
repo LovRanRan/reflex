@@ -6,6 +6,7 @@ paste). The ③b probe (§11.1) found background routes; this pass rewrites step
   - mapped shortcuts -> clicks on UI elements (menu items, command-bar buttons)       (table, D39)
   - a single key without modifiers -> window-level background key (PostMessage);
     it does not activate the window; a key that lands wrong is caught by the post check  (D39)
+    - unless it directly follows a foreground keyboard step (same focus chain)            (D58)
   - window-level typing into Explorer's rename box -> set_value on that box            (D39)
   - window-level typing into Calculator -> `keypad`: one button click per character    (D40)
   - anything else stays foreground (D21)
@@ -109,6 +110,12 @@ def rewrite(steps: list[dict[str, Any]], notes: list[str]) -> list[dict[str, Any
                     rename_box = new[-1]["expect"]
                 out += new
                 notes.append(f"seq {s['src_seq']}: {s['value']} -> click " + " > ".join(l for _, l, _ in els) + " (D39)")
+            elif "+" not in key and out and _app(out[-1]) == app and (out[-1]["action"] == "type_text" or (
+                    out[-1]["action"] == "key" and not out[-1].get("bg"))):
+                # D58: right after foreground typing / a foreground key, the key continues the same
+                # focus chain (Return in a Save As box): a window-level key goes to the wrong window
+                out.append(s)
+                notes.append(f"seq {s['src_seq']}: {s['value']} follows a foreground keyboard step -> foreground (D58)")
             elif "+" not in key:
                 out.append({**s, "bg": True})
                 notes.append(f"seq {s['src_seq']}: {s['value']} -> window-level background key (D39)")

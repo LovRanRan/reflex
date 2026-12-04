@@ -270,6 +270,8 @@ class Replayer:
     def _window_target(self, app: str | None):
         from cua_driver import ActionTarget
 
+        if not app:  # D60: never send keys / paste to whatever window happens to be in front
+            raise StepFailed("act", "keyboard step has no recorded app - refusing to type into an unknown window")
         wins = self._app_windows(app)
         if not wins:
             raise StepFailed("act", f"no window for app {app!r}")
@@ -387,8 +389,21 @@ class Replayer:
         self.last_read = v
 
     # ---------------- driver calls (overridden by the offline tests) ----------------
+    LAUNCH_NEW_S = 5.0
+
     def _launch(self, step: dict[str, Any]) -> None:
+        """D61: wait until a window that was not there before appears. Otherwise, with the app already
+        open, the next check ("editor exists") passes on the OLD window and the step writes into it
+        (SDK smoke run 2: the text went into the previous run's note_1.txt). An app that only
+        re-activates its single window (Calculator) shows nothing new: go on after LAUNCH_NEW_S."""
+        before = {w.window_id for w in self._app_windows(None)}
         subprocess.Popen([step["value"], *step.get("args", [])])
+        t0 = time.perf_counter()
+        while time.perf_counter() - t0 < self.LAUNCH_NEW_S:
+            if any(w.window_id not in before for w in self._app_windows(None)):
+                self._cache.clear()
+                return
+            time.sleep(POLL_S)
 
     def _bg_click(self, w: Any, e: Any, step: dict[str, Any]) -> None:
         from cua_driver import ActionTarget, ClickButton, ClickInput, ClickPosition, InputDeliveryMode

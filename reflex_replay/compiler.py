@@ -88,6 +88,15 @@ def _target(role: str, label: str | None, path: list[dict[str, Any]], win: dict[
             "window_app": win.get("app"), "window_title": win.get("title")}
 
 
+def _prev_window(recs: list[dict[str, Any]], i: int) -> dict[str, Any] | None:
+    """The window in front just before recs[i]: the previous action's window."""
+    for r in reversed(recs[:i]):
+        w = (r.get("after") or {}).get("window") or (r.get("before") or {}).get("window")
+        if w and w.get("app"):
+            return w
+    return None
+
+
 def _typed_box(after: dict[str, Any]) -> dict[str, Any] | None:
     into = after.get("typed_into") or []
     for role in ("Edit", "Document"):
@@ -210,6 +219,11 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             enter = text.endswith("\n")
             box = _typed_box(r.get("after") or {})
             win = (r.get("after") or {}).get("window") or {}
+            start = _prev_window(recs, i)
+            if start and (enter or not box):
+                # D60: typing happens in the window in front BEFORE it; `after` can be another window
+                # when the text ends with Enter (Save as closes -> the editor was recorded)
+                win = start
             if box and (box["label"] or "").strip() == text.strip():
                 # label == typed text: a dynamic label (e.g. Explorer rename box) cannot be found again
                 notes.append(f"seq {r['seq']}: box label changes with its value -> window-level type_text")
@@ -222,7 +236,8 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
                 if not any(f"seq {r['seq']}:" in n for n in notes):
                     notes.append(f"seq {r['seq']}: no box found for typed text -> window-level type_text")
                 steps.append({"action": "type_text", "value": text.rstrip("\n"),
-                              "window_app": win.get("app"), "src_seq": [r["seq"]]})
+                              "window_app": win.get("app"), "window_title": win.get("title"),
+                              "src_seq": [r["seq"]]})
             if enter:
                 steps.append({"action": "key", "value": "Return", "window_app": win.get("app"),
                               "window_title": win.get("title"), "src_seq": [r["seq"]]})
@@ -291,7 +306,10 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         steps = reads_mod.insert(steps, reads, notes)
 
     # 4) pre / post / timeouts / side effects
+    seen_titles: set[str] = set()
     for k, s in enumerate(steps):
+        if _title(s):
+            seen_titles.add(_title(s))
         s["pre"] = [{"exists": "@target"}] if s.get("target") else []
         nxt = steps[k + 1] if k + 1 < len(steps) else None
         post: list[dict[str, Any]] = []
@@ -307,6 +325,12 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             post.append({"exists": s.pop("expect")})
         if nxt and nxt.get("target"):
             post.append({"exists": nxt["target"]})
+        elif nxt and nxt["action"] in ("key", "type_text") and nxt.get("window_title") \
+                and nxt["window_title"] not in seen_titles:
+            # D62: the next keyboard step works in a window that first appears now (Save as after
+            # Ctrl+Shift+S) and has no target to wait for -> wait for the window, else its keys race
+            # ahead and land in the editor. Only NEW titles: an editor title can carry param text.
+            post.append({"window_title_contains": nxt["window_title"]})
         if nxt and nxt["action"] == "read" and k + 2 < len(steps) and steps[k + 2].get("target"):
             # a read changes nothing on screen -> chain through it as well (else the launch
             # before it would no longer wait for its own window, T3)

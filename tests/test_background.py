@@ -93,6 +93,43 @@ def test_unmapped_shortcut_stays_foreground():
     assert "foreground (D21)" in notes[0]
 
 
+def test_key_after_foreground_typing_stays_foreground_d58():
+    """Save As: path pasted in the foreground, then Return - a window-level key would miss the box."""
+    NP = "Notepad.exe"
+    notes: list[str] = []
+    out = background.rewrite([
+        {"action": "key", "value": "ctrl+shift+s", "window_app": NP, "src_seq": [1]},
+        {"action": "type_text", "value": "{path}", "window_app": NP, "src_seq": [2]},
+        {"action": "key", "value": "Return", "window_app": NP, "src_seq": [3]},
+        {"action": "key", "value": "Escape", "window_app": "other.exe", "src_seq": [4]},
+    ], notes)
+    assert out[2].get("bg") is None and "(D58)" in notes[2]
+    assert out[3]["bg"] is True  # another app: no shared focus chain
+
+
+def test_save_as_path_with_enter_stays_in_the_dialog_d60(tmp_path):
+    """Typed 'path\n' closes Save as, so the recorder saw the editor afterwards. The paste and its
+    Return belong to the dialog (window before typing), in the foreground (D58), dialog closes last."""
+    NP, ed, dlg = "Notepad.exe", {"app": "Notepad.exe", "title": "*hi - Notepad"}, {"app": "Notepad.exe", "title": "Save as"}
+    recs = [_key(1, ed, "ctrl+shift+s"), _key(2, dlg, "ctrl+a"), _type(3, ed, "C:\\w\\n.txt\n", None)]
+    f = tmp_path / "record.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in recs), encoding="utf-8")
+    sk, _ = compile_record(f, "save_as", {"path": "C:\\w\\n.txt"}, set(), set(), [{"file_updated": "{path}"}])
+    tt, ret = sk["steps"][-2], sk["steps"][-1]
+    assert (tt["action"], tt["window_app"], tt["window_title"]) == ("type_text", NP, "Save as")
+    assert (ret["value"], ret["window_title"], ret.get("bg")) == ("Return", "Save as", None)
+    assert {"window_gone": {"app": NP, "title": "Save as"}} in ret["post"] or any("window_gone" in c for c in ret["post"])
+    opener = sk["steps"][0]  # D62: Ctrl+Shift+S waits for the dialog before ctrl+a is sent
+    assert {"window_title_contains": "Save as"} in opener["post"]
+    assert not any("window_title_contains" in c for c in sk["steps"][1]["post"])  # same window: no wait
+
+
+def test_keyboard_step_without_app_is_refused_d60():
+    rp = Replayer.__new__(Replayer)
+    with pytest.raises(Exception, match="no recorded app"):
+        rp._window_target(None)
+
+
 # ---------------- replay against a fake Explorer ----------------
 class FakeExplorer:
     BAR = ["重命名", "剪切", "粘贴", "更多选项"]

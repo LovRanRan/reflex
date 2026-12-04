@@ -254,6 +254,10 @@ replay(skill, params, confirm):
 | D49 | 新任务全自动做技能：冷启动 ×3（基线）→ 录制 ×3 → 选最干净一次 → 自动清理 → 后台编译 → 验证；人工改动 0（K2） | 「都按照推荐来」 | 把 ① 自动清理和 ③ 后台串成完整流水线，是 README 的核心卖点 |
 | D50 | `scripts/report.py` 按清单（`benchmarks/manifest.json`）汇总官方 CSV → `benchmarks/REPORT.md` + 冷 / 热对比图（K3） | 同上 | 可复现：哪个数来自哪份 CSV 写死在清单里 |
 | D51 | 完成标准：6 任务均有冷 ×3、热 ×5、提速；新任务加同时打字 ×3；失败照实记录（K4） | 同上 | 与 D38 / D42 / D46 同口径 |
+| D52 | SDK 入口：高层 `learn()`（冷启动 → 录制 → 编译 → 清理）+ `run()`（重放 + 回退），底层模块照样公开（U1） | 「都按照推荐来」 | 两个函数就能用；高级用户仍可自己拼 |
+| D53 | 无 bench 判定器时：冷启动后 Claude 调用一次，从现有谓词里挑终态检查，用户可覆盖；没有检查不做自动清理（U2） | 同上 | 清理与候选转正都靠判定；只用最后一步 post 会重演 D33 |
+| D54 | 技能默认存 `~/.reflex/skills/`，环境变量 `REFLEX_HOME` 可改；repo `skills/` 留给 bench（U3） | 同上 | 用户技能与 repo 分离 |
+| D55 | pip 包名 `reflex-replay`、import 名 `reflex_replay`；项目名仍叫 Reflex（U4） | 同上 | `reflex-agent` 已被占；`import reflex` 与 reflex.dev 框架冲突；`reflex-replay` 2026-12-03 查 PyPI 未占用 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -549,4 +553,14 @@ replay(skill, params, confirm):
 - [ ] T6 属性对话框抢焦点（丢 1–15 字）；系统对话框激活目前无根治手段。
 - [ ] 修饰键点击（Ctrl+点击多选）编译器不支持。
 - [ ] 不可逆步自动标注（T4–T6 未标 irreversible，bench 用 confirm=auto）。
+
+## 14. 用户版 ① pip 包 + SDK（U1–）
+
+> 目标：录制 / 编译 / 清理 / 重放 / 回退不再绑 bench 任务，外部用户能用自己的任务做技能。验收：用 SDK 在新应用上做 T7–T10（并入 Benchmark）。
+
+### 14.1 已定（D52–D55）
+- 入口 `learn()` / `run()`；判定由 Claude 提议、用户可覆盖；技能存 `~/.reflex/skills/`；包名 `reflex-replay` / `reflex_replay`。
+
+### 14.2 待定
+- U5 环境重置（见 progress Next Action）。
 

@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-03 · 开工用户版；试用信号门槛后移到 pip + MCP 之后；Roadmap 重排 |
-| **Next Action** | 用户版 ① SDK 接口设计：Haichuan 定 U1–U4（入口函数 / 无 bench 时的成功判定 / 技能目录 / 包名），再实现。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-03 · 用户版 ① SDK 定 D52–D55（learn/run、Claude 提议判定、~/.reflex/skills、包名 reflex-replay） |
+| **Next Action** | 用户版 ① Haichuan 定 U5（清理/多次录制时的环境重置）→ 实现 SDK → 用 SDK 做 T7–T10（新应用）。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -115,7 +115,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [~] ⑥ 拆进用户版（2026-12-03）：技能存储与匹配（SQLite）· 副作用级别自动识别与安全检查 · 循环步骤 `for_each` · 定位补强（`uiautomation` AutomationId + 焦点，D13 方案 B）
 
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
-- [ ] ① pip 包 + 稳定 SDK 接口（录制 / 编译 / 清理 / 重放 / 回退不再绑 bench 任务）
+- [/] ① pip 包 + 稳定 SDK 接口（录制 / 编译 / 清理 / 重放 / 回退不再绑 bench 任务）— D52–D55 ✅；验收 = 用 SDK 在新应用做 T7–T10，Benchmark 扩到 10
 - [ ] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）
 - [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
@@ -229,6 +229,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-03 | 用户版 ① SDK（D52–D55）：`learn()` / `run()`；无判定器时 Claude 提议终态检查、用户可覆盖；技能存 `~/.reflex/skills/`；包名 `reflex-replay` / `reflex_replay`；T7–T10 用 SDK 在新应用上做 | Haichuan：「都按照推荐来」；`reflex-agent` 已被占、`import reflex` 撞 reflex.dev；新应用回答「换应用能不能用」 | DESIGN_SKILL_REPLAY §14 |
 | 2026-12-03 | 开工用户版；试用信号门槛（≥2）从「用户版开工前」后移到「pip + MCP 完成后、继续投入前」；⑥ 拆进用户版，按需要拉入 | 能 pip 装、能接 Claude Code 后发帖更好试、反馈更有用；Haichuan：「按照你的意思，开工用户版」 | progress Roadmap |
 | 2026-12-01 | 公开前：改写 git 历史移除 V0.1 §18（保留全部提交）；许可证 Apache-2.0；文档「简历版」字样保留 | Haichuan：「都按照推荐」；保留提交记录可见真实迭代；Apache 2.0 含专利授权，与 Cua（MIT）兼容；「简历版」多处是 Haichuan 原话 | progress、LICENSE |
 
@@ -237,6 +238,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-03 (22:40) — 用户版 ① SDK 接口定稿 D52–D55
+- **做了什么**：定 U1–U4；查 PyPI：`reflex-agent` 已被占，`reflex-replay` 未占；DESIGN 新增 §14。Benchmark 扩到 10 的方式：用 SDK 在新应用上做 T7–T10（不走 bench 旧流程）。
+- **发现**：用户任务清理时要重放几十次，每次都有真实副作用（文件改名后第二次就失败）→ 需要环境重置，新增 U5。
+- **下一步**：Haichuan 定 U5，然后实现。
+- **谁写的**：Claude 提方案，Haichuan 拍板。
 
 ### 2026-12-03 (22:30) — 开工用户版 + Roadmap 重排
 - **做了什么**：发帖搁置；用户版顺序定为 pip + SDK → MCP → 副作用自动识别 → 收信号 → 按反馈补强；⑥ 拆进用户版。

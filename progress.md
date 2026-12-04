@@ -70,7 +70,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
 | **Last Activity** | 2026-12-03 · GitHub 仓库补齐：描述 + 10 个 topics；pyproject 加仓库链接 |
-| **Next Action** | ⑤ 收集试用信号：发帖（r/ClaudeAI、r/LocalLLaMA、Cua Discord）+ 3 题问卷。待补：设计口头检查 |
+| **Next Action** | ⑤ 发帖 + 问卷：草稿已写好（claude.ai 项目文档 `claude/reflex-launch-posts.md`）；先定渠道（建议 r/LocalLLaMA 换成 Show HN，另加 Claude Developers Discord）。待补：设计口头检查 |
 
 ---
 
@@ -234,6 +234,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-03 (22:20) — 发帖草稿 + 问卷
+- **做了什么**：r/ClaudeAI、Show HN、Discord（Cua / Claude Developers）三份英文草稿 + 3 题中文问卷，存 claude.ai 项目文档 `claude/reflex-launch-posts.md`（不进 repo）。
+- **建议（待 Haichuan 定）**：r/LocalLLaMA 规则要求内容与本地 AI 相关并限制自我推广 → 换成 Show HN。
+- **下一步**：定渠道 → 发帖 + 发问卷 → 记录链接与试用信号。
+- **谁写的**：Claude。
 
 ### 2026-12-03 (22:15) — GitHub 仓库补齐
 - **做了什么**：`gh repo edit` 设描述（一句话 + 6.9×）和 10 个 topics（computer-use、ai-agents、llm-agents、desktop-automation、windows-automation、ui-automation、rpa、claude、anthropic、python）；一次性脚本跑完移到 `runs/`。`pyproject.toml` 加 `[project.urls]`。

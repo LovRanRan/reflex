@@ -205,3 +205,13 @@ def test_app_fixtures_and_office_text(tmp_path, monkeypatch):
     assert "Northwind" in txt and "980" in txt and "Contoso" not in txt
     assert "Quarterly report draft." in _read_text(str(tmp_path / "t9" / "report.docx"))
     checks.validate(bench.skill_preset("T7")["final_post"], bench.skill_preset("T7")["params"])
+
+
+def test_resolve_exe_keeps_path_programs_and_absolute(tmp_path):
+    from reflex_replay.replay import resolve_exe
+
+    assert resolve_exe("python") == "python" or resolve_exe("python").endswith("python")
+    f = tmp_path / "x.exe"
+    f.write_text("")
+    assert resolve_exe(str(f)) == str(f)
+    assert resolve_exe("surely_not_a_program_123.exe") == "surely_not_a_program_123.exe"

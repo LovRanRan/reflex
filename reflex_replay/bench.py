@@ -479,6 +479,7 @@ def close_test_apps() -> None:
     already had Notepad open. Explorer is never killed: only windows showing the sandbox close."""
     if sys.platform != "win32":
         return
+    graceful_close(GRACEFUL)  # D75: Edge killed outright offers 'Restore pages' and reopens old tabs
     for proc in APP_PROCESSES:
         subprocess.run(["taskkill", "/F", "/IM", proc], capture_output=True)
     ps = (
@@ -489,6 +490,25 @@ def close_test_apps() -> None:
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True)
     _close_titles({f"{T6_FILE} 属性", f"{T6_FILE} Properties"})  # a T6 Properties dialog left open
     _empty_clipboard()
+
+
+GRACEFUL = ("msedge.exe",)
+
+
+def graceful_close(procs: tuple[str, ...], wait_s: float = 3.0) -> None:
+    """WM_CLOSE to the visible windows of these processes, then wait until they are gone (max wait_s)."""
+    import ctypes
+
+    from .env import Desktop
+
+    wins = [(h, exe) for h, _, exe in Desktop._windows() if exe.lower() in {p.lower() for p in procs}]
+    for h, _ in wins:
+        ctypes.windll.user32.PostMessageW(ctypes.c_void_p(h), 0x0010, 0, 0)
+    t0 = time.time()
+    while wins and time.time() - t0 < wait_s and any(running(p) for p in procs):
+        if not [1 for _, _, exe in Desktop._windows() if exe.lower() in {p.lower() for p in procs}]:
+            break
+        time.sleep(0.2)
 
 
 def _empty_clipboard() -> None:

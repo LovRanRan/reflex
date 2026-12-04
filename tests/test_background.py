@@ -150,6 +150,28 @@ def test_combo_click_with_unseen_list_pick_becomes_select_d69(tmp_path):
     assert not any(lbl == "VALORANT" for _, lbl, _ in acts)
 
 
+def test_browser_address_bar_becomes_launch_d77_and_never_explorer_d17():
+    from reflex_replay import compiler as C
+
+    E, main, dlg = "msedge.exe", "新建标签页 - 个人 - Microsoft\u200b Edge", "另存为"
+    steps = [{"action": "launch", "value": E, "src_seq": [1]},
+             {"action": "key", "value": "ctrl+l", "window_app": E, "window_title": main, "src_seq": [2]},
+             {"action": "type_text", "value": "{page}", "window_app": E, "window_title": main, "src_seq": [3]},
+             {"action": "key", "value": "Return", "window_app": E, "window_title": main, "src_seq": [4]},
+             {"action": "key", "value": "ctrl+a", "window_app": E, "window_title": dlg, "src_seq": [5]},
+             {"action": "type_text", "value": "{pdf}", "window_app": E, "window_title": dlg, "src_seq": [6]},
+             {"action": "key", "value": "Return", "window_app": E, "window_title": dlg, "src_seq": [7]}]
+    notes: list[str] = []
+    out = C._rewrite_browser_nav(C._rewrite_explorer_nav(steps, notes), notes)
+    assert out[0] == {"action": "launch", "value": E, "args": ["{page}"], "src_seq": [1, 2, 3, 4]}
+    assert [s["action"] for s in out[1:]] == ["key", "type_text", "key"]  # the Save as dialog is untouched
+    # D17 must not fire for a browser's address box, nor for a file path
+    edge_addr = [{"action": "set_value", "value": "D:\\x\\page.html", "src_seq": [1],
+                  "target": {"role": "Edit", "label": "地址栏", "window_app": E, "window_title": main}},
+                 {"action": "key", "value": "Return", "window_app": E, "src_seq": [2]}]
+    assert all(s["action"] != "launch" or s["value"] != "explorer.exe" for s in C._rewrite_explorer_nav(edge_addr, []))
+
+
 # ---------------- replay against a fake Explorer ----------------
 class FakeExplorer:
     BAR = ["重命名", "剪切", "粘贴", "更多选项"]

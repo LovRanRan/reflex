@@ -1,0 +1,184 @@
+{
+  "skill_id": "edge_print_pdf",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "msedge.exe"
+  },
+  "params": {
+    "page": "str",
+    "pdf": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "D:/Reflex/runs/sdk_home/runs/learn_20261204-005650_edge_print_pdf/cold_2/record.jsonl",
+  "dropped_seq": [],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "msedge.exe",
+      "src_seq": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "args": [
+        "{page}"
+      ],
+      "pre": [],
+      "post": [],
+      "settle": true,
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+p",
+      "window_app": "msedge.exe",
+      "window_title": "Reflex T8 和另外 2 个页面 - 个人 - Microsoft​ Edge",
+      "src_seq": [
+        7
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Button",
+            "label": "保存",
+            "path": [
+              {
+                "role": "Document",
+                "label": "Reflex T8"
+              },
+              {
+                "role": "Button",
+                "label": "保存"
+              }
+            ],
+            "window_app": "msedge.exe",
+            "window_title": "Reflex T8 和另外 2 个页面 - 个人 - Microsoft​ Edge"
+          }
+        }
+      ],
+      "timeout_ms": 6000,
+      "side_effect": "none"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "保存",
+        "path": [
+          {
+            "role": "Document",
+            "label": "Reflex T8"
+          },
+          {
+            "role": "Button",
+            "label": "保存"
+          }
+        ],
+        "window_app": "msedge.exe",
+        "window_title": "Reflex T8 和另外 2 个页面 - 个人 - Microsoft​ Edge"
+      },
+      "src_seq": [
+        10
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "文件名:",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "文件名:"
+              }
+            ],
+            "window_app": "msedge.exe",
+            "window_title": "另存为"
+          }
+        }
+      ],
+      "timeout_ms": 5000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "文件名:",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "文件名:"
+          }
+        ],
+        "window_app": "msedge.exe",
+        "window_title": "另存为"
+      },
+      "value": "{pdf}",
+      "src_seq": [
+        14
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{pdf}"
+          ]
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "msedge.exe",
+      "window_title": "另存为",
+      "src_seq": [
+        15
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [
+        {
+          "file_updated": "{pdf}"
+        },
+        {
+          "window_gone": {
+            "title": "另存为",
+            "app": "msedge.exe"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "task": "Open the local web page {page} in Microsoft Edge and print it to a PDF file saved at {pdf} (printer: Save as PDF).",
+  "check": [
+    {
+      "file_updated": "{pdf}"
+    }
+  ],
+  "cleaned": "auto"
+}

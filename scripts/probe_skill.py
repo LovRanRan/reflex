@@ -43,7 +43,7 @@ try:
         print("done_at:", r.done_at)
     else:
         r = rp.replay(part, pre["params"], ROOT / "runs" / f"probe_{a.task}", confirm="auto")
-    time.sleep(1.5)
+    time.sleep(float(__import__("os").environ.get("PROBE_WAIT", "1.5")))
     print("replay:", r.ok, r.steps_done, r.error[:200])
     import mss
     import mss.tools
@@ -58,8 +58,9 @@ try:
         ctypes.windll.user32.GetClassNameW(ctypes.c_void_p(w.window_id), buf, 128)
         print("window", w.title, w.app_name, w.bounds, "class:", buf.value)
         for e in rp._safe_snapshot(w) or []:
-            if e.role == "Button" and e.label in ("OK", "Cancel"):
-                print("   ", e.role, e.label, e.frame)
+            if e.role == "Button" and e.label in ("OK", "Cancel", "保存", "取消"):
+                by = {x.element_index: x for x in rp._safe_snapshot(w) or []}
+                print("   ", e.role, e.label, e.frame, "path:", rp._path_of(e, by, 4))
     print("bench check:", task.check())
     for f in sorted(bench._app_dir(a.task).iterdir()):
         print(" ", f.name, f.stat().st_size, f.read_bytes()[:16])

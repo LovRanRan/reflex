@@ -115,8 +115,13 @@ def _rewrite_explorer_nav(steps: list[dict[str, Any]], notes: list[str]) -> list
     """[ctrl+l] [ctrl+a] (set_value on address bar | type_text in explorer) Return -> launch.
     Background Return is silently ignored when the address bar has no keyboard focus (T2 replay)."""
     def is_addr_write(s):
+        # D17 only for Explorer and a FOLDER: with Edge's address bar it once became
+        # 'launch explorer.exe page.html', which opened the page in the default browser (Chrome)
+        if re.search(r"\.[A-Za-z0-9]{1,5}$", s.get("value") or ""):
+            return False  # a file, not a folder
         if s["action"] == "set_value":
-            return (s["target"]["label"] or "").lower() in ADDRESS_LABELS
+            return (s["target"]["label"] or "").lower() in ADDRESS_LABELS \
+                and (s["target"].get("window_app") or "").lower() == "explorer.exe"
         return s["action"] == "type_text" and (s.get("window_app") or "").lower() == "explorer.exe" \
             and re.match(r"^[A-Za-z]:\\", s["value"] or "")
 
@@ -136,6 +141,44 @@ def _rewrite_explorer_nav(steps: list[dict[str, Any]], notes: list[str]) -> list
             else:
                 out.append({"action": "launch", "value": "explorer.exe", "args": [path], "src_seq": seqs})
             notes.append(f"seq {seqs}: explorer address-bar navigation -> launch explorer.exe <path> (D17)")
+            k = j + 2
+            continue
+        out.append(steps[k]); k += 1
+    return out
+
+
+BROWSERS = {"msedge.exe", "chrome.exe", "firefox.exe", "brave.exe"}
+
+
+def _rewrite_browser_nav(steps: list[dict[str, Any]], notes: list[str]) -> list[dict[str, Any]]:
+    """D77: in a browser, [ctrl+l / click address bar] (type_text | set_value) Return -> launch <browser> <url>.
+    The browser is named explicitly, so the page never goes to the default browser; no foreground keys."""
+    def app_of(s):
+        """the browser, only for its MAIN window - its Save as dialog belongs to the same process"""
+        app = ((s.get("target") or {}).get("window_app") or s.get("window_app") or "").lower()
+        title = re.sub("[\u200b\u200c\u200d\u2060\ufeff]", "", _title(s) or "")
+        return app if re.search(r"Microsoft ?Edge|Google Chrome|Mozilla Firefox|Brave", title) else ""
+
+    out: list[dict[str, Any]] = []
+    k = 0
+    while k < len(steps):
+        j, br = k, None
+        while j < len(steps) and app_of(steps[j]) in BROWSERS and (
+                (steps[j]["action"] == "key" and steps[j]["value"].lower() in {"ctrl+l", "ctrl+a", "alt+d", "f6"})
+                or (steps[j]["action"] == "click" and (steps[j]["target"].get("role") == "Edit"))):
+            br = app_of(steps[j]); j += 1
+        w = steps[j] if j < len(steps) else None
+        if w and w["action"] in ("type_text", "set_value") and app_of(w) in BROWSERS and (br is None or app_of(w) == br) \
+                and (j > k or w["action"] == "set_value") and j + 1 < len(steps) \
+                and steps[j + 1]["action"] == "key" and steps[j + 1]["value"].lower() in {"return", "enter"} \
+                and re.match(r"^([A-Za-z]:\\|https?://|file:|www\.|\{)", w["value"] or ""):
+            exe = br or app_of(w)
+            seqs = [q for st in steps[k:j + 2] for q in st["src_seq"]]
+            if out and out[-1]["action"] == "launch" and out[-1]["value"].lower() == exe and not out[-1].get("args"):
+                out[-1]["args"] = [w["value"]]; out[-1]["src_seq"] += seqs
+            else:
+                out.append({"action": "launch", "value": exe, "args": [w["value"]], "src_seq": seqs})
+            notes.append(f"seq {seqs}: browser address bar -> launch {exe} <url> (D77)")
             k = j + 2
             continue
         out.append(steps[k]); k += 1
@@ -285,6 +328,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
 
     # 1b) D17: Explorer address-bar navigation -> `launch explorer.exe <path>` (one background step)
     steps = _rewrite_explorer_nav(steps, notes)
+    steps = _rewrite_browser_nav(steps, notes)  # D77
 
     # 2) drop click / Ctrl+A right before set_value on the same box
     kept: list[dict[str, Any]] = []
@@ -359,12 +403,14 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         if nxt and nxt.get("target"):
             post.append({"exists": nxt["target"]})
         elif nxt and nxt["action"] in ("key", "type_text") and nxt.get("window_title") \
+                and s["action"] != "launch" \
                 and nxt["window_title"] not in seen_titles \
                 and nxt["window_title"].strip().lower() not in LAUNCHER_TITLES \
                 and (nxt.get("window_app") or "").lower() not in LAUNCHER_APPS:
             # D62: the next keyboard step works in a window that first appears now (Save as after
             # Ctrl+Shift+S) and has no target to wait for -> wait for the window, else its keys race
-            # ahead and land in the editor. Only NEW titles: an editor title can carry param text.
+            # ahead and land in the editor. Only NEW titles: an editor title can carry param text. Not after
+            # a launch: D61 waits for the new window, and a browser's title is the page's (T8).
             post.append({"window_title_contains": nxt["window_title"]})
         if nxt and nxt["action"] == "read" and k + 2 < len(steps) and steps[k + 2].get("target"):
             # a read changes nothing on screen -> chain through it as well (else the launch
@@ -380,7 +426,7 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             # still be processing the value (Paint linked Vertical to Horizontal after OK fired -> the
             # resize was lost 1 in 2) -> wait for the window's fields to settle first
             s["settle"] = True
-        if s["action"] in ("click", "set_value") and s.get("target") and nxt \
+        if ((s["action"] in ("click", "set_value") and s.get("target")) or s["action"] == "launch") and nxt \
                 and nxt["action"] in ("key", "type_text") and not nxt.get("target"):
             # D72: the next step is keyboard input with no target to wait for -> let this window settle
             # first (Paint applied the resize after its dialog closed; Ctrl+Shift+S saved the old image)
@@ -390,6 +436,8 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         elif nxt and nxt.get("target") and s.get("target") and \
                 nxt["target"]["window_title"] != s["target"]["window_title"]:
             s["timeout_ms"] = 5000
+        elif s["action"] == "key" and "+" in s["value"] and any("exists" in c for c in s["post"]):
+            s["timeout_ms"] = 6000  # a shortcut opening a dialog / print preview (Edge: >3 s right after start)
         else:
             s["timeout_ms"] = 3000
         if set(s["src_seq"]) & set(irreversible) and s["action"] not in {"set_value", "type_text", "read", "keypad"}:

@@ -103,13 +103,21 @@ class Desktop:
     def tidy(self) -> dict[str, int]:
         if not self.on:
             return {"killed": 0, "closed": 0}
-        kill, close = plan_tidy(self.base_hwnds, self.base_pids, self._windows(), self.self_pids)
-        for pid in kill:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+        wins = self._windows()
+        kill, close = plan_tidy(self.base_hwnds, self.base_pids, wins, self.self_pids)
         import ctypes
 
-        for h in close:
-            ctypes.windll.user32.PostMessageW(ctypes.c_void_p(h), 0x0010, 0, 0)  # WM_CLOSE
+        # D75: ask first (WM_CLOSE to every new window), force only what is still running after 2 s -
+        # a killed Edge shows 'Restore pages' next time and restores the old tabs
+        for h, pid, _ in wins:
+            if h in close or pid in kill:
+                ctypes.windll.user32.PostMessageW(ctypes.c_void_p(h), 0x0010, 0, 0)  # WM_CLOSE
+        if kill:
+            t0 = time.time()
+            while time.time() - t0 < 2.0 and kill & self._pids():
+                time.sleep(0.2)
+            for pid in kill & self._pids():
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
         if kill or close:
             time.sleep(0.8)
         empty_clipboard()

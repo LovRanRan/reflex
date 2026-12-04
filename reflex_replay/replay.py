@@ -76,6 +76,26 @@ class ReplayResult:
     done_at: int | None = None  # probe mode: first step after which on_step said "task done"
 
 
+def resolve_exe(name: str) -> str:
+    """D74: 'msedge.exe' is not on PATH; Windows finds it through App Paths (as Win+R does)."""
+    import shutil
+
+    if os.path.isabs(name) or shutil.which(name):
+        return name
+    if sys.platform == "win32":
+        import winreg
+
+        for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(root, rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{name}") as k:
+                    path = winreg.QueryValue(k, None).strip('"')
+                    if path and os.path.exists(path):
+                        return path
+            except OSError:
+                continue
+    return name
+
+
 def _read_text(path: str) -> str:
     """Notepad may save UTF-8 (with or without BOM), UTF-16 or the ANSI code page."""
     data = open(path, "rb").read()
@@ -452,7 +472,13 @@ class Replayer:
         (SDK smoke run 2: the text went into the previous run's note_1.txt). An app that only
         re-activates its single window (Calculator) shows nothing new: go on after LAUNCH_NEW_S."""
         before = {w.window_id for w in self._app_windows(None)}
-        subprocess.Popen([step["value"], *step.get("args", [])])
+        exe, args = resolve_exe(step["value"]), step.get("args", [])
+        try:
+            subprocess.Popen([exe, *args])
+        except FileNotFoundError:
+            if sys.platform != "win32":
+                raise
+            os.startfile(step["value"], arguments=subprocess.list2cmdline(args))  # ShellExecute resolves aliases
         t0 = time.perf_counter()
         while time.perf_counter() - t0 < self.LAUNCH_NEW_S:
             # system windows that come and go on their own do not count (the IME's 'Windows 输入体验'
@@ -595,6 +621,10 @@ class Replayer:
             return self._read(step)
         if a == "launch":
             self._launch(step)
+            if step.get("settle"):  # D72: keys come next - let the new window finish loading first
+                wins = self._app_windows(None)
+                if wins:
+                    self._settle(wins[0])
             return
         if a == "keypad":
             self._keypad(step)

@@ -276,6 +276,10 @@ replay(skill, params, confirm):
 | D71 | （撤回）真实点击前把窗口相对坐标换成屏幕坐标 | — | 实测 Cua 的 frame 本就是屏幕坐标 |
 | D72 | 下一步是没有目标可等的键盘步 → 本步后等整个窗口连续两次读数一致（role / label / value，≤2 s） | 实跑 T7 | 画图在对话框关闭后异步缩放，Ctrl+Shift+S 存下旧图；1.5 s 延迟 2/2 通过证实 |
 | D73 | （撤回）对话框按钮用真鼠标点 | — | 不是原因 |
+| D74 | 启动：exe 不在 PATH 时查注册表 App Paths，再退 ShellExecute | 实跑 T8 | msedge.exe 只登记在 App Paths |
+| D75 | 关应用：先 WM_CLOSE，2–3 s 后仍在才强杀（SDK 重置与 bench 都是） | 同上 | 强杀的 Edge 下次提示「还原页面」并恢复旧标签 |
+| D76 | （撤回）拉前台失败时 SwitchToThisWindow | — | 会切换虚拟桌面 |
+| D77 | 浏览器主窗口里「Ctrl+L / 点地址栏 + 输入 + 回车」→ `launch <浏览器> <url>`；D17 只对 Explorer 且文件夹路径 | Haichuan 发现 Chrome 被打开 | D17 曾把 Edge 地址栏编成 `launch explorer.exe page.html`，网页交给了默认浏览器 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -608,5 +612,6 @@ replay(skill, params, confirm):
 | T10 | Excel | 表尾加一行（日期 / 客户 / 金额）→ 保存 | book, date, customer, amount | `file_updated` + `file_contains` 客户、金额 |
 
 - T7：learn 3 轮（每轮都暴露问题 → D66–D72），第 3 轮由 `learn(records=)` 0 调用清理 15 → 11 步、3/3；热 5/5、9.6 s。
+- T8：清理先后卡在 D74 / D75 / D77 / 启动后等待，`learn(records=)` 0 调用 → 5 步 3/3；热 5/5 7.2 s，冷 49.2 s（6.8×）。T7 冷 64.7 s（6.7×）。
 - 做法：`scripts/learn_bench.py --task Tn` 调 `rr.learn()`（重置 = bench setup + 关测试应用），冷基线 `bench.py`，热 `replay.py`。
 

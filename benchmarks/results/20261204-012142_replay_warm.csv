@@ -1,0 +1,6 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,focus_back,run_dir
+T8,,1,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.581,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-012142\T8_1\run1
+T8,,2,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.07,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-012142\T8_2\run1
+T8,,3,1,warm,edge_print_pdf,1,0,1,ok,1,,,6.913,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-012142\T8_3\run1
+T8,,4,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.201,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-012142\T8_4\run1
+T8,,5,1,warm,edge_print_pdf,1,0,1,ok,1,,,7.242,1,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-012142\T8_5\run1

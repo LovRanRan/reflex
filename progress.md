@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-04 · 重启 app 后经 MCP 复核：list_skills 11 个（含经 MCP 学会的 notepad_append_line，均带描述 + 示例参数）；notepad_append_line 重放 5.05 s，原内容保留、新行正确 |
-| **Next Action** | 4.① 设计文档 `docs/DESIGN_PREDICTIVE.md`（Claude 出方案，Haichuan 拍板）。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-04 · 预测执行设计草案 v0（P1–P10 + 竞品差异 + 验收对照组） |
+| **Next Action** | Haichuan 拍板 DESIGN_PREDICTIVE P1–P10 → 定稿 → 4.② 抽核心 + 驱动接口。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -129,7 +129,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - 注：2026-12-04 转向预测执行后，③ 之后整体搁置（按 project 做、不做产品化）；② 的 PyPI 可顺手完成；现有不可逆确认够 demo 用
 
 ### 4. 预测执行 — 主攻 browser use，桌面作泛化证明（2026-12-04 开始，约 2–3 周）
-- [ ] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
+- [/] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`（草案 v0 ✅，P1–P10 待拍板）：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
 - [ ] ② 抽出共享核心（规划 / 校验 / 升级 / 编译技能）+ 驱动接口；现有 UIA 重放作为桌面驱动
 - [ ] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）
 - [ ] ④ 浏览器 benchmark：6–10 个没学过的任务（本地网页 + 稳定公开网站，单站 / 跨页带新变量），终态可自动判定；开放式任务只做 demo
@@ -281,6 +281,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (10:10) — 预测执行设计草案 v0
+- **做了什么**：`docs/DESIGN_PREDICTIVE.md`：目标与时间模型、竞品差异（browser-use / Stagehand / UFO² / Accio / Speculative Actions）、流程、P1–P10 选项 + 推荐、验收对照组（B0 截图 / B1 文本树逐步 / B2 browser-use / R）。
+- **发现**：「一次多步 + 校验」已有 UFO² 投机多动作、browser-use 多动作；差异点只能是每步可核对的预期状态（可跨页连续执行）+ 沉淀技能 + 拆分数据。
+- **下一步**：Haichuan 拍板 P1–P10。
+- **谁写的**：Claude 起草，待 Haichuan 决策。
 
 ### 2026-12-04 (09:55) — 方向调整：预测执行，主攻 browser use
 - **做了什么**：讨论项目意义与初衷。结论：现在的重放层只覆盖重复任务；人比 AI 快在连续感知、预判、只在意外时思考、肌肉记忆；Reflex 补上「预判 + 意外才调模型」就能加速没见过的任务。定为 project（不做 app），主攻 browser use，桌面作泛化证明。Roadmap 新增 §4。

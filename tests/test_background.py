@@ -172,6 +172,25 @@ def test_browser_address_bar_becomes_launch_d77_and_never_explorer_d17():
     assert all(s["action"] != "launch" or s["value"] != "explorer.exe" for s in C._rewrite_explorer_nav(edge_addr, []))
 
 
+def test_typing_into_a_box_with_text_stays_typing_d88(tmp_path):
+    """Ctrl+End then type a line into a document that already has text: set_value would wipe it."""
+    NP, ed = "Notepad.exe", {"app": "Notepad.exe", "title": "todo.txt - Notepad"}
+    doc = {"role": "Document", "label": "Text editor", "value": "first item\rbuy milk 42"}
+    new = {"role": "Edit", "label": "File name:", "value": "C:\\w\\a.txt"}
+    recs = [_key(1, ed, "ctrl+End"), _type(2, {**ed, "title": "*todo.txt - Notepad"}, "buy milk 42", doc),
+            _type(3, {"app": NP, "title": "Save as"}, "C:\\w\\a.txt", new)]
+    f = tmp_path / "record.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in recs), encoding="utf-8")
+    sk, notes = compile_record(f, "append", {"line": "buy milk 42", "path": "C:\\w\\a.txt"}, set(), set(),
+                               [{"file_ends_with": ["{path}", "{line}"]}])
+    acts = [(s["action"], s.get("value")) for s in sk["steps"]]
+    assert ("key", "ctrl+End") in acts and ("type_text", "{line}") in acts
+    tt = next(s for s in sk["steps"] if s["action"] == "type_text")
+    assert tt["window_title"] == "todo.txt - Notepad"  # the window BEFORE typing, not '*todo.txt' after it
+    assert ("set_value", "{path}") in acts  # a box that holds exactly what was typed is still set_value
+    assert any("(D88)" in n for n in notes)
+
+
 # ---------------- replay against a fake Explorer ----------------
 class FakeExplorer:
     BAR = ["重命名", "剪切", "粘贴", "更多选项"]

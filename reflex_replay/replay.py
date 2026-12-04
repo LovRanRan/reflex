@@ -278,6 +278,13 @@ class Replayer:
             return not os.path.exists(arg)
         if kind == "file_contains":  # D53: user-task end-state check [path, text]
             return os.path.exists(arg[0]) and _norm(arg[1]) in _norm(_read_text(arg[0]))
+        if kind == "file_last_line":  # D89: the last non-empty line is exactly this (a line glued on fails)
+            if not os.path.exists(arg[0]):
+                return False
+            lines = [ln.strip() for ln in _norm(_read_text(arg[0])).split("\n") if ln.strip()]
+            return bool(lines) and lines[-1] == _norm(arg[1])
+        if kind == "file_ends_with":  # D88: text added at the END of a file (pair with a check on the rest: a wiped file "ends with" it too)
+            return os.path.exists(arg[0]) and _norm(_read_text(arg[0])).endswith(_norm(arg[1]))
         if kind == "image_size":  # D65: [path, width, height] (T7 resize)
             if not os.path.exists(arg[0]):
                 return False

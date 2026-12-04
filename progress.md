@@ -67,10 +67,10 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | Field | Value |
 |---|---|
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
-| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
-| **Blocker** | 无（D87 后需再重启一次桌面 app 让 reflex-mcp 加载新代码） |
-| **Last Activity** | 2026-12-04 · 查明桌面 app 只给 MCP 服务器传白名单环境变量（用户级 key 也被过滤）→ D87 reflex-mcp 启动时从 Windows 用户环境变量读取；D86 跨进程桌面文件锁（app 起了 2 个 reflex-mcp） |
-| **Next Action** | 重启桌面 app → 重测 learn_skill（notepad_append_line）；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
+| **Blocker** | 无 |
+| **Last Activity** | 2026-12-04 · 经 MCP 学会新技能 notepad_append_line（4 分钟 $0.15，7 步 3/3），重放发现把文件整个覆盖 → D88 修编译；再发现新行接在行尾 → D89 `file_last_line`；runner 加固 |
+| **Next Action** | 重启桌面 app 让 reflex-mcp 加载 D88 / D89；② 剩 PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -116,7 +116,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
 - [x] ① pip 包 + 稳定 SDK 接口 — D52–D81；`pip install -e .` 可用（PyPI 发布并入 ②）；验收：T7–T10 由 SDK 在 4 个新应用做成，Benchmark 10 任务热 50/50、7.0× ✅ 2026-12-04
-- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；待：learn_skill 实测、PyPI
+- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；learn_skill 经 MCP 实测 ✅（暴露 D88 / D89）；待：PyPI
 - [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
 - [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
@@ -131,6 +131,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 任务 | 模式 | 次数 | 成功 | 平均耗时 | 模型调用 | 成本 | 备注 |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-04 | MCP learn_skill | notepad_append_line（新任务，经 MCP） | 3 冷 + 11 清理 | 3/3 冷、验证 3/3 | 冷 30–41 s；重放 4.73 s | 20 | $0.148 | 学成 7 步；重放把文件整个覆盖（D88）→ 用原录制按新规则重学 8 步（保留 Ctrl+End）3/3，重放 5.07 s 原内容保留，但新行接在行尾（D89） |
 | 2026-12-04 | MCP（Claude 桌面 app 对话） | list / run / 不可逆确认 | 3 | 3/3 | edge_print_pdf 7.43 s；calc_to_notepad 5.07 s | 0 | $0 | edge 用新 pdf 名 test.pdf（参数化生效）；calc 不带开关被拒（`needs_confirmation`），确认后执行，result2.txt = 9 |
 | 2026-12-04 | T1–T10 | **warm · 正式（10 任务，当前代码）** | 5 ×10 | 50/50 | 3.42 / 7.95 / 5.00 / 2.10 / 4.60 / 4.50 / 10.18 / 7.17 / 10.95 / 6.36 s | 0 | $0 | 合计 434.1 → 62.2 s（7.0×）；T1–T6 比 12-01 慢约 2%（27.57 vs 27.14 s）。CSV `20261204-023659_replay_warm.csv` |
 | 2026-12-04 | T1–T10 | 回归（D81 前） | 5 ×10 | 46/50 | — | 0 | $0 | T2 1/5（临时菜单宿主窗口挡住 folder_open）；另一轮 T9 0/5（学到 1 s 启动超时 + 被强杀的 Word 重开文档）。CSV `20261204-021521`、`20261204-022700` |
@@ -243,6 +244,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-04 | 打字编成 `set_value` 仅当框里打完的内容正好等于打入的文字；否则在光标处粘贴并保留前面的移光标按键（D88）；新判定 `file_ends_with`、`file_last_line`（最后一行正好是该文字，D89），Claude 提议判定时优先 `file_last_line` + 内容保留检查；runner 改用 `os.replace`、单任务异常不退出、读任务前等 0.3 s | 经 MCP 学的技能重放时把 todo.txt 整个覆盖（Ctrl+End 后打字被编成整体替换），判定只查「包含该行」没发现；之后新行被接在上一行末尾（文件末尾没有换行时重放同样的按键），`file_ends_with` 也没发现；runner 因半截写入的任务文件崩溃 | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | 桌面锁加文件锁 `~/.reflex/desk.lock`，跨进程互斥（D86）；reflex-mcp 启动时，进程里缺的 `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` / `REFLEX_HOME` 从 Windows 用户（再系统）环境变量读取，不覆盖已有值（D87） | 桌面 app 同时起了 2 个 reflex-mcp，线程锁互相看不见；app 只传白名单环境变量，设成用户变量并重启后进程里仍无 key；不把 key 明文写进配置文件 | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | 技能存学习时的示例参数（D85），`list_skills` 返回；T1–T6 补 `task` / `check` / 示例参数，T7–T10 补示例参数（步骤不变） | 对话里 Claude 只看到参数名，不知道填完整路径还是文件名；T1–T6 无描述 | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | MCP server（D82–D84）：工具 = `list_skills` / `run_skill` / `learn_skill`（后台任务，立即返回 job_id）/ `get_job`；`run_skill` 默认 `allow_irreversible=false`，有不可逆步就不执行、列出这些步，由 Claude 在对话里问用户后带开关重调；失配回退默认开、单次上限 $0.10 | Haichuan：都按推荐；learn 要 5–10 分钟，客户端会取消长调用（桌面版 stdio 约 60 s）；MCP 里不能用控制台 input() | DESIGN_SKILL_REPLAY §16 |
@@ -264,6 +266,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (04:15) — 经 MCP 学会新技能；D88 / D89
+- **做了什么**：重启 app 后经 MCP 调 `learn_skill`（notepad_append_line，workdir `sandbox/mcp_learn`）→ 4 分钟、$0.148，3 次冷启动全过，7 步 3/3。经 MCP 用新内容重放 4.73 s 通过，但 todo.txt 只剩新的一行：Ctrl+End 后打字被编成 `set_value`（整体替换），判定只查「包含」没发现 → D88。`scripts/learn_from_records.py`（任意技能用已有录制重学）按新规则重学 8 步 3/3（保留 Ctrl+End，判定加 `file_ends_with` + 原内容保留）；`scripts/run_skill.py` 重放：原内容保留，但新行接在上一行末尾（学习后文件末尾没有换行）→ D89 `file_last_line`，并把这一局限写进 README。期间 runner 被半截写入的任务文件弄崩 → 加固（os.replace、单任务异常不退出、读前等 0.3 s）；学习脚本加 faulthandler（每 90 s 打印调用栈，便于查卡住）。
+- **验证**：离线 106/106。
+- **待办**：桌面 app 里的 reflex-mcp 还是旧代码，需重启 app。
+- **谁写的**：Claude；Haichuan 重启 runner / app。
 
 ### 2026-12-04 (03:35) — 桌面 app 不传 key：D86 / D87
 - **做了什么**：Haichuan 设好用户级 `ANTHROPIC_API_KEY`（检查：`sk-ant-`、106 字符，未打印）并重启 app；新进程 03:27 启动（晚于 03:26 的设置），learn 仍报无 key → MCP 客户端只给 stdio 服务器传白名单环境变量。D87：`load_user_env()` 从 HKCU / HKLM Environment 补齐缺失的变量。另发现 app 起了 2 个 reflex-mcp 进程 → D86 文件锁跨进程互斥。新增 `scripts/check_api_key_env.py`、`check_mcp_process_env.py`、`check_load_user_env.py`（都只读、不打印 key）。

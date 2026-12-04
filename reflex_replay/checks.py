@@ -18,6 +18,8 @@ KINDS = {
     "file_absent": "path does not exist",
     "file_updated": "file was written during this run (an old file must not pass)",
     "file_contains": "[path, text]: text file (or .docx/.xlsx/.pptx) at path contains text (whitespace-normalised)",
+    "file_last_line": "[path, text]: the last non-empty line of a text file is exactly text - for a line added at the end",
+    "file_ends_with": "[path, text]: text file ends with text",
     "file_readonly": "file has the read-only attribute",
     "image_size": "[path, width, height]: image file has exactly this size in pixels",
     "window_title_contains": "some open window's title contains this text",
@@ -34,7 +36,8 @@ Parameters (refer to them as {{name}} inside strings so the checks work with oth
 {params}
 
 Rules: 1-3 checks. Prefer file checks. Use file_updated or file_contains for a file the task writes
-(file_exists alone also passes on an old file). Only use paths stated in the task or parameters.
+(file_exists alone also passes on an old file). For a line added to an existing file use file_last_line
+together with file_contains on text that must still be there (a wiped file also "ends with" the line). Only use paths stated in the task or parameters.
 Reply with a JSON array only, e.g. [{{"file_updated": "{{path}}"}}]."""
 
 
@@ -52,9 +55,9 @@ def validate(checks: Any, params: dict[str, str]) -> list[dict[str, Any]]:
         (kind, arg), = c.items()
         if kind not in KINDS:
             raise CheckError(f"unknown check {kind!r} (allowed: {', '.join(KINDS)})")
-        if kind == "file_contains":
+        if kind in ("file_contains", "file_ends_with", "file_last_line"):
             if not (isinstance(arg, list) and len(arg) == 2 and all(isinstance(x, str) for x in arg)):
-                raise CheckError("file_contains takes [path, text]")
+                raise CheckError(f"{kind} takes [path, text]")
         elif kind == "image_size":
             if not (isinstance(arg, list) and len(arg) == 3 and all(isinstance(x, str) for x in arg)):
                 raise CheckError("image_size takes [path, width, height] (strings)")

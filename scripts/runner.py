@@ -50,7 +50,7 @@ def run(job: Path) -> None:
         why = f"bad job file: {e}"
     else:
         why = allowed(args)
-    job.rename(job.with_suffix(".taken"))
+    os.replace(job, job.with_suffix(".taken"))  # replace: a re-submitted id must not crash the runner
     if why:
         out.write_text(f"REFUSED: {why}\n", encoding="utf-8")
         done.write_text("refused", encoding="utf-8")
@@ -79,7 +79,15 @@ def main() -> None:
         while True:
             jobs = sorted(QUEUE.glob("*.json"))
             if jobs:
-                run(jobs[0])
+                time.sleep(0.3)  # a job file still being written (copied over the network share) reads empty
+                try:
+                    run(jobs[0])
+                except Exception as e:  # noqa: BLE001 - one bad job must not stop the runner
+                    print(f"[{time.strftime('%H:%M:%S')}] {jobs[0].stem}: runner error {type(e).__name__}: {e}")
+                    try:
+                        os.replace(jobs[0], jobs[0].with_suffix(".bad"))
+                    except OSError:
+                        pass
             else:
                 time.sleep(0.5)
     except KeyboardInterrupt:

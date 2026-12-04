@@ -10,6 +10,9 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+import faulthandler
+
+faulthandler.dump_traceback_later(90, repeat=True)  # a hang prints where it is stuck, every 90 s
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))

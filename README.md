@@ -171,7 +171,7 @@ Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything
 | `reflex_replay/bench.py` · `perturb.py` | the 10 tasks, perturbations |
 | `skills/` | compiled skills (JSON, versioned) |
 | `benchmarks/` | CSVs, `manifest.json`, `REPORT.md`, chart |
-| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D85) and experiment, in Chinese |
+| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D89) and experiment, in Chinese |
 | `progress.md` | progress log with all experiments, including failed ones (Chinese) |
 
 ## Limitations
@@ -179,6 +179,7 @@ Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything
 - **Windows only, and tested on one machine.** UI languages other than this machine's were not tested (zh-CN Explorer / Edge, en-US Notepad / Calculator / Paint / Word / Excel).
 - **The shortcut → UI-element table is hand-written** for Notepad, Explorer and Calculator. Elsewhere an unmapped shortcut uses the foreground keyboard (T7–T10: 1–4 steps each). Planned: Claude maps unknown shortcuts once at compile time.
 - **App state a skill relies on is not reset by Reflex**: e.g. T9 assumes Word's "Open file after publishing" stays off (Word remembers it). `learn()` resets files in `workdir=` and closes the windows it opened; anything else is your `setup=`.
+- **A skill replays what was done, it does not decide.** If the right keystrokes depend on the current state (e.g. whether a file already ends with a line break before a line is appended), the replay does what the recorded run did. A precise end-state check (`file_last_line`) catches the difference, and the 1-step repair can then fix it.
 - **Some system dialogs take focus** (T6's Properties). The focus guard hands focus back, but a few keystrokes can be lost.
 - **Not supported yet:** modifier clicks (Ctrl+click multi-select), loops over a variable number of items, automatic marking of irreversible steps, check-box state in non-Win32 dialogs.
 - **Not on PyPI yet** (`pip install -e ".[mcp]"` from this repo works). The MCP server was tried with the Claude desktop app on Windows only.

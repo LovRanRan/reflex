@@ -315,6 +315,12 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
             enter = text.endswith("\n")
             box = _typed_box(r.get("after") or {})
             win = (r.get("after") or {}).get("window") or {}
+            nv = lambda v: (v or "").replace("\r\n", "\n").replace("\r", "\n").strip()  # noqa: E731
+            if box and box.get("value") is not None and nv(box["value"]) != nv(text):
+                # D88: the box holds MORE than what was typed (text added to a document, after Ctrl+End):
+                # set_value would replace everything (the MCP test wiped todo.txt) -> paste at the caret
+                notes.append(f"seq {r['seq']}: typed into a box that already had text -> type_text at the caret (D88)")
+                box = None
             start = _prev_window(recs, i)
             if start and (enter or not box):
                 # D60: typing happens in the window in front BEFORE it; `after` can be another window

@@ -244,3 +244,31 @@ def test_learn_without_api_key_fails_before_the_desktop(tmp_path, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     with pytest.raises(sdk.LearnError, match="ANTHROPIC_API_KEY"):
         sdk.learn("x_task", "type {t}", {"t": "a"})
+
+
+def test_file_ends_with_check_d88(tmp_path):
+    from types import SimpleNamespace as NS
+
+    from reflex_replay.replay import Replayer
+
+    f = tmp_path / "todo.txt"
+    f.write_bytes("first item\r\nbuy milk 42\r\n".encode())
+    rp = Replayer.__new__(Replayer)
+    assert rp._check({"file_ends_with": [str(f), "buy milk 42"]}, None)
+    f.write_text("buy milk 42")  # wiped and replaced: still "contains", still "ends with" - pair it with a
+    assert rp._check({"file_ends_with": [str(f), "buy milk 42"]}, None)  # content check of the rest
+    f.write_text("buy milk 42\nfirst item")
+    assert not rp._check({"file_ends_with": [str(f), "buy milk 42"]}, None)
+    checks.validate([{"file_ends_with": ["{p}", "x"]}], {"p": "a"})
+
+
+def test_file_last_line_catches_a_glued_line_d89(tmp_path):
+    from reflex_replay.replay import Replayer
+
+    f = tmp_path / "todo.txt"
+    rp = Replayer.__new__(Replayer)
+    f.write_bytes(b"first item\r\nbuy milk 42call mom at 7pm")
+    chk = {"file_last_line": [str(f), "call mom at 7pm"]}
+    assert not rp._check(chk, None) and rp._check({"file_ends_with": [str(f), "call mom at 7pm"]}, None)
+    f.write_bytes(b"first item\r\nbuy milk 42\r\ncall mom at 7pm\r\n")
+    assert rp._check(chk, None)

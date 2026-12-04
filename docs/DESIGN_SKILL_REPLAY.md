@@ -290,6 +290,8 @@ replay(skill, params, confirm):
 | D85 | 技能存 `example_params`（学习时的参数值），`list_skills` 返回；SDK 之前的 T1–T6 补 `task` / `check` / 示例参数 | 实测 MCP | 对话里 Claude 要知道每个技能做什么、参数怎么填 |
 | D86 | 桌面锁 = 线程锁 + 文件锁 `~/.reflex/desk.lock`（Windows `msvcrt.locking`，其他 `flock`） | 实测 | 桌面 app 起了 2 个 reflex-mcp 进程 |
 | D87 | reflex-mcp 启动时，从 Windows 用户 / 系统环境变量补齐进程里缺的 API key 与 REFLEX_HOME，不覆盖已有值 | 实测 | MCP 客户端只传白名单环境变量；避免把 key 明文写进客户端配置 |
+| D88 | 打字编成 `set_value` 仅当框里打完的内容正好等于打入的文字；否则 `type_text`（光标处粘贴），前面的移光标按键保留 | 经 MCP 实测 | Ctrl+End 后追加被编成整体替换，文件被覆盖 |
+| D89 | 新判定 `file_last_line`（最后一个非空行正好是该文字）、`file_ends_with`；提议判定时「追加一行」用 `file_last_line` + 内容保留检查 | 同上 | `file_contains` / `file_ends_with` 都放过了覆盖和接在行尾；技能重放按键、不做判断，靠精确判定把差异暴露给回退 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 

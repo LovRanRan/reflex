@@ -68,9 +68,9 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 |---|---|
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.4 |
-| **Blocker** | 桌面 app 启动的 reflex-mcp 没有 ANTHROPIC_API_KEY → learn_skill 无法冷启动；需 Haichuan 设用户级环境变量并重启 app |
-| **Last Activity** | 2026-12-04 · 经 MCP 首测 learn_skill 失败：app 进程无 API key（3 次冷启动 0 s 报认证错误）；learn 改为先查 key、失败原因带进结果，run_skill 无 key 时关回退 |
-| **Next Action** | Haichuan 设 `ANTHROPIC_API_KEY`（用户级）并重启 app → 重测 learn_skill（notepad_append_line，workdir `sandbox/mcp_learn`）；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
+| **Blocker** | 无（D87 后需再重启一次桌面 app 让 reflex-mcp 加载新代码） |
+| **Last Activity** | 2026-12-04 · 查明桌面 app 只给 MCP 服务器传白名单环境变量（用户级 key 也被过滤）→ D87 reflex-mcp 启动时从 Windows 用户环境变量读取；D86 跨进程桌面文件锁（app 起了 2 个 reflex-mcp） |
+| **Next Action** | 重启桌面 app → 重测 learn_skill（notepad_append_line）；PyPI 发布（需 Haichuan 的 PyPI 账号）。发帖草稿数字改为 10 任务 7.0×。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -243,6 +243,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-04 | 桌面锁加文件锁 `~/.reflex/desk.lock`，跨进程互斥（D86）；reflex-mcp 启动时，进程里缺的 `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` / `REFLEX_HOME` 从 Windows 用户（再系统）环境变量读取，不覆盖已有值（D87） | 桌面 app 同时起了 2 个 reflex-mcp，线程锁互相看不见；app 只传白名单环境变量，设成用户变量并重启后进程里仍无 key；不把 key 明文写进配置文件 | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | 技能存学习时的示例参数（D85），`list_skills` 返回；T1–T6 补 `task` / `check` / 示例参数，T7–T10 补示例参数（步骤不变） | 对话里 Claude 只看到参数名，不知道填完整路径还是文件名；T1–T6 无描述 | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | MCP server（D82–D84）：工具 = `list_skills` / `run_skill` / `learn_skill`（后台任务，立即返回 job_id）/ `get_job`；`run_skill` 默认 `allow_irreversible=false`，有不可逆步就不执行、列出这些步，由 Claude 在对话里问用户后带开关重调；失配回退默认开、单次上限 $0.10 | Haichuan：都按推荐；learn 要 5–10 分钟，客户端会取消长调用（桌面版 stdio 约 60 s）；MCP 里不能用控制台 input() | DESIGN_SKILL_REPLAY §16 |
 | 2026-12-04 | 路径参数派生 `{p:dir}` / `{p:name}`（D79）；启动步超时不随学习降到编译值以下（D80）；菜单宿主「主机弹出窗口」排除在窗口列表外、`folder_open` 不再要求在最前（D81）；Word / Excel / 画图也先正常关闭（D75 扩展）；正式热数据改用一次 T1–T10 全量回归 | T10 录制先进文件夹再双击文件 → 参数未用；T9 在交替运行里被学到 1 s 的启动超时卡住、被强杀的 Word 自动重开上次文档；T2 被临时菜单窗口卡住 2/5 | DESIGN_SKILL_REPLAY §15 |
@@ -263,6 +264,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-04 (03:35) — 桌面 app 不传 key：D86 / D87
+- **做了什么**：Haichuan 设好用户级 `ANTHROPIC_API_KEY`（检查：`sk-ant-`、106 字符，未打印）并重启 app；新进程 03:27 启动（晚于 03:26 的设置），learn 仍报无 key → MCP 客户端只给 stdio 服务器传白名单环境变量。D87：`load_user_env()` 从 HKCU / HKLM Environment 补齐缺失的变量。另发现 app 起了 2 个 reflex-mcp 进程 → D86 文件锁跨进程互斥。新增 `scripts/check_api_key_env.py`、`check_mcp_process_env.py`、`check_load_user_env.py`（都只读、不打印 key）。
+- **验证**：离线 103/103；Windows 上去掉 key 的进程经 D87 读到 key。
+- **下一步**：再重启 app，重测 learn。
+- **谁写的**：Claude；Haichuan 设 key、重启 app。
 
 ### 2026-12-04 (03:25) — 经 MCP 首测 learn_skill：缺 API key
 - **做了什么**：在桌面 app 对话里调 `learn_skill`（notepad_append_line，workdir `sandbox/mcp_learn`）→ job 6.5 s 失败，3 次冷启动 0 s / 0 调用；`scripts/show_run.py` 看 summary：认证错误——桌面 app 启动的进程没有 `ANTHROPIC_API_KEY`（key 只在 VS Code 终端里）。改：`learn()` 在碰桌面前先查 key（`sdk.has_api_key` / `NO_KEY` 说明怎么设）；冷启动 error 原因写进 notes；`run_skill` 无 key 时自动关回退并注明。

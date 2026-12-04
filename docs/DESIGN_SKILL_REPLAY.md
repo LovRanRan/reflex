@@ -288,6 +288,8 @@ replay(skill, params, confirm):
 | D83 | 不可逆步：`run_skill(allow_irreversible=false)` 默认不执行含不可逆步的技能，返回这些步；用户在对话里确认后带 `true` 重调 | 同上 | MCP 里没有控制台；所有客户端都支持；不依赖 elicitation |
 | D84 | 回退默认开，单次运行模型花费上限 $0.10，超出即停 | 同上 | 自动修复是卖点；上限防失控 |
 | D85 | 技能存 `example_params`（学习时的参数值），`list_skills` 返回；SDK 之前的 T1–T6 补 `task` / `check` / 示例参数 | 实测 MCP | 对话里 Claude 要知道每个技能做什么、参数怎么填 |
+| D86 | 桌面锁 = 线程锁 + 文件锁 `~/.reflex/desk.lock`（Windows `msvcrt.locking`，其他 `flock`） | 实测 | 桌面 app 起了 2 个 reflex-mcp 进程 |
+| D87 | reflex-mcp 启动时，从 Windows 用户 / 系统环境变量补齐进程里缺的 API key 与 REFLEX_HOME，不覆盖已有值 | 实测 | MCP 客户端只传白名单环境变量；避免把 key 明文写进客户端配置 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 

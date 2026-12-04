@@ -24,7 +24,7 @@ def _skill(tmp_path, irreversible=False):
 
 
 def test_list_skills_reports_irreversible_and_foreground(tmp_path):
-    rx = M.Reflex(_skill(tmp_path, irreversible=True))
+    rx = M.Reflex(_skill(tmp_path, irreversible=True), lock_path=tmp_path / 'desk.lock')
     (s,) = rx.list_skills()
     assert s["id"] == "wipe" and s["foreground_steps"] == 1
     assert s["irreversible_steps"] == [{"step": 1, "action": "click", "target": "Delete"}]
@@ -32,7 +32,7 @@ def test_list_skills_reports_irreversible_and_foreground(tmp_path):
 
 def test_run_refuses_irreversible_until_allowed_d83(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
-    rx = M.Reflex(_skill(tmp_path, irreversible=True))
+    rx = M.Reflex(_skill(tmp_path, irreversible=True), lock_path=tmp_path / 'desk.lock')
     ran = []
     from reflex_replay.sdk import RunResult
 
@@ -44,13 +44,13 @@ def test_run_refuses_irreversible_until_allowed_d83(tmp_path, monkeypatch):
 
 
 def test_run_unknown_skill(tmp_path):
-    rx = M.Reflex(_skill(tmp_path))
+    rx = M.Reflex(_skill(tmp_path), lock_path=tmp_path / 'desk.lock')
     r = rx.run_skill("nope")
     assert not r["ran"] and r["skills"] == ["wipe"]
 
 
 def test_jobs_one_desktop_driver_at_a_time(tmp_path):
-    rx = M.Reflex(_skill(tmp_path))
+    rx = M.Reflex(_skill(tmp_path), lock_path=tmp_path / 'desk.lock')
     gate = threading.Event()
 
     def slow(log):
@@ -78,7 +78,7 @@ def test_jobs_one_desktop_driver_at_a_time(tmp_path):
 
 
 def test_failed_job_reports_error(tmp_path):
-    rx = M.Reflex(_skill(tmp_path))
+    rx = M.Reflex(_skill(tmp_path), lock_path=tmp_path / 'desk.lock')
 
     def boom(log):
         raise ValueError("no successful run")
@@ -98,5 +98,23 @@ def test_run_without_key_turns_fallback_off(tmp_path, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     seen = []
     monkeypatch.setattr(M.sdk, "run", lambda *a, **k: seen.append(k) or RunResult("wipe", 1, True, 1.0, 3, 3))
-    r = M.Reflex(_skill(tmp_path)).run_skill("wipe", {"path": "x"})
+    r = M.Reflex(_skill(tmp_path), lock_path=tmp_path / 'desk.lock').run_skill("wipe", {"path": "x"})
     assert seen[0]["fallback"] is False and "ANTHROPIC_API_KEY" in r["note"]
+
+
+def test_desk_lock_holds_across_two_servers_d86(tmp_path):
+    """Two reflex-mcp processes (the desktop app started two) share one lock file."""
+    a, b = M.Desk(tmp_path / "desk.lock"), M.Desk(tmp_path / "desk.lock")
+    with a.use("run_skill x"):
+        with pytest.raises(RuntimeError, match="another Reflex process"):
+            with b.use("learn_skill y"):
+                pass
+    with b.use("learn_skill y"):  # released: the other one may go now
+        pass
+
+
+def test_load_user_env_never_overrides(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-process")
+    M.load_user_env(("ANTHROPIC_API_KEY",))
+    import os
+    assert os.environ["ANTHROPIC_API_KEY"] == "from-process"

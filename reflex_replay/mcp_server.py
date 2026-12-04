@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import os
 import sys
 import threading
 import time
@@ -33,22 +34,61 @@ MAX_FALLBACK_USD = 0.10
 
 
 class Desk:
-    """One desktop, one driver at a time: a learn job or a replay (they both move windows / keys)."""
+    """One desktop, one driver at a time: a learn job or a replay (they both move windows / keys).
+    D86: the Claude desktop app started TWO reflex-mcp processes - a thread lock alone does not see the
+    other one, so a file lock (~/.reflex/desk.lock) guards across processes too."""
 
-    def __init__(self) -> None:
+    def __init__(self, lock_path: str | Path | None = None) -> None:
         self.lock = threading.Lock()
         self.busy: str | None = None
+        self.path = Path(lock_path) if lock_path else sdk.home.home() / "desk.lock"
+        self._fh = None
+
+    def acquire(self, what: str) -> None:
+        if not self.lock.acquire(blocking=False):
+            raise RuntimeError(f"the desktop is busy: {self.busy}. Wait for it (get_job) and try again.")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fh = open(self.path, "a+")
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                fh.close()
+                raise RuntimeError("the desktop is busy in another Reflex process (a run or learn job). "
+                                   "Wait and try again.") from None
+        except BaseException:
+            self.lock.release()
+            raise
+        self._fh, self.busy = fh, what
+
+    def release(self) -> None:
+        fh, self._fh, self.busy = self._fh, None, None
+        try:
+            if fh is not None:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                fh.close()  # closing also drops an flock
+        finally:
+            self.lock.release()
 
     @contextlib.contextmanager
     def use(self, what: str):
-        if not self.lock.acquire(blocking=False):
-            raise RuntimeError(f"the desktop is busy: {self.busy}. Wait for it (get_job) and try again.")
-        self.busy = what
+        self.acquire(what)
         try:
             yield
         finally:
-            self.busy = None
-            self.lock.release()
+            self.release()
 
 
 class Jobs:
@@ -56,9 +96,7 @@ class Jobs:
         self.jobs: dict[str, dict[str, Any]] = {}
 
     def start(self, desk: Desk, what: str, fn) -> dict[str, Any]:
-        if not desk.lock.acquire(blocking=False):
-            raise RuntimeError(f"the desktop is busy: {desk.busy}. Wait for it (get_job) and try again.")
-        desk.busy = what
+        desk.acquire(what)
         jid = uuid.uuid4().hex[:8]
         job = {"job_id": jid, "what": what, "status": "running", "started": time.time(), "log": [],
                "result": None, "error": None}
@@ -78,8 +116,7 @@ class Jobs:
                 traceback.print_exc(file=sys.stderr)
             finally:
                 job["ended"] = time.time()
-                desk.busy = None
-                desk.lock.release()
+                desk.release()
 
         threading.Thread(target=body, daemon=True, name=f"reflex-job-{jid}").start()
         return job
@@ -125,9 +162,10 @@ def jsonable(x: Any) -> Any:
 class Reflex:
     """The tool bodies, independent of the MCP SDK (unit-tested without it)."""
 
-    def __init__(self, skills_dir: str | Path | None = None, model: str = sdk.DEFAULT_MODEL) -> None:
+    def __init__(self, skills_dir: str | Path | None = None, model: str = sdk.DEFAULT_MODEL,
+                 lock_path: str | Path | None = None) -> None:
         self.skills_dir, self.model = skills_dir, model
-        self.desk, self.jobs = Desk(), Jobs()
+        self.desk, self.jobs = Desk(lock_path), Jobs()
 
     def list_skills(self) -> list[dict[str, Any]]:
         from . import skills as store
@@ -216,6 +254,32 @@ def build_server(rx: Reflex):
     return mcp
 
 
+def load_user_env(names: tuple[str, ...] = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "REFLEX_HOME")) -> list[str]:
+    """D87: MCP clients start stdio servers with a small whitelist of environment variables (the Claude
+    desktop app dropped ANTHROPIC_API_KEY although it was a user variable). On Windows, take the
+    variables the user persisted (HKCU, then HKLM Environment) when they are missing here. Returns names."""
+    if sys.platform != "win32":
+        return []
+    import winreg
+
+    got = []
+    for name in names:
+        if os.environ.get(name):
+            continue
+        for root, sub in ((winreg.HKEY_CURRENT_USER, "Environment"),
+                          (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")):
+            try:
+                with winreg.OpenKey(root, sub) as k:
+                    v, _ = winreg.QueryValueEx(k, name)
+            except OSError:
+                continue
+            if str(v).strip():
+                os.environ[name] = os.path.expandvars(str(v).strip())
+                got.append(name)
+                break
+    return got
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="reflex-mcp")
     ap.add_argument("--skills-dir", help="default: ~/.reflex/skills (or $REFLEX_HOME/skills)")
@@ -224,6 +288,9 @@ def main() -> None:
     import logging
 
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
+    loaded = load_user_env()
+    if loaded:
+        print(f"reflex-mcp: took {loaded} from the user's persisted environment", file=sys.stderr)
     mcp = build_server(Reflex(a.skills_dir, a.model))
     mcp.run(transport="stdio")
 

@@ -42,6 +42,7 @@ _PG_KEYS = {"return": "enter", "escape": "esc", "win": "win", "ctrl": "ctrl", "a
 SKIP_TITLES = {"", "program manager"}
 LAUNCH_IGNORE = {"textinputhost.exe", "searchhost.exe", "shellexperiencehost.exe",
                  "startmenuexperiencehost.exe", "lockapp.exe"}  # D61
+INVOKE_ROLES = {"Button", "MenuItem", "Hyperlink", "SplitButton"}  # D71: invoked, never a focus click
 TOGGLES = {"CheckBox"}  # D64: clicks whose effect is verified (Win32 BM_GETCHECK); a radio may already be on
 # Explorer's command-bar names carry invisible zero-width spaces ('重命名\u200b\u200b', ③b T2 verify)
 _ZW = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
@@ -379,13 +380,34 @@ class Replayer:
         self._bring_front(w)
         pyautogui.hotkey(*[_PG_KEYS.get(k, k) for k in keys])
 
+    @staticmethod
+    def _screen_center(w: Any, e: Any) -> tuple[int, int]:
+        fr = e.frame
+        return int(fr.x + fr.w / 2), int(fr.y + fr.h / 2)
+
+    SETTLE_MAX_S = 2.0
+
+    def _settle(self, w: Any) -> None:
+        """D70 / D72: wait until the window reads the same twice in a row (every element's role, label,
+        value), max 2 s. Paint applies a resize AFTER its dialog closed; a keyboard step right after
+        (nothing to wait for) saved the old image. Its status bar ('200 × 150px') is in the signature."""
+        t0, last = time.perf_counter(), None
+        while time.perf_counter() - t0 < self.SETTLE_MAX_S:
+            els = self._safe_snapshot(w) or []
+            now = tuple((e.role, e.label, e.value) for e in els)
+            if now == last:
+                break
+            last = now
+            time.sleep(0.2)
+        self._cache.clear()  # the snapshots replaced the element tokens of this window
+
     def _click_paste(self, w: Any, e: Any, text: str) -> None:
         import pyautogui
 
-        fr = e.frame
+        cx, cy = self._screen_center(w, e)
         self._bring_front(w)
         self.fallbacks += 1
-        pyautogui.click(int(fr.x + fr.w / 2), int(fr.y + fr.h / 2))
+        pyautogui.click(cx, cy)
         pyautogui.hotkey("ctrl", "a")
         self._foreground_paste(w, text)
 
@@ -592,12 +614,14 @@ class Replayer:
                     # element's CURRENT centre (read just now, never a recorded coordinate - D11)
                     import pyautogui
 
-                    fr = e.frame
+                    cx, cy = self._screen_center(w, e)
                     self._bring_front(w)
                     self.fallbacks += 1
-                    pyautogui.click(int(fr.x + fr.w / 2), int(fr.y + fr.h / 2),
+                    pyautogui.click(cx, cy,
                                     clicks=step.get("count", 1),
                                     button="right" if step.get("button") == "right" else "left")
+                    if step.get("settle"):
+                        self._settle(w)
                     return
                 try:
                     if a == "click" and e.role in TOGGLES and step.get("count", 1) == 1 \
@@ -605,9 +629,13 @@ class Replayer:
                         self._toggle_click(w, e, step)
                     elif a == "click":
                         self._bg_click(w, e, step)
+                        if step.get("settle"):
+                            self._settle(w)
                     else:
                         try:
                             self._set_value(w, e, step["value"])
+                            if step.get("settle"):
+                                self._settle(w)
                         except StepFailed as sf:
                             if step.get("combo") or ("option_not_found" not in str(sf)
                                                      and "combo" not in str(sf).lower()):
@@ -688,7 +716,8 @@ class Replayer:
                         last_post = set()
                         continue
                 nxt = steps[k + 1] if k + 1 < len(steps) else None
-                if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text") and not nxt.get("bg"):
+                if s["action"] == "click" and nxt and nxt["action"] in ("key", "type_text") and not nxt.get("bg") \
+                        and (s.get("target") or {}).get("role") not in INVOKE_ROLES:
                     s["focus"] = True
                 tgt, to = s.get("target"), s.get("timeout_ms", 3000) / 1000
                 rec: dict[str, Any] = {"step": k, "action": s["action"]}
@@ -707,6 +736,8 @@ class Replayer:
                     if s.get("side_effect") == "irreversible" and confirm == "ask":
                         if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
                             raise StepFailed("confirm", "user declined")
+                    if s.get("delay_s"):  # probe / manual tuning only
+                        time.sleep(float(s["delay_s"]))
                     phase = "act"
                     ta, self.fallbacks = time.perf_counter(), 0
                     self.act(s)

@@ -373,6 +373,18 @@ def compile_record(record_path: Path, skill_id: str, params: dict[str, str], dro
         if not nxt and final_post:
             post.extend(final_post)
         s["post"] = [c for i, c in enumerate(post) if c not in post[:i]]  # same check twice = 2 snapshots
+        if s["action"] == "set_value" and nxt and nxt["action"] == "click" and s.get("target") \
+                and nxt.get("target") and nxt["target"].get("role") == "Button" \
+                and nxt["target"].get("window_title") == s["target"].get("window_title"):
+            # D70: a value written by UIA and a button clicked right after (dialog OK): the app may
+            # still be processing the value (Paint linked Vertical to Horizontal after OK fired -> the
+            # resize was lost 1 in 2) -> wait for the window's fields to settle first
+            s["settle"] = True
+        if s["action"] in ("click", "set_value") and s.get("target") and nxt \
+                and nxt["action"] in ("key", "type_text") and not nxt.get("target"):
+            # D72: the next step is keyboard input with no target to wait for -> let this window settle
+            # first (Paint applied the resize after its dialog closed; Ctrl+Shift+S saved the old image)
+            s["settle"] = True
         if s["action"] == "launch":
             s["timeout_ms"] = 10000
         elif nxt and nxt.get("target") and s.get("target") and \

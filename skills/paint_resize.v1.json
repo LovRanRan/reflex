@@ -1,0 +1,395 @@
+{
+  "skill_id": "paint_resize",
+  "version": 1,
+  "app_fingerprint": {
+    "process": "mspaint.exe"
+  },
+  "params": {
+    "src": "str",
+    "dst": "str"
+  },
+  "confirm": "ask",
+  "compiled_from": "D:/Reflex/runs/sdk_home/runs/learn_20261204-000417_paint_resize/cold_3/record.jsonl",
+  "dropped_seq": [
+    37,
+    38,
+    39,
+    40,
+    41
+  ],
+  "steps": [
+    {
+      "action": "launch",
+      "value": "mspaint.exe",
+      "src_seq": [
+        1,
+        2,
+        4,
+        7
+      ],
+      "pre": [],
+      "post": [
+        {
+          "window_title_contains": "Untitled - Paint"
+        }
+      ],
+      "timeout_ms": 10000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+o",
+      "window_app": "mspaint.exe",
+      "window_title": "Untitled - Paint",
+      "src_seq": [
+        10
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "File name:",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "File name:"
+              }
+            ],
+            "window_app": "mspaint.exe",
+            "window_title": "Open"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "File name:",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "File name:"
+          }
+        ],
+        "window_app": "mspaint.exe",
+        "window_title": "Open"
+      },
+      "value": "{src}",
+      "src_seq": [
+        12
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{src}"
+          ]
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "mspaint.exe",
+      "window_title": "Open",
+      "src_seq": [
+        13
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [
+        {
+          "window_title_contains": "photo.png - Paint"
+        },
+        {
+          "window_gone": {
+            "title": "Open",
+            "app": "mspaint.exe"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+w",
+      "window_app": "mspaint.exe",
+      "window_title": "photo.png - Paint",
+      "src_seq": [
+        16
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "Horizontal",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "Horizontal"
+              }
+            ],
+            "window_app": "mspaint.exe",
+            "window_title": "photo.png - Paint"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "Horizontal",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "Horizontal"
+          }
+        ],
+        "window_app": "mspaint.exe",
+        "window_title": "photo.png - Paint"
+      },
+      "value": "50",
+      "src_seq": [
+        20
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "50"
+          ]
+        },
+        {
+          "exists": {
+            "role": "Button",
+            "label": "OK",
+            "path": [
+              {
+                "role": "Button",
+                "label": "OK"
+              }
+            ],
+            "window_app": "mspaint.exe",
+            "window_title": "photo.png - Paint"
+          }
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "click",
+      "count": 1,
+      "button": "left",
+      "target": {
+        "role": "Button",
+        "label": "OK",
+        "path": [
+          {
+            "role": "Button",
+            "label": "OK"
+          }
+        ],
+        "window_app": "mspaint.exe",
+        "window_title": "photo.png - Paint"
+      },
+      "src_seq": [
+        23
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "key",
+      "value": "ctrl+shift+s",
+      "window_app": "mspaint.exe",
+      "window_title": "photo.png - Paint",
+      "src_seq": [
+        25
+      ],
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "ComboBox",
+            "label": "Save as type:",
+            "path": [
+              {
+                "role": "ComboBox",
+                "label": "Save as type:"
+              }
+            ],
+            "window_app": "mspaint.exe",
+            "window_title": "Save as"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "ComboBox",
+        "label": "Save as type:",
+        "path": [
+          {
+            "role": "ComboBox",
+            "label": "Save as type:"
+          }
+        ],
+        "window_app": "mspaint.exe",
+        "window_title": "Save as"
+      },
+      "value": "PNG (*.png)",
+      "combo": true,
+      "src_seq": [
+        28
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "PNG (*.png)"
+          ]
+        },
+        {
+          "exists": {
+            "role": "Edit",
+            "label": "File name:",
+            "path": [
+              {
+                "role": "Edit",
+                "label": "File name:"
+              }
+            ],
+            "window_app": "mspaint.exe",
+            "window_title": "Save as"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "Edit",
+        "label": "File name:",
+        "path": [
+          {
+            "role": "Edit",
+            "label": "File name:"
+          }
+        ],
+        "window_app": "mspaint.exe",
+        "window_title": "Save as"
+      },
+      "value": "{dst}",
+      "src_seq": [
+        33
+      ],
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            "@target",
+            "{dst}"
+          ]
+        }
+      ],
+      "settle": true,
+      "timeout_ms": 3000,
+      "side_effect": "reversible"
+    },
+    {
+      "action": "key",
+      "value": "Return",
+      "window_app": "mspaint.exe",
+      "window_title": "Save as",
+      "src_seq": [
+        34
+      ],
+      "bg": true,
+      "pre": [],
+      "post": [
+        {
+          "file_updated": "{dst}"
+        },
+        {
+          "image_size": [
+            "{dst}",
+            "200",
+            "150"
+          ]
+        },
+        {
+          "window_gone": {
+            "title": "Save as",
+            "app": "mspaint.exe"
+          }
+        }
+      ],
+      "timeout_ms": 3000,
+      "side_effect": "none"
+    }
+  ],
+  "stats": {
+    "runs": 0,
+    "success": 0,
+    "last_verified": null
+  },
+  "task": "Open the image {src} in Paint, resize it to 50% (by percentage, keep the aspect ratio), then save it as a PNG file at {dst}.",
+  "check": [
+    {
+      "file_updated": "{dst}"
+    },
+    {
+      "image_size": [
+        "{dst}",
+        "200",
+        "150"
+      ]
+    }
+  ],
+  "cleaned": "auto"
+}

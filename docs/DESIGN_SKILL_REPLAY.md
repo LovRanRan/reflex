@@ -272,6 +272,10 @@ replay(skill, params, confirm):
 | D67 | `learn(records=)`：复用已有录制编译 + 清理，0 模型调用（需 check） | 同上 | 调编译器时不重花冷启动的钱；对用户也有用 |
 | D68 | set_value 被拒为「下拉框无此选项」（组合框里的编辑框）→ 点击当前中心 + 全选 + 粘贴；真正的选项步（D69）不走此退路 | 同上 | D15 的退路此前没接上这种报错 |
 | D69 | 点组合框后，录制器在后续 2 个动作前读该框的值；编译器取最后一次 → 「选项 set_value」替代「点框 + 点列表」 | 同上 | 下拉列表看不见；不录选项会选错格式（AVIF） |
+| D70 | 写值后紧跟同窗口按钮 → 本步后等窗口稳定（D72 的同一等待） | 实跑 T7 | 应用可能还在处理新值 |
+| D71 | （撤回）真实点击前把窗口相对坐标换成屏幕坐标 | — | 实测 Cua 的 frame 本就是屏幕坐标 |
+| D72 | 下一步是没有目标可等的键盘步 → 本步后等整个窗口连续两次读数一致（role / label / value，≤2 s） | 实跑 T7 | 画图在对话框关闭后异步缩放，Ctrl+Shift+S 存下旧图；1.5 s 延迟 2/2 通过证实 |
+| D73 | （撤回）对话框按钮用真鼠标点 | — | 不是原因 |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -603,5 +607,6 @@ replay(skill, params, confirm):
 | T9 | Word | 打开 docx → 另存为 PDF | doc, pdf | 同上 |
 | T10 | Excel | 表尾加一行（日期 / 客户 / 金额）→ 保存 | book, date, customer, amount | `file_updated` + `file_contains` 客户、金额 |
 
+- T7：learn 3 轮（每轮都暴露问题 → D66–D72），第 3 轮由 `learn(records=)` 0 调用清理 15 → 11 步、3/3；热 5/5、9.6 s。
 - 做法：`scripts/learn_bench.py --task Tn` 调 `rr.learn()`（重置 = bench setup + 关测试应用），冷基线 `bench.py`，热 `replay.py`。
 

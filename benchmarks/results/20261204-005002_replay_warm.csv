@@ -1,0 +1,6 @@
+task,params,trial,run,mode,skill,version,candidate,success,check,replay_ok,failed_step,error,elapsed_s,fg_steps,repairs,repair_kind,fb_turns,takeover,model_calls,cost_usd,skill_action,perturb,perturb_ok,perturb_note,skipped_optional,focus_back,run_dir
+T7,,1,1,warm,paint_resize,1,0,1,ok,1,,,9.865,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-005002\T7_1\run1
+T7,,2,1,warm,paint_resize,1,0,1,ok,1,,,9.585,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-005002\T7_2\run1
+T7,,3,1,warm,paint_resize,1,0,1,ok,1,,,9.552,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-005002\T7_3\run1
+T7,,4,1,warm,paint_resize,1,0,1,ok,1,,,9.634,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-005002\T7_4\run1
+T7,,5,1,warm,paint_resize,1,0,1,ok,1,,,9.603,4,0,,0,0,0,0.0,,,1,,0,1,runs\replay_20261204-005002\T7_5\run1

@@ -289,6 +289,157 @@ def use_boundary(on: bool = True) -> None:
     t4_use(*BOUNDARY_T4) if on else t4_use()
 
 
+# ---------------- T7-T10: new apps, skills made with the SDK's learn() (D65) ----------------
+import zipfile  # noqa: E402
+
+GUI_ONLY = " Use the graphical interface only; do not use a terminal or scripts."
+APP_TASKS = {  # template with {param} (learn() needs it), params, end-state check
+    "T7": {"id": "paint_resize", "dir": "t7",
+           "task": "Open the image {src} in Paint, resize it to 50% (by percentage, keep the aspect ratio), "
+                   "then save it as a PNG file at {dst}.",
+           "params": lambda d: {"src": str(d / "photo.png"), "dst": str(d / "photo_small.png")},
+           "check": [{"file_updated": "{dst}"}, {"image_size": ["{dst}", "200", "150"]}]},
+    "T8": {"id": "edge_print_pdf", "dir": "t8",
+           "task": "Open the local web page {page} in Microsoft Edge and print it to a PDF file saved at {pdf} "
+                   "(printer: Save as PDF).",
+           "params": lambda d: {"page": str(d / "page.html"), "pdf": str(d / "page.pdf")},
+           "check": [{"file_updated": "{pdf}"}]},
+    "T9": {"id": "word_to_pdf", "dir": "t9",
+           "task": "Open {doc} in Microsoft Word and save it as a PDF file at {pdf}.",
+           "params": lambda d: {"doc": str(d / "report.docx"), "pdf": str(d / "report.pdf")},
+           "check": [{"file_updated": "{pdf}"}]},
+    "T10": {"id": "excel_add_row", "dir": "t10",
+            "task": "Open {book} in Microsoft Excel. In the first empty row under the table, type {date} in "
+                    "column A, {customer} in column B and {amount} in column C. Then save the workbook "
+                    "(keep the .xlsx format).",
+            "params": lambda d: {"book": str(d / "sales.xlsx"), "date": "2026-12-03", "customer": "Contoso",
+                                 "amount": "1234.5"},
+            "check": [{"file_updated": "{book}"}, {"file_contains": ["{book}", "{customer}"]},
+                      {"file_contains": ["{book}", "{amount}"]}]},
+}
+_app_t0: dict[str, float] = {}
+
+
+def _app_dir(tid: str) -> Path:
+    return sandbox() / APP_TASKS[tid]["dir"]
+
+
+def app_params(tid: str) -> dict[str, str]:
+    from pathlib import PureWindowsPath
+
+    return {k: (str(PureWindowsPath(v)) if "\\" in v or "/" in v else v)
+            for k, v in APP_TASKS[tid]["params"](_app_dir(tid)).items()}
+
+
+def _zip(path: Path, parts: dict[str, str]) -> None:
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            z.writestr(name, xml)
+
+
+_CT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+
+
+def _docx(path: Path, paras: list[str]) -> None:
+    body = "".join(f"<w:p><w:r><w:t>{t}</w:t></w:r></w:p>" for t in paras)
+    _zip(path, {
+        "[Content_Types].xml": _CT + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        "_rels/.rels": _CT + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/document.xml": _CT + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"<w:body>{body}</w:body></w:document>",
+    })
+
+
+def _xlsx(path: Path, rows: list[list[str]]) -> None:
+    def cell(r: int, c: int, v: str) -> str:
+        ref = f"{chr(65 + c)}{r}"
+        try:
+            float(v)
+            return f'<c r="{ref}"><v>{v}</v></c>'
+        except ValueError:
+            return f'<c r="{ref}" t="inlineStr"><is><t>{v}</t></is></c>'
+    data = "".join(f'<row r="{i + 1}">' + "".join(cell(i + 1, j, v) for j, v in enumerate(row)) + "</row>"
+                   for i, row in enumerate(rows))
+    _zip(path, {
+        "[Content_Types].xml": _CT + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        "_rels/.rels": _CT + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": _CT + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+        '<sheet name="Sales" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": _CT + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": _CT + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f"<sheetData>{data}</sheetData></worksheet>",
+    })
+
+
+def _app_setup(tid: str) -> None:
+    d = _app_dir(tid)
+    if d.exists():
+        for f in d.rglob("*"):
+            if f.is_file():
+                os.chmod(f, stat.S_IWRITE | stat.S_IREAD)
+    _reset_dir(d)
+    if tid == "T7":
+        from PIL import Image, ImageDraw
+
+        im = Image.new("RGB", (400, 300), (40, 90, 160))
+        ImageDraw.Draw(im).rectangle([60, 60, 340, 240], fill=(240, 200, 60))
+        im.save(d / "photo.png")
+    elif tid == "T8":
+        (d / "page.html").write_text("<!doctype html><html><head><meta charset='utf-8'><title>Reflex T8</title>"
+                                     "</head><body><h1>Reflex benchmark T8</h1><p>Print me to PDF.</p></body></html>",
+                                     encoding="utf-8")
+    elif tid == "T9":
+        _docx(d / "report.docx", ["Reflex benchmark T9", "Quarterly report draft.", "Save me as PDF."])
+    elif tid == "T10":
+        _xlsx(d / "sales.xlsx", [["Date", "Customer", "Amount"], ["2026-11-01", "Fabrikam", "250"],
+                                 ["2026-11-15", "Northwind", "980"]])
+    _app_t0[tid] = time.time()
+
+
+def _app_prompt(tid: str) -> str:
+    from .replay import substitute
+
+    return substitute(APP_TASKS[tid]["task"], app_params(tid)) + GUI_ONLY
+
+
+def _app_check(tid: str) -> tuple[bool, str]:
+    p = {k: Path(v) for k, v in APP_TASKS[tid]["params"](_app_dir(tid)).items() if "\\" in v or "/" in v}
+    t0 = _app_t0.get(tid, 0) - 1.0
+    out = {"T7": p.get("dst"), "T8": p.get("pdf"), "T9": p.get("pdf"), "T10": p.get("book")}[tid]
+    if not out.exists():
+        return False, f"{out.name} missing"
+    if out.stat().st_mtime < t0:
+        return False, f"{out.name} not written in this run"
+    if tid == "T7":
+        from PIL import Image
+
+        with Image.open(out) as im:
+            return (im.size == (200, 150), "ok" if im.size == (200, 150) else f"size {im.size}")
+    if tid in ("T8", "T9"):
+        head = out.read_bytes()[:5]
+        return (head == b"%PDF-", "ok" if head == b"%PDF-" else "not a PDF")
+    from .replay import _read_text
+
+    txt = _read_text(str(out))
+    ok = "Contoso" in txt and "1234.5" in txt
+    return ok, "ok" if ok else "row not found in sales.xlsx"
+
+
+def _app_task(tid: str) -> Task:
+    return Task(tid, lambda: _app_prompt(tid), lambda: _app_setup(tid), lambda: _app_check(tid))
+
+
 TASKS: dict[str, Task] = {
     "T1": Task("T1", t1_prompt, t1_setup, t1_check),
     "T2": Task("T2", t2_prompt, t2_setup, t2_check),
@@ -297,10 +448,17 @@ TASKS: dict[str, Task] = {
     "T5": Task("T5", t5_prompt, t5_setup, t5_check),
     "T6": Task("T6", t6_prompt, t6_setup, t6_check),
 }
+TASKS.update({tid: _app_task(tid) for tid in APP_TASKS})
 
 
 # ---------------- Windows app hygiene between trials ----------------
-APP_PROCESSES = ("notepad.exe", "CalculatorApp.exe")
+APP_PROCESSES = ("notepad.exe", "CalculatorApp.exe", "mspaint.exe", "msedge.exe", "WINWORD.EXE", "EXCEL.EXE")
+USER_APPS = ("notepad.exe", "mspaint.exe", "WINWORD.EXE", "EXCEL.EXE")  # may hold the user's own work
+
+
+def busy_apps() -> list[str]:
+    """Apps the trials would force-close that are open now (the user's own files could be lost)."""
+    return [p for p in USER_APPS if running(p)]
 
 
 def running(process: str) -> bool:
@@ -387,6 +545,8 @@ def skill_preset(tid: str) -> dict:
         "T6": {"id": "explorer_readonly",
                "params": {"dir": str(PureWindowsPath(str(t6_path().parent))), "file": T6_FILE},
                "final_post": [{"file_readonly": "{dir}\\{file}"}]},
+        **{tid: {"id": t["id"], "params": app_params(tid), "final_post": t["check"], "task": t["task"]}
+           for tid, t in APP_TASKS.items()},
         "T3": {"id": "calc_to_notepad",
                "params": {"path": str(sb / "result.txt"), **dict(zip("abc", t3_args()))},  # D36
                "final_post": [{"file_updated": "{path}"}]},

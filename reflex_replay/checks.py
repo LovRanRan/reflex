@@ -17,8 +17,9 @@ KINDS = {
     "file_exists": "path exists",
     "file_absent": "path does not exist",
     "file_updated": "file was written during this run (an old file must not pass)",
-    "file_contains": "[path, text]: text file at path contains text (whitespace-normalised)",
+    "file_contains": "[path, text]: text file (or .docx/.xlsx/.pptx) at path contains text (whitespace-normalised)",
     "file_readonly": "file has the read-only attribute",
+    "image_size": "[path, width, height]: image file has exactly this size in pixels",
     "window_title_contains": "some open window's title contains this text",
 }
 
@@ -54,6 +55,9 @@ def validate(checks: Any, params: dict[str, str]) -> list[dict[str, Any]]:
         if kind == "file_contains":
             if not (isinstance(arg, list) and len(arg) == 2 and all(isinstance(x, str) for x in arg)):
                 raise CheckError("file_contains takes [path, text]")
+        elif kind == "image_size":
+            if not (isinstance(arg, list) and len(arg) == 3 and all(isinstance(x, str) for x in arg)):
+                raise CheckError("image_size takes [path, width, height] (strings)")
         elif not isinstance(arg, str) or not arg:
             raise CheckError(f"{kind} takes a string")
         for name in re.findall(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", json.dumps(arg)):

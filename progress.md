@@ -69,8 +69,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅（9/11，⑤ 发帖搁置）→ **用户版**（开工 2026-12-03） |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 0% · 已花 API ≈ $5.0 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-03 · T6 修复（D64：Win32 复选框点后读 BM_GETCHECK，被吞就补点）；回归 T1–T6 ×5 = 30/30 |
-| **Next Action** | 用 SDK 在新应用做 T7–T10（Haichuan 选应用）。待补：设计口头检查（第 1 题已出） |
+| **Last Activity** | 2026-12-03 · T7–T10 定稿（画图缩放 / Edge 打印 PDF / Word 转 PDF / Excel 加一行）；接入 bench；`learn_bench.py` |
+| **Next Action** | 逐个 `learn_bench.py --task T7..T10` → 冷启动基线 ×3（`bench.py`）→ 热重放 ×5（`replay.py`）→ REPORT 扩到 10。待补：设计口头检查（第 1 题已出） |
 
 ---
 
@@ -232,6 +232,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | 2026-12-01 | 焦点归还（D47）：后台步若让技能窗口拿走前台，立即还给原窗口；UIA 多选根治方案留 ⑥ | Haichuan 选 A；丢字 41–47 → 0–1 | DESIGN_SKILL_REPLAY §12 |
 | 2026-12-01 | ⑤ 新增 T4 查找替换 / T5 新建文件夹 + 移动 / T6 设只读（D48）；全自动做技能（D49）；report.py + 清单（D50）；完成标准（D51） | Haichuan：「A」「都按照推荐来」 | DESIGN_SKILL_REPLAY §13 |
 | 2026-12-01 | README 英文，顺序：GIF → 结果表 + 图 → 架构图 → 技能样例 → 上手 → 局限 → 路线；数字只引 `REPORT.md`；demo GIF 遮挡技能以外的窗口、任务栏和另存为对话框 | 面向海外开发者；可复现；不泄露桌面内容 | README、`scripts/demo_gif.py` |
+| 2026-12-03 | T7–T10（D65）：画图缩放 50% 另存 / Edge 本地网页打印 PDF / Word 另存 PDF / Excel 表尾加一行保存；技能用 SDK `learn()` 做（显式判定），冷基线与热重放沿用 bench；照片旋转留作 T11 | Haichuan：「好的」（Excel 录入为 Claude 建议，替代照片：真实用户最常重复、参数化最明显） | DESIGN_SKILL_REPLAY §15 |
 | 2026-12-03 | 复选框点击加验证（D64）：Win32 复选框点前点后读 BM_GETCHECK，没变则补点一次，两次都不变则失败；读不到状态照旧点一次 | 新弹出的 Properties 里第一下点击被吞（两种 Cua API 都一样）；Cua 快照没有勾选状态；不能盲点两下（可能勾上又取消） | DESIGN_SKILL_REPLAY §14.5 |
 | 2026-12-03 | SDK 冒烟中修 6 处（D58–D63）：前台键后的单键留前台；打字窗口取打字前的窗口；键盘步无应用则拒绝；launch 等新窗口出现；下一键盘步在新窗口时先等窗口；录制器把结尾回车拆成单独一步。唯一候选失败时保留、修复后存新候选（D59） | 每处都对应一次实跑失败（Save as 对话框 + 应用已开着）；bench 从没碰到，因为每次都先关应用、任务里没有对话框打字 | DESIGN_SKILL_REPLAY §14.5 |
 | 2026-12-03 | 环境重置（D56）：workdir 快照每次还原 + 可选 setup；关掉学习开始后出现的窗口（新进程 kill、老进程窗口 WM_CLOSE）、清剪贴板；有重置录 3 次、没有录 1 次（D57） | Haichuan 选推荐；清理要重放几十次，每次都有真实副作用 | DESIGN_SKILL_REPLAY §14 |
@@ -244,6 +245,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-03 (23:40) — T7–T10 接入 bench（D65）
+- **做了什么**：`bench.py` 加 `APP_TASKS`（模板 + 参数 + 判定）与夹具（PIL 画 png；手写最小 docx / xlsx，无需 openpyxl）、独立判定（PIL 尺寸、`%PDF-` 头、xlsx 文本）；重放新增 `image_size`，`file_contains` 能读 docx / xlsx / pptx 文本；bench / replay 启动前若 Notepad / 画图 / Word / Excel 开着则拒绝（会被强关）；`scripts/learn_bench.py`、`scripts/check_apps.py`。
+- **验证**：离线 88/88。
+- **下一步**：learn T7。
+- **谁写的**：Claude 实现；Haichuan 选任务。
 
 ### 2026-12-03 (23:25) — T6 查明并修复（D64）；回归 30/30
 - **做了什么**：`scripts/probe_t6.py`（重放到 Properties 打开，比较各种点法）、`scripts/cua_tool_schema.py`、`scripts/screenshot.py`（让 Claude 看桌面布局）。结论：新弹出的 Properties 对话框里**第一下点击被吞**，typed `d.click` 和 `call_tool("click")` 都一样，第二下才生效（「应用」变亮，确定后只读生效）。不是遮挡（挪开窗口照样失败）。Cua 快照里复选框 value 为空，读不到勾选状态 → 用 Win32 `BM_GETCHECK` 读（按标签找 Button 子窗口，去掉 `&`）。

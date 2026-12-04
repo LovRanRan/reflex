@@ -93,8 +93,10 @@ def main() -> None:
     if any(len(t) != 3 or not all(v.strip().isdigit() for v in t) for t in t3_sets):
         sys.exit("--t3 takes three non-negative integers, e.g. --t3 999,1,12")
 
-    if running("notepad.exe"):
-        sys.exit("Notepad is open. Close it yourself first (trials close Notepad between runs).")
+    from reflex_replay.bench import busy_apps
+
+    if busy_apps():
+        sys.exit(f"{', '.join(busy_apps())} open. Close it yourself first (trials force-close these apps).")
     ids = [t.strip() for t in a.tasks.split(",") if t.strip()]
     if a.scenario and ids != ["T1"]:
         sys.exit("--scenario only works with --tasks T1")

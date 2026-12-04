@@ -267,6 +267,7 @@ replay(skill, params, confirm):
 | D62 | 下一步是键盘步且在录制中首次出现的窗口标题 → 本步 post 加 `window_title_contains` | 同上 | 键盘步没有目标可等，会抢在对话框出现前发出；只看新标题，因为编辑器标题可能含参数 |
 | D63 | 录制器把结尾带回车的打字拆成「打字 + 捕获 + Return」两条记录 | 同上 | 回车关闭对话框，框来不及被看到，只能编成前台粘贴；拆开后是后台 set_value |
 | D64 | CheckBox 单击加验证：Win32 复选框点前点后读 `BM_GETCHECK`，没变补点一次，仍不变则失败；读不到状态（非 Win32）照旧单击 | Haichuan：「先查 T6」 | 新弹出的 Properties 第一下点击被吞；不验证就只能盲点，可能勾上又取消 |
+| D65 | T7–T10 = 画图缩放另存 / Edge 打印 PDF / Word 另存 PDF / Excel 加一行；SDK `learn()` 做技能（显式判定），冷 / 热沿用 bench；判定新增 `image_size`，`file_contains` 支持 Office 文件 | 「好的」 | 回答「换应用能不能用」；同时验收 SDK |
 
 ## 7. 失配回退 + 技能修复（简历版，F1–F5）
 
@@ -588,4 +589,15 @@ replay(skill, params, confirm):
 - [ ] 非 Win32 复选框（WinUI / UWP）仍读不到状态，无法验证。
 - [ ] 读屏取值（D37）未接进 learn。
 - [ ] 录制器 + 重放器两个 Cua Driver 实例同进程，未实测。
+
+## 15. Benchmark 扩到 10 任务（用户版 ① 验收，D65）
+
+| 任务 | 应用 | 做什么 | 参数 | 判定 |
+|---|---|---|---|---|
+| T7 | 画图 | 打开 png → 缩放 50% → 另存 png | src, dst | `file_updated` + `image_size` 200×150 |
+| T8 | Edge | 打开本地 html → 打印为 PDF | page, pdf | `file_updated`（bench 另查 `%PDF-` 头） |
+| T9 | Word | 打开 docx → 另存为 PDF | doc, pdf | 同上 |
+| T10 | Excel | 表尾加一行（日期 / 客户 / 金额）→ 保存 | book, date, customer, amount | `file_updated` + `file_contains` 客户、金额 |
+
+- 做法：`scripts/learn_bench.py --task Tn` 调 `rr.learn()`（重置 = bench setup + 关测试应用），冷基线 `bench.py`，热 `replay.py`。
 

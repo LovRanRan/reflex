@@ -76,6 +76,14 @@ class ReplayResult:
 def _read_text(path: str) -> str:
     """Notepad may save UTF-8 (with or without BOM), UTF-16 or the ANSI code page."""
     data = open(path, "rb").read()
+    if data[:2] == b"PK" and path.lower().endswith((".docx", ".xlsx", ".pptx")):
+        # D65: Office files are zips of XML - their text, tags stripped (T10 checks a typed row)
+        import io
+        import zipfile
+
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            xml = " ".join(z.read(n).decode("utf-8", "replace") for n in z.namelist() if n.endswith(".xml"))
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", xml))
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return data.decode("utf-16", errors="replace")
     try:
@@ -238,6 +246,16 @@ class Replayer:
             return not os.path.exists(arg)
         if kind == "file_contains":  # D53: user-task end-state check [path, text]
             return os.path.exists(arg[0]) and _norm(arg[1]) in _norm(_read_text(arg[0]))
+        if kind == "image_size":  # D65: [path, width, height] (T7 resize)
+            if not os.path.exists(arg[0]):
+                return False
+            try:
+                from PIL import Image
+
+                with Image.open(arg[0]) as im:
+                    return im.size == (int(arg[1]), int(arg[2]))
+            except Exception:  # half-written file
+                return False
         if kind == "file_readonly":  # ⑤ T6
             import stat as _stat
             return os.path.exists(arg) and not (os.stat(arg).st_mode & _stat.S_IWRITE)

@@ -43,10 +43,10 @@ def main() -> None:
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit("ANTHROPIC_API_KEY is not set.")
-    if running("notepad.exe"):
-        sys.exit("Notepad is open. Close it yourself first (the runner closes Notepad between "
-                 "trials and must not touch your own files). Tip: Notepad Settings -> "
-                 "'When Notepad starts' -> 'Open a new window' avoids restoring old tabs.")
+    from reflex_replay.bench import busy_apps
+
+    if busy_apps():
+        sys.exit(f"{', '.join(busy_apps())} open. Close it yourself first (trials force-close these apps).")
 
     ids = [t.strip() for t in a.tasks.split(",") if t.strip()]
     plan = [(i, tid) for i in range(1, a.trials + 1) for tid in ids]  # interleaved: T1,T2,T3,T1,...

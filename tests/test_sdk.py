@@ -187,3 +187,21 @@ def test_toggle_click_gives_up_after_two(monkeypatch):
     with pytest.raises(StepFailed, match="did not change"):
         rp._toggle_click(w, e, {})
     assert len(clicks) == 2
+
+
+def test_app_fixtures_and_office_text(tmp_path, monkeypatch):
+    """T7-T10 (D65): fixtures build, checks fail before the task, Office text is readable."""
+    from reflex_replay import bench
+
+    monkeypatch.setenv("REFLEX_SANDBOX", str(tmp_path))
+    for tid in ("T7", "T8", "T9", "T10"):
+        bench.TASKS[tid].setup()
+        ok, why = bench.TASKS[tid].check()
+        assert not ok, (tid, why)
+        assert "{" not in bench.TASKS[tid].prompt()
+        pre = bench.skill_preset(tid)
+        assert set(pre["params"]) == {n for n in pre["params"] if "{" + n + "}" in pre["task"]}
+    txt = _read_text(str(tmp_path / "t10" / "sales.xlsx"))
+    assert "Northwind" in txt and "980" in txt and "Contoso" not in txt
+    assert "Quarterly report draft." in _read_text(str(tmp_path / "t9" / "report.docx"))
+    checks.validate(bench.skill_preset("T7")["final_post"], bench.skill_preset("T7")["params"])

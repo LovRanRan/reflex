@@ -376,6 +376,14 @@ def test_task_stops_for_confirmation_and_limits():
     assert r.ok and r.model_calls == 1 and r.trace == [] and r.answer == "9.99"
 
 
+def test_answer_fills_in_what_was_read():
+    shop = FakeShop()
+    shop.url = "/item/1"
+    read = {"action": "read", "target": {"role": "heading", "label": "Cheap Mouse"}, "var": "name"}
+    r = run_task(shop, "x", ScriptedPlanner([{"steps": [read], "done": True, "answer": "{$name}, not {$other} or {x}"}]))
+    assert r.answer == f"{r.values['$name']}, not {{$other}} or {{x}}" and r.values["$name"]
+
+
 # ---------------- planner.py (fake Anthropic client) ----------------
 class FakeClient:
     def __init__(self, replies: list[str]) -> None:

@@ -40,6 +40,7 @@ def main() -> None:
     ap.add_argument("--model", default="claude-sonnet-5-5")
     ap.add_argument("--max-steps", type=int, default=30)
     ap.add_argument("--timeout", type=float, default=300)
+    ap.add_argument("--reasoning", choices=["low", "medium", "high"], help="browser-use's default: medium")
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -53,7 +54,7 @@ def main() -> None:
     try:
         browser = Browser("chromium", headless=not a.headed, executable_path=chromium_path(not a.headed))
         agent = Agent(f"Start page: {a.url}\n\n{a.task}", ChatAnthropic(a.model), browser=browser,
-                      judge=False, highlight_actions=False)
+                      judge=False, highlight_actions=False, **({"reasoning": a.reasoning} if a.reasoning else {}))
         r = agent.run_sync(max_steps=a.max_steps, timeout=a.timeout)
         status = r.status
         if status == "completed":

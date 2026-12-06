@@ -24,7 +24,7 @@ from ..reads import VAR_PREFIX
 from ..replay import substitute
 from . import escalate
 from .escalate import Failure
-from .plan import PlanError
+from .plan import _REF, PlanError
 
 Confirm = Callable[[dict[str, Any]], bool]
 
@@ -97,6 +97,11 @@ def _note_line(note: str) -> str:
     return "note: " + (note if len(note) <= NOTE_MAX_CHARS else note[:NOTE_MAX_CHARS] + "…")
 
 
+def _answer(text: str | None, values: dict[str, str]) -> str | None:
+    """{$var} in the answer = what a read step stored (Haiku answered "{$result}" in smoke run 5)."""
+    return text and _REF.sub(lambda m: values.get(VAR_PREFIX + m[1], m[0]), text)
+
+
 def _history_line(rec: dict[str, Any]) -> str:
     s = rec["step"]
     t = s.get("target")
@@ -164,7 +169,7 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
             finally:
                 r.model_s += time.perf_counter() - tm
             if not seg.steps:  # done with nothing left to do
-                r.ok, r.reason, r.answer = True, "done", seg.answer
+                r.ok, r.reason, r.answer = True, "done", _answer(seg.answer, values)
                 r.segments.append({"planned": 0, "executed": 0, "done": True, "note": seg.note, "snapshot": snap})
                 break
             res = run_segment(driver, seg.steps, values, confirm)
@@ -184,7 +189,7 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
             if res.ok:
                 failure_text, fails_in_row = None, 0
                 if seg.done:
-                    r.ok, r.reason, r.answer = True, "done", seg.answer
+                    r.ok, r.reason, r.answer = True, "done", _answer(seg.answer, values)
                     break
                 continue
             f = res.failure

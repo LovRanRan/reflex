@@ -69,7 +69,7 @@ def report(d: Path) -> str:
     arms = list(s)
     L = [f"# Browser benchmark — {d.name}", "",
          f"{len(rows)} runs · tasks {', '.join(tasks)} · parameter set {sorted({r['k'] for r in rows})} · "
-         f"means over all runs (failures included)", "",
+         f"effort {', '.join(sorted({r.get('effort', 'default') for r in rows}))} · means over all runs (failures included)", "",
          "## By arm", "",
          "| arm | success | time s | waiting for model s | model calls | cost $ | actions | steps / segment | escalations |",
          "|---|---|---|---|---|---|---|---|---|"]

@@ -167,6 +167,31 @@ def test_b2_result_parsing(tmp_path, monkeypatch):
     assert (tmp_path / "browser_use.log").exists()
 
 
+def test_effort_reaches_every_arm(tmp_path, monkeypatch, need_browser):
+    sent: list[Any] = []
+
+    class Client(FakeClient):
+        def create(self, **kw: Any):
+            sent.append((kw["model"], kw.get("output_config", {}).get("effort")))
+            return super().create(**kw)
+
+    done = {"steps": [], "done": True, "answer": "Hello World!"}
+    for effort, want in (("low", "low"), (None, None)):
+        sent.clear()
+        client = Client({"B0": [[{"type": "text", "text": "DONE: Hello World!"}]], "B1": [done] * 2, "M": [done] * 2,
+                         "R": [done] * 4})
+        with __import__("server").SiteServer() as srv:
+            for arm in ("B0", "B1", "M", "R", "RH"):
+                assert A.run_arm(arm, "t", srv.url("shop/index.html"), tmp_path, client=client, effort=effort).status == "done"
+        assert set(A.warm_up(["B0", "B1", "M", "R", "RH", "B2"], client, A.BrowserDriver, effort)) == {"B1", "M", "R", "RH"}
+        assert [e for _, e in sent] == [want] * 9 and [m for m, _ in sent].count(A.HAIKU) == 2
+    cmds: list[list[str]] = []
+    monkeypatch.setattr(A.subprocess, "run", lambda cmd, **kw: cmds.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    for effort in ("low", None):
+        A.run_arm("B2", "t", "https://x", tmp_path / "b2", effort=effort)
+    assert cmds[0][-2:] == ["--reasoning", "low"] and "--reasoning" not in cmds[1]
+
+
 def test_api_failure_is_discarded_and_run_again(tmp_path, monkeypatch):
     calls: list[str] = []
 
@@ -272,6 +297,7 @@ def test_skill_arms_need_their_skills_and_a_resume_keeps_its_settings(tmp_path):
 
     a = bench_web.settle_args(ns())
     assert a.arms == "B0,B1,M,R,RH,B2" and (a.runs, a.k, a.skills, a.max_calls) == (3, 0, None, 30)
+    assert a.effort == "low"
     run = tmp_path / "run"
     run.mkdir()
     (run / "config.json").write_text(json.dumps({"arms": "S,SM,R,B1", "tasks": "local", "runs": 2, "k": 1,
@@ -279,6 +305,7 @@ def test_skill_arms_need_their_skills_and_a_resume_keeps_its_settings(tmp_path):
     a = bench_web.settle_args(ns(resume=run))  # a bare --resume goes on with what the run was started with
     assert (a.arms, a.tasks, a.runs, a.k, a.skills, a.max_calls, a.max_run_usd) == (
         "S,SM,R,B1", "local", 2, 1, Path("runs/x/skills"), 12, 1.5)
+    assert a.effort == "default"  # a run from before the option goes on as it started
     a = bench_web.settle_args(ns(resume=run, arms="R", k=0))  # what is given again wins
     assert (a.arms, a.k, a.runs) == ("R", 0, 2)
 

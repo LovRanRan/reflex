@@ -56,7 +56,7 @@ def schedule(arm_list: list[str], tasks: list[dict[str, Any]], runs: int) -> lis
 def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: Path, client: Any,
               k: int = 0, limits: A.Limits | None = None, max_total_usd: float | None = None,
               headless: bool = True, log=print, retry_wait_s: float = API_RETRY_WAIT_S,
-              skills: Path | None = None) -> list[dict[str, Any]]:
+              skills: Path | None = None, effort: str | None = None) -> list[dict[str, Any]]:
     """skills: directory with <skill arm>/<task>.json (scripts/learn_skills_web.py) for the S / SM arms."""
     for arm in (x for x in arm_list if x in A.SKILL_ARMS):  # a wrong path must not write 0 s / 0 call rows
         if skills is None or not (skills / arm).is_dir():
@@ -96,7 +96,7 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
 
                     sk = load_skill(skills / arm / f"{t['id']}.json")
                 res = A.run_arm(arm, text, start, rd, client=client, limits=limits, headless=headless,
-                                skill=sk, params=t["params"][k])
+                                skill=sk, params=t["params"][k], effort=effort)
                 spent += res.cost_usd or 0
                 if not api_failure(res) or attempt == API_RETRIES:
                     break
@@ -107,7 +107,7 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
                 time.sleep(retry_wait_s)
             state = srv.snapshot_state() if t["kind"] == "state" else None
             ok, detail = judges.judge(t, k, state, res.answer)
-            row = {**asdict(res), "task": t["id"], "k": k, "run": run, "ok": ok, "detail": detail,
+            row = {**asdict(res), "effort": effort or "default", "task": t["id"], "k": k, "run": run, "ok": ok, "detail": detail,
                    "api_discarded": discarded, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
             with res_file.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -119,7 +119,7 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
 
 # built-in defaults for the options a resumed run takes from its config.json
 DEFAULTS: dict[str, Any] = {"arms": ",".join(x for x in A.ARMS if x not in A.SKILL_ARMS), "tasks": "all", "runs": 3,
-                            "k": 0, "skills": None, "max_calls": 30, "max_seconds": 300.0, "max_run_usd": 1.5}
+                            "k": 0, "skills": None, "effort": "low", "max_calls": 30, "max_seconds": 300.0, "max_run_usd": 1.5}
 
 
 def settle_args(a: argparse.Namespace) -> argparse.Namespace:
@@ -127,7 +127,7 @@ def settle_args(a: argparse.Namespace) -> argparse.Namespace:
     --resume of a k=1 skill run would go on with k=0, no skills and the default arms."""
     saved: dict[str, Any] = {}
     if a.resume and (a.resume / "config.json").exists():
-        saved = json.loads((a.resume / "config.json").read_text(encoding="utf-8"))
+        saved = {"effort": "default", **json.loads((a.resume / "config.json").read_text(encoding="utf-8"))}  # v1-v3
     for key, default in DEFAULTS.items():
         if getattr(a, key) is None:
             v = saved.get(key, default)
@@ -152,6 +152,8 @@ def main() -> None:
     ap.add_argument("--max-run-usd", type=float, help="default 1.5")
     ap.add_argument("--max-total-usd", type=float)
     ap.add_argument("--headed", action="store_true")
+    ap.add_argument("--effort", choices=["low", "medium", "high", "default"],
+                    help="thinking in every arm (default low since v4; default = each model's own, as in v1-v3)")
     ap.add_argument("--skills", type=Path, help="skills for the S / SM arms (scripts/learn_skills_web.py)")
     a = settle_args(ap.parse_args())
     # Piped output (| grep) is encoded with the Windows code page (gbk here), and agent.py prints model text: a '£'
@@ -185,7 +187,9 @@ def main() -> None:
     (out / "config.json").write_text(json.dumps({**vars(a), "out": str(out), "resume": str(a.resume or "")},
                                                 indent=2, default=str), encoding="utf-8")
     print(f"out: {out}")
-    run_bench(arm_list, sel, a.runs, out, anthropic.Anthropic(), k=a.k,
+    client, effort = anthropic.Anthropic(), None if a.effort == "default" else a.effort
+    print(f"schema warm-up, s: {A.warm_up(arm_list, client, A.BrowserDriver, effort)}")
+    run_bench(arm_list, sel, a.runs, out, client, k=a.k, effort=effort,
               limits=A.Limits(a.max_calls, a.max_seconds, a.max_run_usd), max_total_usd=a.max_total_usd,
               headless=not a.headed, skills=a.skills)
     print(f"done. report: python scripts\\report_web.py {out}")

@@ -10,6 +10,8 @@
 
 Same model (Sonnet 5.5) everywhere but RH; same viewport; a fresh browser per run; irreversible steps are
 confirmed automatically (local sites only; public tasks are read-only).
+effort (run_arm): how much every arm's model thinks, B2 included; None = each default (Sonnet 5.5 high, Haiku 5.5 and
+browser-use medium), which is what full runs v1-v3 used (BENCH_WEB §7.5).
 """
 
 from __future__ import annotations
@@ -90,6 +92,19 @@ def run_predict(arm: str, task: str, start_url: str, run_dir: Path, client: Any,
         d.close()
         res.elapsed_s = round(time.perf_counter() - t0, 3)
     return res
+
+
+def warm_up(arm_list: list[str], client: Any, driver: Any, effort: str | None = None) -> dict[str, float]:
+    """One throw-away call per reply schema. The API compiles a new schema on its first use (8-15 s extra, then
+    cached): without this it lands in whichever run comes first. driver: the class. Returns seconds per arm."""
+    out = {}
+    for arm in (a for a in arm_list if a in PREDICT_ARMS):
+        cfg, t0 = PREDICT_ARMS[arm], time.perf_counter()
+        Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"], expectations=cfg["expectations"],
+                effort=effort).plan(task="Nothing to do: reply done.", snapshot="(no window)", driver=driver,
+                                    history=[], params={}, known_vars=set())
+        out[arm] = round(time.perf_counter() - t0, 1)
+    return out
 
 
 # ---------------- B0: screenshots + pixels on the same browser ----------------
@@ -234,7 +249,7 @@ class PageComputer:
 
 
 def run_b0(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
-           headless: bool = True) -> ArmResult:
+           headless: bool = True, effort: str | None = None) -> ArmResult:
     from reflex_replay import agent
 
     res = ArmResult("B0")
@@ -243,7 +258,7 @@ def run_b0(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits
     try:
         s = agent.run_task(task, PageComputer(d), client, model=SONNET, max_turns=limits.max_calls,
                            max_cost_usd=limits.max_cost_usd, run_dir=run_dir, system=B0_SYSTEM,
-                           max_seconds=limits.max_seconds)
+                           max_seconds=limits.max_seconds, effort=effort)
         res.status, res.answer = s.status, s.final_text
         res.model_s, res.model_calls, res.cost_usd, res.actions = s.model_time_s, s.model_calls, s.cost_usd, s.actions
         res.extra = {"action_errors": s.action_errors}
@@ -260,7 +275,7 @@ def run_b0(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits
 # ---------------- S / SM: skill replay, R takes over (4.⑥) ----------------
 def run_skill(arm: str, task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
               headless: bool = True, skill: dict[str, Any] | None = None,
-              params: dict[str, str] | None = None) -> ArmResult:
+              params: dict[str, str] | None = None, effort: str | None = None) -> ArmResult:
     from reflex_replay.predict.skill import replay
 
     res = ArmResult(arm)
@@ -270,7 +285,7 @@ def run_skill(arm: str, task: str, start_url: str, run_dir: Path, client: Any, l
     cfg = PREDICT_ARMS["R"]
     t0 = time.perf_counter()
     planner = Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"],
-                      expectations=cfg["expectations"])
+                      expectations=cfg["expectations"], effort=effort)
     d = BrowserDriver(url=start_url, headless=headless)
     try:
         r = replay(d, skill, params or {}, planner, confirm=lambda s: True, max_calls=limits.max_calls,
@@ -303,13 +318,15 @@ def bu_cost(model: str, usage: dict[str, int]) -> float:
 
 
 def run_b2(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
-           headless: bool = True) -> ArmResult:
+           headless: bool = True, effort: str | None = None) -> ArmResult:
     res = ArmResult("B2")
     run_dir = run_dir.resolve()  # the subprocess runs in run_dir, so every path it gets is absolute
     run_dir.mkdir(parents=True, exist_ok=True)
     out = run_dir / "browser_use.json"
     cmd = [str(BU_PYTHON), "-I", str(Path(__file__).with_name("arm_browser_use.py")), "--task", task,
            "--url", start_url, "--model", SONNET, "--max-steps", str(limits.max_calls), "--out", str(out)]
+    if effort:
+        cmd += ["--reasoning", effort]
     if not headless:
         cmd.append("--headed")
     t0 = time.perf_counter()
@@ -335,14 +352,14 @@ def run_b2(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits
 
 def run_arm(arm: str, task: str, start_url: str, run_dir: Path, client: Any = None,
             limits: Limits | None = None, headless: bool = True, skill: dict[str, Any] | None = None,
-            params: dict[str, str] | None = None) -> ArmResult:
+            params: dict[str, str] | None = None, effort: str | None = None) -> ArmResult:
     limits = limits or Limits()
     if arm in SKILL_ARMS:
-        return run_skill(arm, task, start_url, run_dir, client, limits, headless, skill, params)
+        return run_skill(arm, task, start_url, run_dir, client, limits, headless, skill, params, effort)
     if arm in PREDICT_ARMS:
-        return run_predict(arm, task, start_url, run_dir, client, limits, headless)
+        return run_predict(arm, task, start_url, run_dir, client, limits, headless, effort=effort)
     if arm == "B0":
-        return run_b0(task, start_url, run_dir, client, limits, headless)
+        return run_b0(task, start_url, run_dir, client, limits, headless, effort)
     if arm == "B2":
-        return run_b2(task, start_url, run_dir, client, limits, headless)
+        return run_b2(task, start_url, run_dir, client, limits, headless, effort)
     raise ValueError(f"unknown arm {arm!r} (use {ARMS})")

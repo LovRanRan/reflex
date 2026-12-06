@@ -1,0 +1,199 @@
+{
+  "format": 1,
+  "id": "web-P3",
+  "driver": "browser",
+  "task": "Add the todos \"{a}\", \"{b}\" and \"{c}\", mark \"{b}\" as completed, switch to the Active view and report which todos it shows.",
+  "params": {
+    "a": "buy milk",
+    "b": "call mom",
+    "c": "pay rent"
+  },
+  "fixed_params": {},
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "What needs to be done?"
+      },
+      "value": "{a}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "What needs to be done?"
+            },
+            "{a}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "{a}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "What needs to be done?"
+      },
+      "value": "{b}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "What needs to be done?"
+            },
+            "{b}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "{b}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "What needs to be done?"
+      },
+      "value": "{c}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "What needs to be done?"
+            },
+            "{c}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "{c}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "checkbox",
+        "label": "Toggle Todo",
+        "within": {
+          "role": "listitem",
+          "text": "{b}"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Active"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "#/active"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 5000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/P3_k0_r0",
+  "data": {
+    "2": {
+      "why": "items-left count shown after adding three todos and completing one; depends on how many todos are added and which are completed",
+      "params": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [],
+  "pages": [
+    "8cb5da5eadf95a60",
+    "c9dc52af1f3b4ab4",
+    "0ece15d08c553c04"
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "format": 1,
+  "id": "web-L4",
+  "driver": "browser",
+  "task": "In the shop admin, mark the {n} oldest pending orders as shipped. Do not change any other order.",
+  "params": {
+    "n": "2"
+  },
+  "fixed_params": {
+    "n": "2"
+  },
+  "answer": false,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Status"
+      },
+      "value": "Pending",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Status"
+            },
+            "Pending"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Sort"
+      },
+      "value": "Oldest first",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Sort"
+            },
+            "Oldest first"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Mark shipped",
+        "within": {
+          "role": "row",
+          "text": "#1031"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Mark shipped",
+            "within": {
+              "role": "row",
+              "text": "#1003"
+            }
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "dialog",
+            "label": "Confirm shipment"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Mark shipped",
+        "within": {
+          "role": "row",
+          "text": "#1003"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Confirm"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Order #1003 marked as shipped"
+        },
+        {
+          "gone": {
+            "role": "button",
+            "label": "Confirm"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 3,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 4,
+  "source": "learn/try0/R/L4_k0_r0",
+  "data": {
+    "#1031": {
+      "why": "Oldest pending order in the filtered, oldest-first list; chosen by date order and the count of orders to ship",
+      "params": [
+        "n"
+      ]
+    },
+    "#1003": {
+      "why": "Second oldest pending order after #1031 was shipped; chosen by date order and the count of orders to ship",
+      "params": [
+        "n"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    1,
+    2,
+    3
+  ],
+  "pages": [
+    "e8aa88921f34c845",
+    "dbec51916eb8656f",
+    "3e3957b113fedf28",
+    "612a9f6afe222314"
+  ]
+}

@@ -1,0 +1,269 @@
+{
+  "format": 1,
+  "id": "web-L2",
+  "driver": "browser",
+  "task": "Your Mini Shop cart already has items. Look up the current promotion code on the shop's Help page, apply it to the cart, add gift wrap, and place the order with standard shipping under the name {name}.",
+  "params": {
+    "name": "Sam Lee"
+  },
+  "fixed_params": {},
+  "answer": false,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Help"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "help"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "read",
+      "target": {
+        "role": "text",
+        "label": "WINTER15"
+      },
+      "var": "code",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "WINTER15"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Cart (1)"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "cart"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Coupon code"
+      },
+      "value": "WINTER15",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Coupon code"
+            },
+            "WINTER15"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "copied": [
+        "WINTER15"
+      ],
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Apply"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "status",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "checkbox",
+        "label": "Gift wrap (+$2.50)"
+      },
+      "value": "true",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "checkbox",
+            "label": "Gift wrap (+$2.50)"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Proceed to checkout"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "checkout"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Full name"
+      },
+      "value": "{name}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Full name"
+            },
+            "{name}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "radio",
+        "label": "Standard (free)"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "radio",
+            "label": "Standard (free)"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Place order"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Place order"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 3,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 5,
+  "source": "learn/try0/R/L2_k0_r0",
+  "data": {
+    "WINTER15": {
+      "why": "Promo code read from the Help page; the current code may change, and it was then typed into the coupon box",
+      "params": []
+    },
+    "Cart (1)": {
+      "why": "Cart link label shows the item count, which depends on how many items are in the cart",
+      "params": []
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1
+  ],
+  "pages": [
+    "a20179c37d706156",
+    "76940ede030d7c83",
+    "a20179c37d706156",
+    "c7e07b40e78795d6",
+    "a75b81a43a72a699"
+  ]
+}

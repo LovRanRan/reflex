@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "id": "web-L7",
+  "driver": "browser",
+  "task": "Your Mini Shop cart already has items. Remove the most expensive item from the cart, then place the order with standard shipping under the name {name}.",
+  "params": {
+    "name": "Sam Lee"
+  },
+  "fixed_params": {},
+  "answer": false,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Remove",
+        "within": {
+          "role": "row",
+          "label": "Gaming Mouse 1 $49.00 Remove"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "cell",
+            "label": "Gaming Mouse"
+          }
+        },
+        {
+          "text_visible": "Subtotal: $30.00"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Proceed to checkout"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "checkout"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Full name"
+      },
+      "value": "{name}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Full name"
+            },
+            "{name}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "radio",
+        "label": "Standard (free)"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "radio",
+            "label": "Standard (free)"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Place order"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Place order"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 2
+    }
+  ],
+  "segments": 4,
+  "source": "learn/try0/R/L7_k0_r0"
+}

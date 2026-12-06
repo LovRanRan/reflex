@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "id": "web-L3",
+  "driver": "browser",
+  "task": "In Corp Mail, find out from {sender}'s email which room the project sync is in, then reply to the most recent email from {recipient} and tell them the room.",
+  "params": {
+    "sender": "Bob",
+    "recipient": "Alice"
+  },
+  "fixed_params": {
+    "sender": "Bob",
+    "recipient": "Alice"
+  },
+  "answer": false,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Re: Project sync"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "link",
+            "label": "Weekly deals"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Back to inbox"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "heading",
+            "label": "Re: Project sync"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Where is the sync?"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "link",
+            "label": "Reminder: Project sync"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Reply"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Reply"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Message"
+      },
+      "value": "The project sync is in room 4B-12.",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Message"
+            },
+            "The project sync is in room 4B-12."
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 4,
+      "copied": [
+        "4B-12"
+      ],
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Send"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Send"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 4,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 6,
+  "source": "learn/try0/R/L3_k0_r0",
+  "data": {
+    "Re: Project sync": {
+      "why": "Subject of the email from Bob found in the inbox; depends on which email the sender sent about the sync",
+      "params": [
+        "sender"
+      ]
+    },
+    "Where is the sync?": {
+      "why": "Subject of the most recent email from Alice, chosen by latest time among the recipient's emails",
+      "params": [
+        "recipient"
+      ]
+    },
+    "4B-12": {
+      "why": "Room number read from the sender's email body and typed into the reply",
+      "params": [
+        "sender"
+      ]
+    },
+    "Weekly deals": {
+      "why": "Another inbox email subject, only checked as gone; depends on inbox content",
+      "params": []
+    },
+    "Reminder: Project sync": {
+      "why": "Another inbox email subject, only checked as gone; depends on inbox content",
+      "params": []
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1,
+    2
+  ],
+  "pages": [
+    "ebb2ed80ca168dd3",
+    "5e0b35d30f90a2c8",
+    "ebb2ed80ca168dd3",
+    "9dc4d97d859d5c9c",
+    "5c2ef69e8603c35c",
+    "f10e52f1f0ae4b98"
+  ]
+}

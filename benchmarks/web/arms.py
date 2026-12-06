@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT))
 
 from reflex_replay.drivers.browser import BrowserDriver  # noqa: E402
 from reflex_replay.predict.executor import run_task  # noqa: E402
+from reflex_replay.predict.plan import PlanError  # noqa: E402
 from reflex_replay.predict.planner import Planner  # noqa: E402
 
 SONNET, HAIKU = "claude-sonnet-5-5", "claude-haiku-5-5"
@@ -40,7 +41,8 @@ PREDICT_ARMS = {
     "B1": {"model": SONNET, "max_steps": 1, "expectations": False},
 }
 # 4.⑥ (DESIGN_PREDICTIVE §6): replay a skill compiled from a successful run of the source arm, R takes over
-SKILL_ARMS = {"S": "R", "SM": "M"}  # skill arm -> arm whose run it was compiled from
+# SA (4.⑩, §9): the same run as S, as a skill that asks where something was picked from the page (predict/ask.py)
+SKILL_ARMS = {"S": "R", "SM": "M", "SA": "R"}  # skill arm -> arm whose run it was compiled from
 ARMS = ["B0", "B1", "M", "R", "RH", "B2", *SKILL_ARMS]
 BU_PYTHON = ROOT / ".venv-bu" / "Scripts" / "python.exe"
 
@@ -104,6 +106,16 @@ def warm_up(arm_list: list[str], client: Any, driver: Any, effort: str | None = 
                 effort=effort).plan(task="Nothing to do: reply done.", snapshot="(no window)", driver=driver,
                                     history=[], params={}, known_vars=set())
         out[arm] = round(time.perf_counter() - t0, 1)
+    if "SA" in arm_list:
+        from reflex_replay.predict.ask import ask
+
+        t0 = time.perf_counter()
+        try:
+            ask(Planner(client=client, model=SONNET, effort=effort), driver, {"data": {}}, [],
+                "Nothing to do: reply done with an empty run list.", "(no window)", [], set(), None)
+        except PlanError:  # whatever it answered, the schema is compiled now
+            pass
+        out["SA"] = round(time.perf_counter() - t0, 1)
     return out
 
 
@@ -340,7 +352,10 @@ def run_b0(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits
 def run_skill(arm: str, task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
               headless: bool = True, skill: dict[str, Any] | None = None,
               params: dict[str, str] | None = None, effort: str | None = None) -> ArmResult:
-    from reflex_replay.predict.skill import replay
+    if arm == "SA":
+        from reflex_replay.predict.ask import replay
+    else:
+        from reflex_replay.predict.skill import replay
 
     res = ArmResult(arm)
     if skill is None:

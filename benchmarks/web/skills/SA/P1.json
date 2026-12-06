@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "id": "web-P1",
+  "driver": "browser",
+  "task": "On this site, open Dynamic Loading, then Example {example}, click Start and report the text that appears after loading.",
+  "params": {
+    "example": "2"
+  },
+  "fixed_params": {
+    "example": "2"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Dynamic Loading"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "dynamic_loading"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Example 2: Element rendered after the fact"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "dynamic_loading/2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Start"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Start"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "read",
+      "target": {
+        "role": "heading",
+        "label": "Hello World!"
+      },
+      "var": "result",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Hello World!"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "timeout_ms": 15000,
+      "seg": 2
+    }
+  ],
+  "segments": 4,
+  "source": "learn/try0/R/P1_k0_r0",
+  "data": {
+    "Example 2: Element rendered after the fact": {
+      "why": "Example link chosen from the Dynamic Loading page by the example number given in the task",
+      "params": [
+        "example"
+      ]
+    },
+    "Hello World!": {
+      "why": "Result heading read from the page after loading finished; the text may differ on another example or after the site changes",
+      "params": [
+        "example"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    1
+  ],
+  "pages": [
+    "506aaa2621350158",
+    "5148fe8de0ad9bfa",
+    "14f8abce230a4a38",
+    "07606a148d64f46e"
+  ]
+}

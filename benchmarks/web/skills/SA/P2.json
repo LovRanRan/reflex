@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "web-P2",
+  "driver": "browser",
+  "task": "On this site, find the cheapest book in the {category} category and report its title and price.",
+  "params": {
+    "category": "Travel"
+  },
+  "fixed_params": {},
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "{category}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "title_contains": "{category}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 2,
+  "source": "learn/try0/R/P2_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [],
+  "info": [],
+  "pages": [
+    "76b8cdbc9e741503",
+    "5ff2f94db0f44d31"
+  ]
+}

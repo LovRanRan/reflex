@@ -1,0 +1,171 @@
+{
+  "format": 1,
+  "id": "web-L6",
+  "driver": "browser",
+  "task": "In the shop admin, mark every pending order from the customer {customer} as shipped. Do not change any other order.",
+  "params": {
+    "customer": "Ivy"
+  },
+  "fixed_params": {
+    "customer": "Ivy"
+  },
+  "answer": false,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Status"
+      },
+      "value": "Pending",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Status"
+            },
+            "Pending"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Mark shipped",
+        "within": {
+          "role": "row",
+          "text": "#1019"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "irreversible",
+      "unchecked": true,
+      "seg": 1,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "dialog",
+            "label": "Confirm shipment"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Mark shipped",
+        "within": {
+          "role": "row",
+          "text": "#1039"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Confirm"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "dialog",
+            "label": "Confirm shipment"
+          }
+        },
+        {
+          "text_visible": "Order #1039 marked as shipped"
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 4,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 6,
+  "source": "learn/try0/R/L6_k0_r0",
+  "data": {
+    "#1019": {
+      "why": "Order id of a pending row belonging to the customer, found by filtering to Pending and scanning for the customer's rows",
+      "params": [
+        "customer"
+      ]
+    },
+    "#1039": {
+      "why": "Order id of the customer's second pending row, found by scanning the Pending list for the customer's rows",
+      "params": [
+        "customer"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "pages": [
+    "e8aa88921f34c845",
+    "4c97ba4fafed29dc",
+    "abd808b47075c570",
+    "0e926b3ceb830ce1",
+    "d657b3a36f6b3660",
+    "16fd4e3a1163748b"
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "format": 1,
+  "id": "web-L1",
+  "driver": "browser",
+  "task": "In the Mini Shop, find the cheapest {category} product that is in stock, add {qty} of it to the cart, and check out with standard shipping under the name {name}.",
+  "params": {
+    "category": "Keyboards",
+    "qty": "2",
+    "name": "Sam Lee"
+  },
+  "fixed_params": {},
+  "answer": false,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "{category}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "{category}"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Sort by"
+      },
+      "value": "Price: low to high",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Sort by"
+            },
+            "Price: low to high"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Next"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Page 2 of 2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Previous"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "link",
+            "label": "Compact Keyboard"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Compact Keyboard"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 4,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Quantity"
+      },
+      "value": "{qty}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Quantity"
+            },
+            "{qty}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Add to cart"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Cart (2)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Cart (2)"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "cart"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 6,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Proceed to checkout"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "checkout"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 7,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Full name"
+      },
+      "value": "{name}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Full name"
+            },
+            "{name}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 8,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "radio",
+        "label": "Standard (free)"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "radio",
+            "label": "Standard (free)"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 8,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Place order"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Place order"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 8,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 10,
+  "source": "learn/try0/R/L1_k0_r0",
+  "data": {
+    "Compact Keyboard": {
+      "why": "cheapest in-stock product in the category, found by sorting by price and comparing pages",
+      "params": [
+        "category"
+      ]
+    },
+    "Cart (2)": {
+      "why": "cart count label that reflects the quantity added",
+      "params": [
+        "qty"
+      ]
+    },
+    "Page 2 of 2": {
+      "why": "page count of the category list, which depends on how many products the category has",
+      "params": [
+        "category"
+      ]
+    }
+  },
+  "look": [
+    3,
+    4
+  ],
+  "uncovered": [],
+  "info": [
+    2,
+    4,
+    6
+  ],
+  "pages": [
+    "5e415fd7a6246fca",
+    "6a452ba18e681ffa",
+    "40c8c1de508981f3",
+    "e4405a0588588a17",
+    "40c8c1de508981f3",
+    "36d22531698e26e6",
+    "86959bc050f76494",
+    "2ea5ea73fc739576",
+    "8a0f5745bd968b6a",
+    "a75b81a43a72a699"
+  ]
+}

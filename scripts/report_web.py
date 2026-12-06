@@ -18,10 +18,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-ORDER = ["B0", "B1", "M", "R", "RH", "B2", "S", "SM"]
+ORDER = ["B0", "B1", "M", "R", "RH", "B2", "S", "SM", "SA"]
 NAMES = {"B0": "B0 screenshots, 1 turn at a time", "B1": "B1 text tree, 1 step per call", "M": "M multi-step, no expectations",
          "R": "R Reflex (multi-step + expectations)", "RH": "R-Haiku", "B2": "B2 browser-use",
-         "S": "S skill from R, R takes over", "SM": "SM skill from M (no expectations), R takes over"}
+         "S": "S skill from R, R takes over", "SM": "SM skill from M (no expectations), R takes over",
+         "SA": "SA skill that asks (4.⑩), R takes over"}
 
 
 def load(d: Path) -> list[dict[str, Any]]:
@@ -109,7 +110,7 @@ def report(d: Path) -> str:
             mine = {r["task"] for r in skill_rows if r["arm"] == a}
             groups = [("all", mine)] + [(m, {t for t in mine if all(
                 r["extra"]["mode"] == m for r in skill_rows if r["arm"] == a and r["task"] == t)})
-                for m in ("replayed", "takeover", "planned")]
+                for m in ("replayed", "asked", "takeover", "planned")]
             for name, ts in groups:
                 x = [r for r in skill_rows if r["arm"] == a and r["task"] in ts]
                 y = [r for r in rows if r["arm"] == "R" and r["task"] in ts]
@@ -134,7 +135,7 @@ def report(d: Path) -> str:
                 if not rs:
                     continue
                 ex = [r["extra"] for r in rs]
-                modes = ", ".join(f"{m} {sum(e['mode'] == m for e in ex)}" for m in ("replayed", "takeover", "planned")
+                modes = ", ".join(f"{m} {sum(e['mode'] == m for e in ex)}" for m in ("replayed", "asked", "takeover", "planned")
                                   if any(e["mode"] == m for e in ex))
                 why = "; ".join(sorted({e["takeover"][:50] for e in ex if e.get("takeover")}))
                 silent = sum(1 for r in rs if not r["ok"] and r["extra"]["mode"] == "replayed"

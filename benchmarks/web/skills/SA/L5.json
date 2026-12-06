@@ -1,0 +1,232 @@
+{
+  "format": 1,
+  "id": "web-L5",
+  "driver": "browser",
+  "task": "Book a table at Bistro 21 for {party} people on {date} at {time}, window seating, under the name {name} with phone number {phone}.",
+  "params": {
+    "party": "4",
+    "date": "2027-01-15",
+    "time": "19:30",
+    "name": "Sam Lee",
+    "phone": "555-201-7788"
+  },
+  "fixed_params": {},
+  "answer": false,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Date"
+      },
+      "value": "{date}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Date"
+            },
+            "{date}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Time"
+      },
+      "value": "{time}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Time"
+            },
+            "{time}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Party size"
+      },
+      "value": "{party}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Party size"
+            },
+            "{party}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Next"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "heading",
+            "label": "Step 1: When"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "radio",
+        "label": "Window"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "radio",
+            "label": "Window"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Name"
+      },
+      "value": "{name}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Name"
+            },
+            "{name}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Phone"
+      },
+      "value": "{phone}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Phone"
+            },
+            "{phone}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm booking"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Confirm booking"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 1,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/L5_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [],
+  "info": [],
+  "pages": [
+    "74c9f161f5a6551c",
+    "97c0b88a76707938",
+    "7564b46404ec0635"
+  ]
+}

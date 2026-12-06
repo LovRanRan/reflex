@@ -324,6 +324,15 @@ class TaskReplayer(Replayer):
         self.fallbacks += 1
         self._mouse(x, y, clicks, button, ctrl)
 
+    def _foreground_paste(self, w: Any, text: str) -> None:
+        from ..computer import clipboard_has_files, type_unicode
+
+        if not clipboard_has_files():
+            return super()._foreground_paste(w, text)
+        self._bring_front(w)
+        type_unicode(text)
+        time.sleep(0.05)
+
     def _click_paste(self, w: Any, e: Any, text: str) -> None:
         import pyautogui
 
@@ -378,7 +387,7 @@ class DesktopDriver(Driver):
         "right_click": "right-click the target element (its context menu)",
         "ctrl_click": "Ctrl+click the target element: add it to the selection in a list",
         "set_value": "replace the whole text of a box / pick a combo box option: target + value",
-        "type_text": "paste text where the keyboard focus is: value + window_app",
+        "type_text": "enter text where the keyboard focus is: value + window_app",
         "key": "press a key or combo, e.g. ctrl+s, enter: value + window_app",
         "read": "read the target's text (its value, else its label) into a variable: target + var; "
                 "later steps write {$var}",

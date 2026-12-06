@@ -90,6 +90,22 @@ def run_arm(arm: str, t: DesktopTask, run_dir: Path, client: Any, limits: A.Limi
                          effort=EFFORT)
 
 
+def warm_up(arm_list: list[str], client: Any) -> dict[str, float]:
+    """One throw-away call per reply schema. The API compiles a new schema on its first use (8-15 s extra, then
+    cached): without this it lands in whichever run comes first. Returns seconds per arm."""
+    from reflex_replay.drivers.desktop import DesktopDriver
+    from reflex_replay.predict.planner import Planner
+
+    out = {}
+    for arm in (a for a in arm_list if a in A.PREDICT_ARMS):
+        cfg, t0 = A.PREDICT_ARMS[arm], time.perf_counter()
+        Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"], expectations=cfg["expectations"],
+                effort=EFFORT).plan(task="Nothing to do: reply done.", snapshot="(no window)", driver=DesktopDriver,
+                                    history=[], params={}, known_vars=set())
+        out[arm] = round(time.perf_counter() - t0, 1)
+    return out
+
+
 # ---------------- loop ----------------
 def run_bench(arm_list: list[str], tasks: list[DesktopTask], runs: int, out: Path, client: Any, limits: A.Limits,
               max_total_usd: float, log: Any = print, retry_wait_s: float = API_RETRY_WAIT_S,
@@ -213,7 +229,9 @@ def main() -> None:
 
     out = a.resume or a.out or ROOT / "runs" / time.strftime("desktop_%Y%m%d-%H%M%S")
     print(f"out: {out}\nHands off. Stop: mouse to the TOP-LEFT corner, or Ctrl+C.")
-    run_bench(arm_list, [TASKS[x] for x in ids], a.runs, out, anthropic.Anthropic(),
+    client = anthropic.Anthropic()
+    print(f"schema warm-up, s: {warm_up(arm_list, client)}")
+    run_bench(arm_list, [TASKS[x] for x in ids], a.runs, out, client,
               A.Limits(a.max_calls, a.max_seconds, a.max_run_usd), a.max_total_usd)
     if (out / "results.jsonl").exists():
         (out / "REPORT.md").write_text(report(out), encoding="utf-8")

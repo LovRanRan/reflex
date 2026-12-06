@@ -328,6 +328,23 @@ def test_ctrl_is_released_even_in_the_fail_safe_corner(monkeypatch):
     assert log == ["down", "up"]
 
 
+def test_typing_keeps_files_on_the_clipboard(monkeypatch):
+    import ctypes
+
+    from reflex_replay import computer as C
+
+    assert C.key_events("a\n") == [(0, 97, 4), (0, 97, 6), (13, 0, 0), (13, 0, 2)]
+    assert [k[1] for k in C.key_events("中😀")] == [0x4E2D, 0x4E2D, 0xD83D, 0xDE00, 0xD83D, 0xDE00]
+    assert ctypes.sizeof(C._Input) == (40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28)
+    d, rp = driver(["explorer.exe"], [win(3, "explorer.exe", "d3")])
+    monkeypatch.setattr(C, "clipboard_has_files", lambda: True)
+    monkeypatch.setattr(C, "type_unicode", lambda text: rp.log.append(("typed", text)))
+    d.act({"action": "type_text", "value": "Old logs"})
+    assert rp.log == [("front", 3), ("typed", "Old logs")]
+    C.ScreenshotComputer._paste(None, "Old logs\n")  # the screenshot arm too
+    assert rp.log[-1] == ("typed", "Old logs\n")
+
+
 def test_every_desktop_arm_sends_low_effort(tasks, tmp_path, monkeypatch):
     import arms as A
     import bench_desktop as B
@@ -349,6 +366,8 @@ def test_every_desktop_arm_sends_low_effort(tasks, tmp_path, monkeypatch):
     client = NS(messages=NS(create=create))
     for arm in B.ARMS:
         assert B.run_arm(arm, tasks.TASKS["D1"], tmp_path / arm, client, A.Limits()).status == "done"
+    assert set(B.warm_up(B.ARMS, client)) == {"B1", "R"} and [x for x in sent[3:]] == sent[1:3]  # same schemas
+    del sent[3:]
     assert [x["effort"] for x in sent] == ["low"] * 3 and ["format" in x for x in sent] == [False, True, True]
 
 

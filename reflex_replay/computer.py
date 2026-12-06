@@ -42,6 +42,47 @@ def _keys(combo: str) -> list[str]:
     return [_KEYMAP.get(k.strip().lower(), k.strip().lower()) for k in combo.split("+") if k.strip()]
 
 
+# ---- typing without the clipboard ----
+def clipboard_has_files() -> bool:
+    """Files were cut or copied. Pasting text would replace them and only text can be put back, so the cut was
+    lost (desktop smoke 2, 2026-12-06: cut three files, name a new folder, paste -> nothing to paste)."""
+    return sys.platform == "win32" and bool(ctypes.windll.user32.IsClipboardFormatAvailable(15))  # CF_HDROP
+
+
+def key_events(text: str) -> list[tuple[int, int, int]]:
+    """(virtual key, scan code, flags) for SendInput: each UTF-16 unit as a Unicode key (an IME does not see it),
+    a line break as Enter."""
+    out: list[tuple[int, int, int]] = []
+    for ch in text.replace("\r\n", "\n"):
+        if ch == "\n":
+            out += [(0x0D, 0, 0), (0x0D, 0, 2)]
+            continue
+        raw = ch.encode("utf-16-le")
+        units = [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)]
+        out += [(0, u, 4) for u in units] + [(0, u, 6) for u in units]  # KEYEVENTF_UNICODE, | KEYEVENTF_KEYUP
+    return out
+
+
+class _Key(ctypes.Structure):
+    _fields_ = [("vk", ctypes.c_ushort), ("scan", ctypes.c_ushort), ("flags", ctypes.c_ulong),
+                ("time", ctypes.c_ulong), ("extra", ctypes.c_void_p)]
+
+
+class _Union(ctypes.Union):
+    _fields_ = [("key", _Key), ("size_of_mouse_input", ctypes.c_byte * (32 if ctypes.sizeof(ctypes.c_void_p) == 8 else 24))]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_ulong), ("u", _Union)]
+
+
+def type_unicode(text: str) -> None:
+    ev = key_events(text)
+    arr = (_Input * len(ev))(*[_Input(1, _Union(key=_Key(vk, scan, flags, 0, None))) for vk, scan, flags in ev])
+    if ctypes.windll.user32.SendInput(len(ev), arr, ctypes.sizeof(_Input)) != len(ev):
+        raise OSError("Windows did not accept the typed text")
+
+
 class ScreenshotComputer:
     def __init__(self, max_width: int = 1280, settle_s: float = 0.5) -> None:
         # Wait before each screenshot so the UI can finish reacting to the previous action.
@@ -104,6 +145,9 @@ class ScreenshotComputer:
         The user's previous clipboard text is restored afterwards."""
         import pyperclip
 
+        if clipboard_has_files():
+            type_unicode(text)
+            return
         try:
             previous = pyperclip.paste()
         except Exception:

@@ -269,6 +269,7 @@ def bu_cost(model: str, usage: dict[str, int]) -> float:
 def run_b2(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
            headless: bool = True) -> ArmResult:
     res = ArmResult("B2")
+    run_dir = run_dir.resolve()  # the subprocess runs in run_dir, so every path it gets is absolute
     run_dir.mkdir(parents=True, exist_ok=True)
     out = run_dir / "browser_use.json"
     cmd = [str(BU_PYTHON), "-I", str(Path(__file__).with_name("arm_browser_use.py")), "--task", task,

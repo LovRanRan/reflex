@@ -3,7 +3,7 @@
   .venv-bu\\Scripts\\python -I benchmarks\\web\\arm_browser_use.py --task "..." --url URL --out result.json
 
 Settings: browser-use defaults except what keeps the run local and comparable -
-  local Chromium (Playwright's build, headless) instead of the default Browser Use cloud browser;
+  local Chromium (Playwright's build: chrome-headless-shell, the binary the other arms run) instead of the default Browser Use cloud browser;
   telemetry and update checks off (nothing about the run leaves the machine but the model calls);
   judge=False (its extra after-run model call is an evaluation aid, not part of doing the task);
   highlight_actions=False (visual aid only). Same model as the other arms (ChatAnthropic, Sonnet 5.5).
@@ -23,8 +23,13 @@ os.environ["ANONYMIZED_TELEMETRY"] = "false"
 os.environ["BROWSER_USE_NO_UPDATE_CHECK"] = "1"
 
 
-def chromium_path() -> str | None:
-    hits = sorted(glob.glob(os.path.expandvars(r"%LOCALAPPDATA%\ms-playwright\chromium-*\chrome-win64\chrome.exe")))
+def chromium_path(headless: bool = True) -> str | None:
+    """The binary Playwright itself launches for the other arms: chrome-headless-shell when headless (the full
+    chrome.exe of Playwright's build is only for headed runs; on some Windows builds it does not even start,
+    WinError 14001)."""
+    pat = (r"%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*\chrome-headless-shell-win64\chrome-headless-shell.exe"
+           if headless else r"%LOCALAPPDATA%\ms-playwright\chromium-*\chrome-win64\chrome.exe")
+    hits = sorted(glob.glob(os.path.expandvars(pat)))
     return hits[-1] if hits else None
 
 
@@ -46,7 +51,7 @@ def main() -> None:
     out: dict = {"status": "error", "answer": None, "model_calls": 0, "cost_usd": None, "actions": None}
     t0 = time.perf_counter()
     try:
-        browser = Browser("chromium", headless=not a.headed, executable_path=chromium_path())
+        browser = Browser("chromium", headless=not a.headed, executable_path=chromium_path(not a.headed))
         agent = Agent(f"Start page: {a.url}\n\n{a.task}", ChatAnthropic(a.model), browser=browser,
                       judge=False, highlight_actions=False)
         r = agent.run_sync(max_steps=a.max_steps, timeout=a.timeout)

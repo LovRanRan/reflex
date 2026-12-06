@@ -107,4 +107,5 @@ if __name__ == "__main__":
     d = Path(sys.argv[1])
     text = report(d)
     (d / "REPORT.md").write_text(text, encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a GBK console cannot print the check marks
     print(text)

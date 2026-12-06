@@ -29,6 +29,18 @@ import judges  # noqa: E402
 from server import SiteServer  # noqa: E402
 
 
+# A run that died on the API side (not the arm's fault) is thrown away and run again after a pause, so the
+# outage's retry time never lands in an arm's timing. Its cost still counts toward --max-total-usd.
+API_ERRORS = ("InternalServerError", "OverloadedError", "ServiceUnavailableError", "GatewayTimeoutError",
+              "RateLimitError", "APIConnectionError", "APITimeoutError", "DeadlineExceededError", "RetryableError")
+API_RETRIES = 2
+API_RETRY_WAIT_S = 30.0
+
+
+def api_failure(res: A.ArmResult) -> bool:
+    return res.status == "error" and res.error.startswith(API_ERRORS)
+
+
 def schedule(arm_list: list[str], tasks: list[dict[str, Any]], runs: int) -> list[tuple[int, dict[str, Any], str]]:
     out = []
     for run in range(runs):
@@ -40,7 +52,7 @@ def schedule(arm_list: list[str], tasks: list[dict[str, Any]], runs: int) -> lis
 
 def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: Path, client: Any,
               k: int = 0, limits: A.Limits | None = None, max_total_usd: float | None = None,
-              headless: bool = True, log=print) -> list[dict[str, Any]]:
+              headless: bool = True, log=print, retry_wait_s: float = API_RETRY_WAIT_S) -> list[dict[str, Any]]:
     out.mkdir(parents=True, exist_ok=True)
     res_file = out / "results.jsonl"
     done = set()
@@ -58,22 +70,31 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
             if max_total_usd is not None and spent >= max_total_usd:
                 log(f"stop: spent ${spent:.2f} >= --max-total-usd {max_total_usd}")
                 break
-            if t["start"].startswith("local:"):
-                srv.reset(t.get("seeds", [{}] * 2)[k])
-                start = srv.url(t["start"].removeprefix("local:"))
-            else:
-                start = t["start"]
             text = judges.task_text(t, k)
             rd = out / arm / f"{t['id']}_k{k}_r{run}"
-            res = A.run_arm(arm, text, start, rd, client=client, limits=limits, headless=headless)
+            discarded: list[dict[str, Any]] = []
+            for attempt in range(1 + API_RETRIES):
+                if t["start"].startswith("local:"):
+                    srv.reset(t.get("seeds", [{}] * 2)[k])
+                    start = srv.url(t["start"].removeprefix("local:"))
+                else:
+                    start = t["start"]
+                res = A.run_arm(arm, text, start, rd, client=client, limits=limits, headless=headless)
+                spent += res.cost_usd or 0
+                if not api_failure(res) or attempt == API_RETRIES:
+                    break
+                discarded.append({"error": res.error[:200], "cost_usd": res.cost_usd, "elapsed_s": res.elapsed_s})
+                if rd.exists():
+                    rd.rename(rd.with_name(f"{rd.name}_apifail{attempt}"))
+                log(f"    {arm} {t['id']} r{run}: API error, discarded; again in {retry_wait_s:.0f}s ({res.error[:60]})")
+                time.sleep(retry_wait_s)
             state = srv.snapshot_state() if t["kind"] == "state" else None
             ok, detail = judges.judge(t, k, state, res.answer)
             row = {**asdict(res), "task": t["id"], "k": k, "run": run, "ok": ok, "detail": detail,
-                   "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+                   "api_discarded": discarded, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
             with res_file.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             rows.append(row)
-            spent += res.cost_usd or 0
             log(f"[{i + 1}/{len(plan)}] {arm:<3} {t['id']} r{run}: {'PASS' if ok else 'fail'} {res.status:<10} "
                 f"{res.elapsed_s:6.1f}s {res.model_calls:3d} calls ${res.cost_usd or 0:.3f}  {detail[:70]}")
     return rows

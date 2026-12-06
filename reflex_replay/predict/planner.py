@@ -13,6 +13,7 @@ import json
 from typing import Any
 
 from .plan import MAX_STEPS, PlanError, Segment, parse_reply, validate
+from .schema import output_config
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_SNAPSHOT_CHARS = 40_000
@@ -99,21 +100,24 @@ def user_prompt(task: str, snapshot: str, history: list[str], params: dict[str, 
 
 class Planner:
     def __init__(self, client: Any = None, model: str = DEFAULT_MODEL, max_tokens: int = 2000,
-                 max_steps: int = MAX_STEPS, expectations: bool = True) -> None:
+                 max_steps: int = MAX_STEPS, expectations: bool = True, structured: bool = False) -> None:
+        """structured: send the segment's JSON schema as output_config.format (schema.py), so every reply
+        parses. Off by default until BENCH_WEB decides it (see schema.py)."""
         if client is None:
             import anthropic
 
             client = anthropic.Anthropic()
         self.client, self.model, self.max_tokens = client, model, max_tokens
-        self.max_steps, self.expectations = max_steps, expectations
+        self.max_steps, self.expectations, self.structured = max_steps, expectations, structured
         self.calls, self.cost_usd = 0, 0.0
         self.log: list[dict[str, Any]] = []
 
-    def _call(self, system: str, messages: list[dict[str, Any]]) -> str:
+    def _call(self, system: str, messages: list[dict[str, Any]], fmt: dict[str, Any] | None = None) -> str:
         from ..pricing import cost_usd
 
+        extra = {"output_config": fmt} if fmt else {}
         r = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=system,
-                                        messages=messages)
+                                        messages=messages, **extra)
         self.calls += 1
         try:
             usage = r.usage.model_dump() if hasattr(r.usage, "model_dump") else dict(r.usage)
@@ -132,8 +136,9 @@ class Planner:
             content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png",
                                                         "data": base64.b64encode(screenshot).decode()}})
         messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
+        fmt = output_config(driver, self.expectations) if self.structured else None
         for attempt in (0, 1):
-            text = self._call(system, messages)
+            text = self._call(system, messages, fmt)
             entry: dict[str, Any] = {"prompt_chars": len(content[0]["text"]), "screenshot": bool(screenshot),
                                      "failure": failure, "reply": text}
             self.log.append(entry)

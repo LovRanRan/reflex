@@ -104,3 +104,8 @@ M 是新加的：B1 → M 看「多步」的贡献，M → R 看「预期状态�
 - **B0**：`PageComputer` 把 computer use 工具集映射到同一个无头 Chromium（视口 1280×800，坐标 = 视口像素）；没有地址栏，Alt+Left = 后退、Ctrl+W = 关掉链接打开的标签页。商店帮助页补了站点导航，没有 `goto` 的组也能回购物车。
 - **B2**：browser-use **1.0.9** 装在独立的 `.venv-bu`（子进程，`-I`），不影响主环境依赖。1.0 是重写版：模型写 Python 单元格、在 CDP 上的 REPL 里执行（和 0.x 的逐步动作不同）。默认设置的改动只为留在本机、可比：默认是 Browser Use **云浏览器** → 本地 Playwright Chromium；**遥测和更新检查关闭**；`judge=False`（默认每次跑完多调一次模型自评）；`highlight_actions=False`。1.0 没有起始页选项，起始 URL 写进任务文本（约多一个动作）。成本：它不认识模型价格时按 usage 用我们的价目表算。
 - 离线验证：假 Anthropic 客户端经真运行脚本 + 真站点 + 无头浏览器跑通 R / M / B1（L4：调用 1 / 2 / 7）和 B0；B2 只验证了结果解析和「没 key 时干净失败」，真跑要 key。
+
+### 7.1 冒烟后的修正（2026-12-06，L1 + P1 各 1 次；细则 Claude 定，待审）
+- **B2 浏览器**：Playwright 自带的完整版 `chrome.exe` 在这台 Windows 上根本起不来（WinError 14001，SxS 清单；从 Python 直接起也一样）。其他组无头时 Playwright 实际跑的是 `chrome-headless-shell.exe`，B2 无头时也改用它，**六组是同一个浏览器二进制**。另修：子进程的 `--out` 用绝对路径（子进程 cwd = 本次运行目录）。
+- **API 侧失败重跑**：一次运行若以 API 侧错误结束（500 / 529 overloaded / 503 / 504 / 429 / 连接 / 超时），整次作废、等 30 s、重置站点后重跑，最多 2 次；作废那次的花费计入总预算闸，行里记 `api_discarded`（错误 / 花费 / 耗时），目录改名 `*_apifail0` 留档。这样故障期间的重试时间不进任何一组的耗时。组自己的错误（驱动报错、计划无效）照常算失败，不重跑。
+- **结构化输出（未启用，待定）**：Sonnet 5.5 在不带工具的请求里经常先写 `<invoke …>` 之类的伪工具调用标记（冒烟 R 在 L1 的 9 次回复有 7 次带，1 次整条作废）。`predict/schema.py` 按驱动生成分段的 JSON schema，`Planner(structured=True)` 时作为 `output_config.format` 发出，回复格式本身不变。第二轮冒烟（B1 / M / R / RH）：B1 正常；R / RH 在 L1 因 schema 里 `expect` 可选、模型在单选框那步不写期望而报计划无效（已修：有预期的组 `expect` 必填）；M 在 L1 来回绕圈到 31 次上限（推测：回复只能是 JSON，模型没地方先写一句推理）。L1 / P1 是冻结的正式任务，不再在上面调；**默认 `structured=False`，即冒烟 1 的配置**，是否启用待 Haichuan 定。

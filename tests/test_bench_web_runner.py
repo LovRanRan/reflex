@@ -153,8 +153,9 @@ def test_pw_combo_and_bu_cost():
 
 def test_b2_result_parsing(tmp_path, monkeypatch):
     def fake_run(cmd, **kw):
-        assert cmd[1] == "-I" and "--url" in cmd and kw["cwd"] == tmp_path and kw["check"] is False
+        assert cmd[1] == "-I" and "--url" in cmd and kw["cwd"] == tmp_path.resolve() and kw["check"] is False
         out = Path(cmd[cmd.index("--out") + 1])
+        assert out.is_absolute() and Path(cmd[2]).is_absolute()  # the subprocess runs in run_dir
         out.write_text(json.dumps({"status": "done", "answer": "Hello World!", "model_calls": 4, "cost_usd": None,
                                    "usage": {"input": 2000, "output": 100, "cache_read": 0, "cache_write": 0}}))
         return subprocess.CompletedProcess(cmd, 0, "log", "")
@@ -164,6 +165,31 @@ def test_b2_result_parsing(tmp_path, monkeypatch):
     assert (res.status, res.answer, res.model_calls) == ("done", "Hello World!", 4)
     assert res.cost_usd == pytest.approx((2000 * 2 + 100 * 10) / 1e6) and res.extra["usage"]["input"] == 2000
     assert (tmp_path / "browser_use.log").exists()
+
+
+def test_api_failure_is_discarded_and_run_again(tmp_path, monkeypatch):
+    calls: list[str] = []
+
+    def fake_arm(arm, task, start, rd, **kw):
+        calls.append(start)
+        rd.mkdir(parents=True, exist_ok=True)
+        if len(calls) == 1:
+            return A.ArmResult(arm, status="error", cost_usd=0.01, elapsed_s=18.0,
+                               error="InternalServerError: Error code: 500 - api_error")
+        return A.ArmResult(arm, status="done", answer="Hello World!", model_calls=2, cost_usd=0.02)
+
+    monkeypatch.setattr(A, "run_arm", fake_arm)
+    logs: list[str] = []
+    rows = bench_web.run_bench(["R"], [TASKS["P1"]], 1, tmp_path, None, log=logs.append, retry_wait_s=0)
+    assert len(calls) == 2 and rows[0]["ok"] and rows[0]["model_calls"] == 2
+    assert rows[0]["api_discarded"] == [{"error": "InternalServerError: Error code: 500 - api_error",
+                                         "cost_usd": 0.01, "elapsed_s": 18.0}]
+    assert (tmp_path / "R" / "P1_k0_r0_apifail0").is_dir() and "discarded" in logs[0]
+    # an arm's own error is a failed run, not retried
+    calls.clear()
+    monkeypatch.setattr(A, "run_arm", lambda arm, *a, **kw: calls.append(1) or A.ArmResult(arm, status="error", error="DriverError: x"))
+    assert not bench_web.run_bench(["M"], [TASKS["P1"]], 1, tmp_path, None, log=logs.append, retry_wait_s=0)[0]["ok"]
+    assert len(calls) == 1
 
 
 def test_planner_no_expect_prompts_and_done_rule():

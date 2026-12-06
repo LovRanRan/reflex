@@ -356,6 +356,64 @@ def test_planner_one_correction_round():
     assert p.calls == 2 and "error" in p.log[1]
 
 
+def test_segment_schema_sent_and_matches_real_plans():
+    jsonschema = pytest.importorskip("jsonschema")
+    from reflex_replay.drivers.browser import BrowserDriver
+    from reflex_replay.predict.schema import segment_schema
+
+    c = FakeClient([PLAN_OK])
+    _plan(Planner(client=c, structured=True))
+    fmt = c.requests[0]["output_config"]["format"]
+    assert fmt["type"] == "json_schema" and fmt["schema"] == segment_schema(FakeShop)
+    c = FakeClient([PLAN_OK])
+    _plan(Planner(client=c))  # off by default
+    assert "output_config" not in c.requests[0]
+
+    def objects(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                yield node
+            for v in node.values():
+                yield from objects(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from objects(v)
+
+    within = {"role": "row", "text": "#1031"}
+    browser_plan = {"steps": [
+        {"action": "set_value", "target": {"role": "combobox", "label": "Sort"}, "value": "Oldest first",
+         "expect": [{"value_equals": ["@target", "Oldest first"]}]},
+        {"action": "click", "target": {"role": "button", "label": "Mark shipped", "within": within},
+         "expect": [{"exists": {"role": "dialog", "label": "Confirm shipment"}}, {"count": [{"role": "row", "label": None}, 3]}],
+         "side_effect": "irreversible", "timeout_s": 8},
+        {"action": "read", "target": {"role": "text", "label": "Total"}, "var": "total", "expect": []},
+        {"action": "goto", "value": "http://x/{$total}", "expect": [{"url_contains": "x"}, {"gone": "@target"}]}],
+        "done": True, "then": "", "answer": "42"}
+    desktop_plan = {"steps": [
+        {"action": "key", "value": "ctrl+s", "window_app": "Notepad.exe",
+         "expect": [{"window_gone": {"title": "a.txt - Notepad", "app": "Notepad.exe"}},
+                    {"file_last_line": ["C:\\a.txt", "done"]}, {"file_updated": "C:\\a.txt"}]}], "done": False}
+    for drv, good in ((BrowserDriver, browser_plan), (DesktopDriver, desktop_plan)):
+        for expectations in (True, False):
+            sch = segment_schema(drv, expectations)
+            assert all(o.get("additionalProperties") is False for o in objects(sch))
+            ok = good if expectations else {
+                **{k: v for k, v in good.items() if k != "then"},
+                "steps": [{k: v for k, v in st.items() if k not in ("expect", "timeout_s")} for st in good["steps"]]}
+            jsonschema.validate(ok, sch)
+            for bad in ({"steps": [{"action": "hover"}], "done": False},
+                        {"steps": [], "done": True, "extra": 1},
+                        {"steps": [{"action": "click", "target": {"role": "button"}}], "done": False}):
+                with pytest.raises(jsonschema.ValidationError):
+                    jsonschema.validate(bad, sch)
+    no_expect_step = {"steps": [{"action": "click", "target": {"role": "radio", "label": "Standard (free)"}}], "done": False}
+    jsonschema.validate(no_expect_step, segment_schema(BrowserDriver, False))
+    with pytest.raises(jsonschema.ValidationError):  # R must write "expect" on every step
+        jsonschema.validate(no_expect_step, segment_schema(BrowserDriver, True))
+    with pytest.raises(jsonschema.ValidationError):  # no expectations in the no-expect arms' schema
+        jsonschema.validate(browser_plan, segment_schema(BrowserDriver, False))
+
+
 def test_system_prompt_per_driver():
     assert "window_app" in system_prompt(DesktopDriver) and "file_last_line" in system_prompt(DesktopDriver)
     assert "url_contains" not in system_prompt(DesktopDriver)

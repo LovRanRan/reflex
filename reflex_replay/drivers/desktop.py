@@ -1,30 +1,84 @@
-"""Desktop driver: the existing UIA Replayer behind the Driver interface (DESIGN_PREDICTIVE P9, option A).
+"""Desktop driver: the existing UIA Replayer behind the Driver interface (DESIGN_PREDICTIVE P9, §7).
 
-Nothing in replay.py changes. Steps are skill steps, so `act` is Replayer.act and `check` is the skill
-check set; only the text snapshot for the planner is new. Desktop is the generalisation proof (4.⑦).
+replay.py does not change. TaskReplayer (a Replayer subclass) adds what a model-driven run needs:
+  G3 scope   only windows that opened after the task started AND belong to the task's apps can be seen,
+             searched, clicked or typed into; `launch` starts only those apps. The user's own windows are
+             never read and never sent to the model
+  G4 gaps    launch with a file / folder argument, double_click, right_click, real clicks on anything that is
+             not a plain button (a background UIA click does not move the keyboard focus, D21), `within` for
+             elements with the same name, `read` returns text
+DesktopDriver writes the tree for the planner and turns every refused step into a DriverError (back to the
+model). Only pyautogui's fail-safe (mouse in a screen corner) gets through: the user wants to stop.
 """
 
 from __future__ import annotations
 
+import json
+import os
+import re
+import shlex
+import sys
+import tempfile
 import time
+from pathlib import Path
 from typing import Any, ClassVar
 
+from ..replay import _ZW, INVOKE_ROLES, SKIP_TITLES, TOGGLES, Replayer, StepFailed
 from .base import Driver, DriverError
 
 INTERACTIVE = {"Button", "Edit", "Document", "ComboBox", "CheckBox", "RadioButton", "MenuItem", "Hyperlink",
                "ListItem", "TreeItem", "TabItem", "SplitButton", "Slider", "Spinner", "DataItem", "MenuBarItem"}
+TEXT_ROLES = {"Edit", "Document"}        # their text is content: shown longer, line breaks kept
+LABEL_CHARS, TEXT_CHARS = 80, 2000
+BACKGROUND_CLICK = INVOKE_ROLES | TOGGLES  # everything else gets a real mouse click
+MENU_TITLES = SKIP_TITLES - {"", "program manager"}  # Windows 11 menus live in a window with one of these titles
+MENU_CLASS = "#32768"                    # classic menus: a window without a title
+_CELL = re.compile(r"[A-Z]{1,3}\d+$")
 
 
-def _q(s: str | None, n: int = 80) -> str:
-    s = " ".join((s or "").split())
+def _clean(s: str | None) -> str:
+    return " ".join(_ZW.sub("", s or "").split())
+
+
+def _q(s: str | None, n: int = LABEL_CHARS) -> str:
+    s = _clean(s)
     return '"' + (s[: n - 1] + "…" if len(s) > n else s) + '"'
+
+
+def _text(s: str) -> str:
+    """A text box's content: line breaks as \\n, long text cut with its length."""
+    s = _ZW.sub("", s).replace("\r\n", "\n").replace("\r", "\n")
+    cut = f" … cut, {len(s)} characters in all" if len(s) > TEXT_CHARS else ""
+    return json.dumps(s[:TEXT_CHARS], ensure_ascii=False) + cut
+
+
+def same_label(got: str | None, want: str | None) -> bool:
+    """want as the planner copied it from the tree: None = any label, spaces collapsed, '…' = cut there."""
+    if want is None:
+        return True
+    g, w = _clean(got), _clean(want)
+    return g == w or (len(w) == LABEL_CHARS and w.endswith("…") and g.startswith(w[:-1]))
+
+
+def app_name(name: str | None) -> str:
+    n = (name or "").strip().lower()
+    return n if not n or n.endswith(".exe") else n + ".exe"
+
+
+def _is_empty_cell(e: Any) -> bool:
+    """An Excel cell (DataItem "B4") without a value; rows of other apps' tables are DataItems too."""
+    return e.role == "DataItem" and bool(_CELL.match(e.label or "")) and not str(getattr(e, "value", None) or "").strip()
 
 
 def format_elements(els: list[Any], max_elements: int) -> list[str]:
     """UIA elements -> indented lines `Role "label" = "value"`. Unnamed non-interactive containers are
-    skipped (their children move up a level); value only when it says something."""
+    skipped (their children move up a level); value only when it says something. The empty cells of a sheet
+    (Excel lists hundreds) become one line."""
     by_idx = {e.element_index: e for e in els}
     depth: dict[int, int] = {}
+
+    def keep(e: Any) -> bool:
+        return (bool((e.label or "").strip()) or e.role in INTERACTIVE) and not _is_empty_cell(e)
 
     def d(e: Any) -> int:
         if e.element_index in depth:
@@ -34,35 +88,288 @@ def format_elements(els: list[Any], max_elements: int) -> list[str]:
         depth[e.element_index] = v
         return v
 
-    def keep(e: Any) -> bool:
-        return bool((e.label or "").strip()) or e.role in INTERACTIVE
-
+    kept = [e for e in els if keep(e)]
     out = []
-    for e in els:
-        if not keep(e):
-            continue
-        if len(out) >= max_elements:
-            out.append(f"  … {sum(1 for x in els if keep(x)) - max_elements} more elements cut")
-            break
+    for e in kept[:max_elements]:
         line = "  " * (d(e) + 1) + f"{e.role} {_q(e.label)}"
-        val = getattr(e, "value", None)
-        if val and str(val).strip() and str(val).strip() != (e.label or "").strip():
-            line += f" = {_q(str(val))}"
+        val = str(getattr(e, "value", None) or "")
+        if val.strip() and val.strip() != (e.label or "").strip():
+            line += f" = {_text(val) if e.role in TEXT_ROLES else _q(val)}"
         if getattr(e, "enabled", True) is False:
             line += " (disabled)"
         out.append(line)
+    if len(kept) > max_elements:
+        out.append(f"  … {len(kept) - max_elements} more elements cut")
+    empty = [e for e in els if _is_empty_cell(e)]
+    if empty:
+        out.append(f"  … {len(empty)} empty cells not listed (DataItem {_q(empty[0].label)} and so on)")
     return out
 
 
+# ---------------- Win32 helpers ----------------
+def _u32() -> Any:
+    import ctypes
+
+    u = ctypes.windll.user32
+    for f in ("GetAncestor", "WindowFromPoint", "GetForegroundWindow"):
+        getattr(u, f).restype = ctypes.c_void_p
+    return u
+
+
+def user_windows() -> set[int]:
+    """Top-level windows the user has now, minimised ones and other virtual desktops included. Hidden windows
+    do not count: Windows 11 keeps a preloaded Explorer window hidden and shows it on the next launch."""
+    if sys.platform != "win32":
+        return set()
+    import ctypes
+
+    u, dwm = _u32(), ctypes.windll.dwmapi
+    out: set[int] = set()
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def cb(h, _):
+        cloaked = ctypes.c_int(0)
+        dwm.DwmGetWindowAttribute(ctypes.c_void_p(h), 14, ctypes.byref(cloaked), 4)  # DWMWA_CLOAKED
+        if u.IsWindowVisible(ctypes.c_void_p(h)) and cloaked.value != 1:  # 1 = hidden by its own app
+            out.add(h)
+        return True
+
+    u.EnumWindows(cb, 0)
+    return out
+
+
+def _window_class(hwnd: int) -> str:
+    if sys.platform != "win32":
+        return ""
+    import ctypes
+
+    buf = ctypes.create_unicode_buffer(64)
+    _u32().GetClassNameW(ctypes.c_void_p(hwnd), buf, 64)
+    return buf.value
+
+
+# ---------------- the scoped replayer ----------------
+class TaskReplayer(Replayer):
+    def __init__(self, apps: list[str]) -> None:
+        self.start_scope(apps)
+        super().__init__()
+
+    def start_scope(self, apps: list[str]) -> None:
+        self.apps = [app_name(a) for a in apps]
+        self.not_ours = self._user_windows()
+        self.order: dict[int, int] = {}  # window id -> when it was first seen
+        self.unreadable: set[int] = set()  # windows still open whose last read failed
+
+    # ---- overridden by the offline tests ----
+    def _user_windows(self) -> set[int]:
+        return user_windows()
+
+    def _list(self) -> list[Any]:
+        from cua_driver import ListWindowsInput
+
+        return list(self._run(self.d.list_windows(ListWindowsInput(pid=None, on_screen_only=True))).windows)
+
+    def _class_of(self, w: Any) -> str:
+        return _window_class(w.window_id)
+
+    def _root_at(self, x: int, y: int) -> int | None:
+        import ctypes
+        from ctypes import wintypes
+
+        u = _u32()
+        return u.GetAncestor(ctypes.c_void_p(u.WindowFromPoint(wintypes.POINT(x, y))), 2)  # GA_ROOT
+
+    def _mouse(self, x: int, y: int, clicks: int, button: str) -> None:
+        import pyautogui
+
+        pyautogui.click(x, y, clicks=clicks, interval=0.05, button=button)
+
+    def _fail_safe(self) -> None:
+        """Background clicks never touch the mouse, so pyautogui's corner check would not run for them."""
+        import pyautogui
+
+        pyautogui.failSafeCheck()
+
+    # ---- G3: what this task may see ----
+    def _scoped(self) -> list[tuple[Any, bool]]:
+        """(window, is it a menu), newest first (D43); the newest menu comes before everything."""
+        out = []
+        for w in self._list():
+            if w.window_id in self.not_ours or app_name(w.app_name) not in self.apps:
+                continue
+            title = (w.title or "").strip().lower()
+            menu = title in MENU_TITLES or (not title and self._class_of(w) == MENU_CLASS)
+            if title in SKIP_TITLES and not menu:
+                continue
+            self.order.setdefault(w.window_id, len(self.order) + 1)
+            out.append((w, menu))
+        return sorted(out, key=lambda x: (not x[1], -self.order[x[0].window_id]))
+
+    def _app_windows(self, app: str | None) -> list[Any]:
+        """Task windows only, without menus: what checks, launches and the keyboard work with."""
+        return [w for w, menu in self._scoped() if not menu and (not app or app_name(w.app_name) == app_name(app))]
+
+    def task_windows(self, app: str | None = None) -> list[Any]:
+        return [w for w, _ in self._scoped() if not app or app_name(w.app_name) == app_name(app)]
+
+    def _safe_snapshot(self, w: Any) -> list[Any] | None:
+        """None for any window that cannot be read right now (closing, a menu host): the checks poll again, and
+        one such window must not break every lookup."""
+        try:
+            return self._snapshot(w)
+        except Exception as e:  # noqa: BLE001 - Cua driver errors have no common type
+            if not any(x in str(e).lower() for x in ("no window", "closed", "stale")):
+                self.unreadable.add(w.window_id)
+            return None
+
+    # ---- targets ----
+    def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
+        for w in self.task_windows(target.get("window_app")):
+            els = self._safe_snapshot(w) or []
+            hits = [e for e in els if e.role == target["role"] and same_label(e.label, target.get("label"))]
+            if target.get("within"):
+                hits = self._inside(hits, els, target["within"])
+            if len(hits) == 1:
+                return w, hits[0]
+            if hits:
+                raise StepFailed("find", f"{len(hits)} matches for {target['role']} {target.get('label')!r} in "
+                                         f"'{w.title}'; " + ("make \"within\" more specific" if target.get("within")
+                                                             else "add \"within\" to say which one"))
+        return None
+
+    def _check(self, chk: dict[str, Any], step_target: dict[str, Any] | None) -> bool:
+        (kind, _), = chk.items()
+        self.unreadable.clear()
+        try:
+            ok = super()._check(chk, step_target)
+            # "gone" is not proven while a window (menus aside) is open but cannot be read
+            return ok and not (kind == "gone" and self.unreadable & {w.window_id for w in self._app_windows(None)})
+        except StepFailed as e:
+            if e.phase == "find" and kind in ("exists", "gone"):  # several matches: it is there
+                return kind == "exists"
+            raise
+
+    @staticmethod
+    def _inside(hits: list[Any], els: list[Any], within: dict[str, Any]) -> list[Any]:
+        """The hits with a container of that role (+ label / text somewhere in it) above them."""
+        by_idx = {e.element_index: e for e in els}
+
+        def parents(e: Any) -> list[Any]:
+            out = []
+            while e.parent_index is not None and e.parent_index in by_idx:
+                e = by_idx[e.parent_index]
+                out.append(e)
+            return out
+
+        boxes = {e.element_index for e in els
+                 if e.role == within["role"] and same_label(e.label, within.get("label"))}
+        if within.get("text"):
+            want = _clean(within["text"])
+            with_text = {i for e in els if want in _clean(e.label) or want in _clean(str(e.value or ""))
+                         for i in (e.element_index, *(p.element_index for p in parents(e)))}
+            boxes &= with_text
+        return [e for e in hits if any(p.element_index in boxes for p in parents(e))]
+
+    # ---- actions ----
+    def parse_launch(self, value: str) -> tuple[str, list[str]]:
+        """'notepad.exe D:\\my notes\\a.txt' -> (notepad.exe, [that path]). Without quotes everything after the
+        app is one argument: a path with spaces is the usual case."""
+        v = value.strip()
+        if v.startswith('"') and '"' in v[1:]:
+            exe, rest = v[1:].split('"', 1)
+        else:
+            low = v.lower()
+            names = [n for a in self.apps for n in (a, a.removesuffix(".exe"))]
+            exe = next((v[: len(n)] for n in names if low == n or low.startswith(n + " ")), v)
+            rest = v[len(exe):]
+        app = app_name(os.path.basename(exe.replace("\\", "/")))
+        if app not in self.apps:
+            raise StepFailed("act", f"launch {value!r} is not allowed; apps of this task: {', '.join(self.apps)} "
+                                    "(app name first, then optionally a file or folder)")
+        rest = rest.strip()
+        try:
+            args = [a.strip('"') for a in shlex.split(rest, posix=False)] if '"' in rest else [rest] if rest else []
+        except ValueError as e:
+            raise StepFailed("act", f"launch {value!r}: {e}") from e
+        if app == "explorer.exe" and args and not (len(args) == 1 and os.path.isdir(args[0])):
+            raise StepFailed("act", f"explorer.exe opens an existing folder only, got {rest!r}")  # it RUNS files
+        return app, args
+
+    def _window_target(self, app: str | None) -> tuple[Any, Any]:
+        """Keys go to the task window in front, else to the newest one (all of them are in scope, so a step
+        without window_app is fine here, unlike D60)."""
+        wins = self._app_windows(app)
+        if not wins:
+            raise StepFailed("act", f"no window of {app or 'this task'} is open")
+        fg = self._fg()
+        return None, next((w for w in wins if w.window_id == fg), wins[0])
+
+    def _real_click(self, w: Any, e: Any, clicks: int = 1, button: str = "left") -> None:
+        if e.frame is None or e.frame.w <= 0 or e.frame.h <= 0:
+            raise StepFailed("act", f"{e.role} {e.label!r} is not visible on screen (scroll to it first)")
+        x, y = self._screen_center(w, e)
+        self._bring_front(w)
+        if self._root_at(x, y) not in {t.window_id for t in self.task_windows()}:
+            raise StepFailed("act", f"{e.role} {e.label!r} is scrolled out of view or covered by another window")
+        self.fallbacks += 1
+        self._mouse(x, y, clicks, button)
+
+    def _click_paste(self, w: Any, e: Any, text: str) -> None:
+        import pyautogui
+
+        self._real_click(w, e)
+        pyautogui.hotkey("ctrl", "a")
+        self._foreground_paste(w, text)
+
+    def act(self, step: dict[str, Any]) -> None:
+        self._fail_safe()
+        a = step["action"]
+        if a == "launch":
+            exe, args = self.parse_launch(step["value"])
+            return super().act({**step, "value": exe, "args": args})
+        if a == "read":
+            hit = self.find(step["target"])
+            if not hit:
+                raise StepFailed("act", f"read: {step['target'].get('label')!r} not found")
+            self.last_read = _ZW.sub("", str(hit[1].value or "").strip() or hit[1].label or "")
+            return None
+        if a in ("double_click", "right_click") or (a == "click" and step["target"]["role"] not in BACKGROUND_CLICK):
+            hit = self._wait_enabled(step)
+            return self._real_click(*hit, clicks=2 if a == "double_click" else 1,
+                                    button="right" if a == "right_click" else "left")
+        return super().act(step)
+
+    # ---- escalation picture ----
+    def window_png(self) -> bytes:
+        """The newest task window alone (never the screen: the user's windows may be on it)."""
+        from cua_driver import GetWindowStateInput
+
+        wins = self.task_windows()
+        if not wins:
+            return b""
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "window.png"
+            self._run(self.d.get_window_state(GetWindowStateInput(
+                pid=wins[0].pid, window_id=wins[0].window_id, session=None, query=None,
+                include_accessibility_tree=False, include_screenshot=True, screenshot_out_file=str(f),
+                max_elements=None, max_depth=None, max_dimension=None, max_image_dimension=1280)))
+            data = f.read_bytes() if f.exists() else b""
+        return data if data.startswith(b"\x89PNG") else b""
+
+
 class DesktopDriver(Driver):
-    kind = "desktop"
+    kind = "Windows desktop"
     ACTIONS: ClassVar[dict[str, str]] = {
-        "launch": "start an app: value = exe name or path (optionally followed by an argument)",
+        "launch": "start one of the task's apps: value = app name, optionally followed by a file or folder to open, "
+                  "e.g. notepad.exe C:\\notes\\a.txt",
         "click": "click the target element",
+        "double_click": "double-click the target element (open a file or folder in a list)",
+        "right_click": "right-click the target element (its context menu)",
         "set_value": "replace the whole text of a box / pick a combo box option: target + value",
         "type_text": "paste text where the keyboard focus is: value + window_app",
         "key": "press a key or combo, e.g. ctrl+s, enter: value + window_app",
-        "read": "read a number off the target into a variable: target + var; later steps write {$var}",
+        "read": "read the target's text (its value, else its label) into a variable: target + var; "
+                "later steps write {$var}",
     }
     PREDICATES: ClassVar[dict[str, str]] = {
         "exists": "an element (role + label) is in some window",
@@ -79,61 +386,70 @@ class DesktopDriver(Driver):
     }
     TARGET_KEYS: ClassVar[dict[str, str]] = {
         "window_app": "process name of the window, e.g. Notepad.exe (as in the snapshot headers)",
+        "within": "a container to look inside when the same role + label appears more than once: "
+                  "{\"role\": ..., \"label\": ...} or {\"role\": ..., \"text\": \"text somewhere in it\"}",
     }
     DEFAULT_TIMEOUT_S = 3.0
+    # The first look after an action waits this long, then until two reads in a row are the same (max SETTLE_S):
+    # the browser arms acted on half-loaded pages before they had the same rule (BENCH_WEB §7.2)
+    FIRST_LOOK_S, QUIET_S, SETTLE_S = 0.3, 0.2, 3.0
 
-    def __init__(self, replayer: Any = None, max_windows: int = 3, max_elements: int = 250) -> None:
-        if replayer is None:
-            from ..replay import Replayer
-
-            replayer = Replayer()
-            self._own = True
-        else:
-            self._own = False
-        self.rp = replayer
+    def __init__(self, apps: list[str], replayer: Any = None, max_windows: int = 4, max_elements: int = 500) -> None:
+        """apps: process names the task may start and use, e.g. ["notepad.exe"]."""
+        self._own = replayer is None
+        self.rp = TaskReplayer(apps) if replayer is None else replayer
+        self.apps = [app_name(a) for a in apps]
         self.max_windows, self.max_elements = max_windows, max_elements
         self.rp.t_wall = time.time()  # file_updated = written after the driver started
-        # windows already open now = order 0; ones that open during the task sort first (D43)
-        self.rp._seen, self.rp._seq, self.rp._seeding = {}, 0, True
-        self.rp._app_windows(None)
-        self.rp._seeding = False
+        self._acted = 0.0
 
-    def snapshot(self) -> str:
-        parts = []
-        for w in self.rp._app_windows(None)[: self.max_windows]:
-            els = self.rp._safe_snapshot(w)
-            if els is None:
-                continue
-            parts.append(f"window {_q(w.title)} app={w.app_name}")
-            parts.extend(format_elements(els, self.max_elements))
-        return "\n".join(parts) or "(no windows)"
-
-    def act(self, step: dict[str, Any]) -> str | None:
-        from ..replay import StepFailed
-
+    def _guard(self, fn: Any, *args: Any) -> Any:
         try:
-            self.rp.act(step)
+            return fn(*args)
         except StepFailed as e:
             raise DriverError(str(e)) from e
+        except Exception as e:
+            if "FailSafe" in type(e).__name__:
+                raise
+            raise DriverError(f"{type(e).__name__}: {e}") from e
+
+    def _tree(self) -> str:
+        parts = []
+        for w in self.rp.task_windows()[: self.max_windows]:
+            els = self.rp._safe_snapshot(w)
+            parts.append(f"window {_q(w.title)} app={w.app_name}" + (" (cannot be read now)" if els is None else ""))
+            parts.extend(format_elements(els or [], self.max_elements))
+        return "\n".join(parts) or "(no window of this task is open yet)"
+
+    def snapshot(self) -> str:
+        self.sleep(max(0.0, self._acted + self.FIRST_LOOK_S - time.perf_counter()))
+        t0, last, now = time.perf_counter(), None, self._tree()
+        while now != last and time.perf_counter() - t0 < self.SETTLE_S:
+            self.sleep(self.QUIET_S)
+            last, now = now, self._tree()
+        self.rp._cache.clear()  # these reads replaced the element tokens of the windows
+        return f"apps you can launch: {', '.join(self.apps)}\n{now}"
+
+    def act(self, step: dict[str, Any]) -> str | None:
+        try:
+            self._guard(self.rp.act, step)
+        finally:
+            self._acted = time.perf_counter()
         return self.rp.last_read if step["action"] == "read" else None
 
     def check(self, pred: dict[str, Any], target: dict[str, Any] | None = None) -> bool:
-        from ..replay import StepFailed
-
-        try:
-            return bool(self.rp._check(pred, target))
-        except StepFailed as e:  # ambiguous target, unknown check
-            raise DriverError(str(e)) from e
+        (kind, arg), = pred.items()
+        if target is None and (arg == "@target" or (isinstance(arg, list) and arg[:1] == ["@target"])):
+            raise DriverError(f"{kind}: this step has no target, so \"@target\" means nothing here")
+        return bool(self._guard(self.rp._check, pred, target))
 
     def screenshot(self) -> bytes:
-        import mss
-        import mss.tools
-
-        with mss.mss() as sct:
-            shot = sct.grab(sct.monitors[0])
-            return mss.tools.to_png(shot.rgb, shot.size)
+        """b"" when the window cannot be captured: the planner then goes on with the tree alone."""
+        try:
+            return self._guard(self.rp.window_png)
+        except DriverError:
+            return b""
 
     def close(self) -> None:
         if self._own:
             self.rp.close()
-

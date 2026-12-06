@@ -126,6 +126,8 @@ def run_task(
                         res["content"] = computer.execute(name, args)
                         status = "ok"
                     except Exception as e:  # stop the batch at the first failure
+                        if "FailSafe" in type(e).__name__:
+                            raise  # mouse in the corner = the user wants to stop, not an error for the model
                         failed = True
                         s.action_errors += 1
                         res.update(is_error=True, content=[{"type": "text", "text": f"Error: {e}"}])

@@ -1,0 +1,313 @@
+"""Desktop driver, tasks D1-D3 and their runner (DESIGN_PREDICTIVE §7), offline: fake windows, no mouse, no model."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in (ROOT, ROOT / "scripts", ROOT / "benchmarks" / "web"):
+    sys.path.insert(0, str(p))
+
+from reflex_replay.drivers.base import DriverError
+from reflex_replay.drivers.desktop import DesktopDriver, TaskReplayer, format_elements, same_label
+from reflex_replay.predict.plan import validate
+
+
+class FailSafeException(Exception):  # same name as pyautogui's
+    pass
+
+
+def el(i, role, label, parent=None, value=None, enabled=True, frame=(10, 10, 20, 20)):
+    fr = NS(x=frame[0], y=frame[1], w=frame[2], h=frame[3]) if frame else None
+    return NS(element_index=i, role=role, label=label, parent_index=parent, value=value, enabled=enabled, frame=fr)
+
+
+def win(i, app, title):
+    return NS(window_id=i, pid=i, app_name=app, title=title)
+
+
+class FakeDesk(TaskReplayer):
+    """User's windows: 1 (a chat app) and 2 (their own Explorer). Task windows: added by the tests."""
+
+    def __init__(self, apps, wins=(), els=None):
+        self.all = [win(1, "chat.exe", "Private chat"), win(2, "explorer.exe", "My documents")]
+        self.els = {1: [el(0, "Button", "Send")], 2: [el(0, "ListItem", "a.log")], **(els or {})}
+        self.log, self.fg, self.at_point, self.classes = [], None, None, {}
+        self._cache, self.CACHE_S, self.fallbacks, self.last_read = {}, 0.5, 0, None
+        self.start_scope(apps)
+        self.all += wins
+
+    def _user_windows(self):
+        return {w.window_id for w in self.all}
+
+    def _list(self):
+        return list(self.all)
+
+    def _class_of(self, w):
+        return self.classes.get(w.window_id, "")
+
+    def _snapshot(self, w):
+        got = self.els[w.window_id]
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+    def _fail_safe(self):
+        if self.fg == "corner":
+            raise FailSafeException("mouse in the corner")
+
+    def _fg(self):
+        return self.fg
+
+    def _bring_front(self, w):
+        self.log.append(("front", w.window_id))
+
+    def _root_at(self, x, y):
+        return self.at_point
+
+    def _mouse(self, x, y, clicks, button):
+        self.log.append(("mouse", x, y, clicks, button))
+
+    def _bg_click(self, w, e, step):
+        self.log.append(("background", e.label))
+
+    def _foreground_keys(self, w, keys):
+        self.log.append(("keys", w.window_id, keys))
+
+    def _launch(self, step):
+        self.log.append(("launch", step["value"], step["args"]))
+
+
+def driver(apps, wins=(), els=None):
+    rp = FakeDesk(apps, wins, els)
+    d = DesktopDriver(apps, replayer=rp)
+    d.FIRST_LOOK_S = d.QUIET_S = 0.0
+    return d, rp
+
+
+# ---------------- G3: scope ----------------
+def test_only_new_windows_of_the_tasks_apps_are_seen_and_touched():
+    d, rp = driver(["explorer.exe"])
+    assert d.snapshot() == "apps you can launch: explorer.exe\n(no window of this task is open yet)"
+    rp.all += [win(3, "explorer.exe", "d3"), win(4, "mail.exe", "New mail")]
+    rp.els |= {3: [el(0, "ListItem", "b.log")], 4: [el(0, "Button", "Reply")]}
+    snap = d.snapshot()
+    assert 'window "d3" app=explorer.exe' in snap and "b.log" in snap
+    assert not any(x in snap for x in ("Private", "My documents", "a.log", "New mail", "Send", "Reply"))
+    for role, label in (("Button", "Send"), ("ListItem", "a.log"), ("Button", "Reply")):  # no window_app: still scoped
+        assert not d.check({"exists": {"role": role, "label": label}})
+    assert not d.check({"exists": {"role": "ListItem", "label": "a.log", "window_app": "explorer.exe"}})
+    assert not d.check({"window_title_contains": "Private"}) and d.check({"window_title_contains": "d3"})
+    with pytest.raises(DriverError, match="no window"):
+        d.act({"action": "key", "value": "ctrl+a", "window_app": "chat.exe"})
+
+
+def test_keys_go_to_the_task_window_in_front():
+    d, rp = driver(["explorer"], [win(3, "explorer.exe", "one"), win(4, "explorer.exe", "two")])
+    d.act({"action": "key", "value": "ctrl+v", "window_app": "Explorer"})
+    rp.fg = 3
+    d.act({"action": "key", "value": "ctrl+v"})
+    rp.fg = 2  # the user's own window in front is never used
+    d.act({"action": "key", "value": "ctrl+v"})
+    assert [x[1] for x in rp.log] == [4, 3, 4]
+
+
+def test_menus_are_searched_but_get_no_keys():
+    d, rp = driver(["explorer.exe"], [win(3, "explorer.exe", "d3"), win(4, "explorer.exe", "主机弹出窗口"),
+                                      win(5, "explorer.exe", ""), win(6, "explorer.exe", "")],
+                   {3: [], 4: [el(0, "MenuItem", "Rename")], 5: [el(0, "MenuItem", "Classic")], 6: [el(0, "Button", "Junk")]})
+    rp.classes[5] = "#32768"
+    d.act({"action": "click", "target": {"role": "MenuItem", "label": "Rename"}})
+    d.act({"action": "click", "target": {"role": "MenuItem", "label": "Classic"}})
+    d.act({"action": "key", "value": "escape"})
+    assert rp.log == [("background", "Rename"), ("background", "Classic"), ("keys", 3, ["escape"])]
+    assert "Junk" not in d.snapshot()
+
+
+def test_launch_parses_arguments_and_stays_inside_the_tasks_apps(tmp_path):
+    d, rp = driver(["notepad.exe", "explorer.exe"])
+    folder = tmp_path / "my files"
+    folder.mkdir()
+    for value in ("notepad.exe C:\\my notes\\a.txt", 'Notepad "C:\\my notes\\a.txt"', "notepad",
+                  '"C:\\Windows\\notepad.exe" C:\\my notes\\a.txt', f"explorer.exe {folder}"):
+        d.act({"action": "launch", "value": value})
+    note = ["C:\\my notes\\a.txt"]
+    assert [x[1:] for x in rp.log] == [("notepad.exe", note), ("notepad.exe", note), ("notepad.exe", []),
+                                       ("notepad.exe", note), ("explorer.exe", [str(folder)])]
+    (folder / "x.bat").write_text("")
+    for bad in ("cmd.exe /c dir", "powershell", "notepad.exe.lnk", f"explorer.exe {folder / 'x.bat'}",
+                "explorer.exe https://example.com", "C:\\my notes\\a.txt"):
+        with pytest.raises(DriverError):
+            d.act({"action": "launch", "value": bad})
+    assert len(rp.log) == 5
+
+
+# ---------------- G4: the other gaps ----------------
+ROWS = [el(0, "List", "Items"), el(1, "ListItem", "a.log", 0), el(2, "Edit", "Name", 1, "a.log"),
+        el(3, "ListItem", "b.log", 0), el(4, "Edit", "Name", 3, "b.log"), el(5, "Button", "Cut", None)]
+
+
+def test_within_picks_one_of_several():
+    d, _ = driver(["explorer.exe"], [win(3, "explorer.exe", "d3")], {3: ROWS})
+    name = {"role": "Edit", "label": "Name"}
+    with pytest.raises(DriverError, match='2 matches.*add "within"'):
+        d.act({"action": "read", "target": name, "var": "x"})
+    assert d.check({"exists": name}) and not d.check({"gone": name})  # several matches: it is there
+    for within in ({"role": "ListItem", "label": "b.log"}, {"role": "ListItem", "text": "b.log"}):
+        assert d.act({"action": "read", "target": {**name, "within": within}, "var": "x"}) == "b.log"
+    assert not d.check({"exists": {**name, "within": {"role": "ListItem", "label": "c.log"}}})
+
+
+def test_clicks_real_mouse_or_background():
+    d, rp = driver(["explorer.exe"], [win(3, "explorer.exe", "d3")], {3: ROWS + [el(6, "ListItem", "far", 0, frame=None)]})
+    row = {"role": "ListItem", "label": "a.log"}
+    with pytest.raises(DriverError, match="covered"):
+        d.act({"action": "click", "target": row})  # another window is at that point
+    assert not [x for x in rp.log if x[0] == "mouse"]
+    rp.at_point, rp.log = 3, []
+    for a in ("click", "double_click", "right_click"):
+        d.act({"action": a, "target": row})
+    d.act({"action": "click", "target": {"role": "Button", "label": "Cut"}})
+    assert [x for x in rp.log if x[0] != "front"] == [("mouse", 20, 20, 1, "left"), ("mouse", 20, 20, 2, "left"),
+                                                     ("mouse", 20, 20, 1, "right"), ("background", "Cut")]
+    with pytest.raises(DriverError, match="not visible"):
+        d.act({"action": "click", "target": {"role": "ListItem", "label": "far"}})
+
+
+def test_errors_go_back_to_the_model_but_the_fail_safe_stops():
+    d, rp = driver(["notepad.exe"], [win(3, "Notepad.exe", "a")], {3: RuntimeError("access denied")})
+    assert not d.check({"exists": {"role": "Button", "label": "x"}})  # unreadable now: poll again
+    assert not d.check({"gone": {"role": "Button", "label": "x"}})    # and not proof that it is gone
+    assert "cannot be read now" in d.snapshot()
+    with pytest.raises(DriverError, match="no target"):
+        d.check({"value_equals": ["@target", "x"]}, None)
+    with pytest.raises(DriverError, match="KeyError"):
+        d.check({"window_gone": {"app": "notepad.exe"}})
+    assert d.screenshot() == b""
+    rp.fg = "corner"
+    with pytest.raises(FailSafeException):
+        d.act({"action": "key", "value": "a"})
+
+
+def test_snapshot_waits_until_two_reads_agree():
+    d, rp = driver(["notepad.exe"], [win(3, "Notepad.exe", "a")])
+    states = iter([[el(0, "Text", "Loading")], [el(0, "Text", "Almost")]])
+    rp._snapshot = lambda w: next(states, [el(0, "Text", "Ready")])
+    rp._cache["old"] = 1
+    assert "Ready" in d.snapshot() and not rp._cache
+    n = iter(range(10**9))
+    rp._snapshot = lambda w: [el(0, "Text", f"clock {next(n)}")]
+    d.SETTLE_S = 0.05
+    assert "clock" in d.snapshot()  # never quiet: goes on after SETTLE_S
+
+
+def test_tree_shows_text_and_folds_empty_cells():
+    long = "x" * 3000
+    lines = format_elements([el(0, "Document", "Text editor", value="one\r\ntwo"), el(1, "Edit", "Big", value=long),
+                             el(2, "DataItem", "A1", value="Amount"), el(3, "DataItem", "A2"), el(4, "DataItem", "B2"),
+                             el(5, "DataItem", "svchost"), el(6, "Text", "y" * 100)], 50)
+    assert lines[0].strip() == 'Document "Text editor" = "one\\ntwo"'
+    assert lines[1].endswith("cut, 3000 characters in all")
+    assert lines[2].strip() == 'DataItem "A1" = "Amount"' and lines[3].strip() == 'DataItem "svchost"'
+    assert lines[-1].strip() == '… 2 empty cells not listed (DataItem "A2" and so on)'
+    cut = lines[4].strip().removeprefix('Text "').removesuffix('"')
+    assert cut.endswith("…") and same_label("y" * 100, cut) and not same_label("y" * 50, cut)
+
+
+def test_new_actions_validate():
+    d, _ = driver(["explorer.exe"])
+    seg = validate({"steps": [{"action": "double_click", "target": {"role": "ListItem", "label": "Old logs",
+                                                                    "within": {"role": "List", "label": "Items"}},
+                               "expect": [{"window_title_contains": "Old logs"}]}], "done": False}, d)
+    assert seg.steps[0]["pre"] == [{"exists": "@target"}]
+
+
+# ---------------- tasks ----------------
+@pytest.fixture
+def tasks(tmp_path, monkeypatch):
+    monkeypatch.setenv("REFLEX_SANDBOX", str(tmp_path))
+    from benchmarks.desktop import tasks as T
+
+    for t in T.TASKS.values():
+        t.setup()
+        assert str(tmp_path) in t.text() and not t.check()[0]
+    return T
+
+
+def test_d1_and_d2_judges(tasks, tmp_path):
+    out = tmp_path / "d1" / "minutes_v2.txt"
+    out.write_text(tasks.D1_TEXT.rstrip() + tasks.D1_LINE, encoding="utf-8")  # glued onto the last line
+    assert not tasks.d1_check()[0]
+    out.write_text(tasks.D1_TEXT + tasks.D1_LINE, encoding="utf-8")
+    assert tasks.d1_check() == (True, "ok")
+    (tmp_path / "d1" / "minutes.txt").write_text("other")
+    assert not tasks.d1_check()[0]
+    top = tmp_path / "d2" / "top.txt"
+    top.write_text("Litware")
+    assert not tasks.d2_check()[0]
+    top.write_text("Tailspin\n")
+    assert tasks.d2_check()[0]
+    assert max(tasks.D2_ROWS[1:], key=lambda r: float(r[2]))[1] == tasks.D2_ANSWER
+    (tmp_path / "d2" / "orders.xlsx").write_bytes(b"changed")
+    assert not tasks.d2_check()[0]
+
+
+def test_d3_judge(tasks, tmp_path):
+    d = tmp_path / "d3"
+    (d / tasks.D3_FOLDER).mkdir()
+    for n in tasks.D3_LOGS[:2]:
+        (d / n).rename(d / tasks.D3_FOLDER / n)
+    assert not tasks.d3_check()[0]
+    (d / tasks.D3_LOGS[2]).rename(d / tasks.D3_FOLDER / tasks.D3_LOGS[2])
+    assert tasks.d3_check()[0]
+    (d / "changelog.txt").rename(d / tasks.D3_FOLDER / "changelog.txt")
+    assert not tasks.d3_check()[0]
+
+
+# ---------------- runner ----------------
+def test_runner_rows_resume_abort_and_report(tasks, tmp_path, monkeypatch):
+    import arms as A
+    import bench_desktop as B
+
+    cleaned, calls, script = [], [], {}
+    monkeypatch.setattr(B, "clean_up", lambda: cleaned.append(1))
+
+    def fake(arm, t, rd, client, limits):
+        calls.append((arm, t.id))
+        if arm == "R" and t.id == "D2":
+            (tmp_path / "d2" / "top.txt").write_text("Tailspin")
+        return A.ArmResult(arm, status="done", elapsed_s=5 if arm == "R" else 9, model_calls=2, cost_usd=0.01,
+                           error=script.pop((arm, t.id), ""))
+
+    monkeypatch.setattr(B, "run_arm", fake)
+    out, sel = tmp_path / "out", [tasks.TASKS["D2"], tasks.TASKS["D3"]]
+    go = lambda: B.run_bench(["B0", "R"], sel, 1, out, None, A.Limits(), 8.0, log=lambda *_: None, pause_s=0)
+    script[("R", "D3")] = "FailSafeException: mouse in the corner"
+    rows = go()
+    assert ("R", "D3") in calls and ("R", "D3") not in {(r["arm"], r["task"]) for r in rows} and cleaned
+    n = len(calls)
+    rows = go()  # resume: only the missing rows run
+    assert len(rows) == 4 and len(calls) - n == 4 - len({*calls[:n]} - {("R", "D3")})
+    text = B.report(out)
+    assert "| D2 | 0/1" in text and "1/1 · 5.0 s" in text and "R 5.0 s, B0 9.0 s ✅" in text and "## Failed runs" in text
+    assert B.run_bench(["B0"], sel, 3, out, None, A.Limits(), 0.0, log=lambda *_: None, pause_s=0) == rows  # budget
+
+
+def test_screenshot_agent_stops_on_the_fail_safe(tmp_path):
+    from reflex_replay import agent
+
+    class Corner:
+        def execute(self, name, args):
+            raise FailSafeException("mouse in the corner")
+
+    block = {"type": "tool_use", "id": "1", "name": "left_click", "input": {"coordinate": [1, 1]}}
+    client = NS(messages=NS(create=lambda **kw: NS(content=[block], usage=NS(input_tokens=1, output_tokens=1),
+                                                  stop_reason="tool_use")))
+    s = agent.run_task("x", Corner(), client, run_dir=tmp_path, max_turns=5)
+    assert s.model_calls == 1 and s.status == "error" and s.final_text.startswith("Aborted")
+    assert json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))["status"] == "error"

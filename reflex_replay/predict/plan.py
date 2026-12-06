@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 MAX_STEPS = 8  # P1
-TARGETED = {"click", "set_value", "read"}
+TARGETED = {"click", "double_click", "right_click", "set_value", "read"}
 NEEDS_VALUE = {"set_value", "key", "type_text", "goto", "launch"}
 SIDE_EFFECTS = {"none", "irreversible"}
 _VAR = re.compile(r"^[A-Za-z_]\w*$")

@@ -506,12 +506,13 @@ def _el(i, role, label, parent=None, value=None, enabled=True):
 class FakeReplayer:
     def __init__(self) -> None:
         self.last_read = None
+        self._cache: dict[str, Any] = {}
         self.calls: list[Any] = []
         self.wins = [NS(title="Untitled - Notepad", app_name="Notepad.exe")]
         self.els = [_el(0, "Window", "Untitled - Notepad"), _el(1, "Pane", None, 0),
                     _el(2, "Document", "Text editor", 1, value="hello"), _el(3, "Button", "Save", 1, enabled=False)]
 
-    def _app_windows(self, app):
+    def task_windows(self, app=None):
         return self.wins
 
     def _safe_snapshot(self, w):
@@ -532,9 +533,9 @@ class FakeReplayer:
 
 def test_desktop_driver_wraps_replayer():
     rp = FakeReplayer()
-    d = DesktopDriver(replayer=rp)
-    assert rp._seen == {} and rp._seeding is False
-    assert d.snapshot().splitlines() == ['window "Untitled - Notepad" app=Notepad.exe',
+    d = DesktopDriver(["notepad.exe"], replayer=rp)
+    assert d.snapshot().splitlines() == ['apps you can launch: notepad.exe',
+                                         'window "Untitled - Notepad" app=Notepad.exe',
                                          '  Window "Untitled - Notepad"',
                                          '    Document "Text editor" = "hello"',
                                          '    Button "Save" (disabled)']

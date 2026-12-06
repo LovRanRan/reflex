@@ -93,7 +93,7 @@ def main() -> None:
                 rows.append(row)
                 print(f"  -> {'PASS' if ok else 'FAIL'} ({why}) | {s.elapsed_s:.1f}s | "
                       f"{s.model_calls} calls | ${s.cost_usd:.4f}")
-                if s.status == "error" and "Interrupted" in s.final_text:
+                if s.status == "error" and s.final_text.startswith(("Interrupted", "Aborted")):
                     break
         except KeyboardInterrupt:
             print("\nStopped by user.")

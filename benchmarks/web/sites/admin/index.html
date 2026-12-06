@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><title>Orders - Admin</title></head><body><header><span class="brand">Shop Admin</span><nav aria-label="Admin"><a href="index.html">Orders</a></nav></header>
+<main><h1>Orders</h1>
+<label>Status <select id="status_filter"><option>All</option><option>Pending</option><option>Shipped</option><option>Cancelled</option></select></label>
+<label>Sort <select id="sort"><option>Newest first</option><option>Oldest first</option></select></label>
+<p id="status" role="status"></p>
+<table><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th>Total</th><th>Action</th></tr></thead>
+<tbody id="rows"><tr><td>Loading…</td></tr></tbody></table>
+<nav aria-label="Pagination"><button id="prev">Previous</button> <span id="page"></span> <button id="next">Next</button></nav>
+<div class="dialog" role="dialog" aria-label="Confirm shipment" id="dlg" hidden><p id="dlgtext"></p>
+<button id="ok">Confirm</button> <button id="cancel">Cancel</button></div>
+</main><script>
+const PER = 10; let orders = [], page = 0, pending = null;
+function render() {
+  let r = orders.filter((o) => $("status_filter").value === "All" || o.status === $("status_filter").value);
+  r.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id) * ($("sort").value === "Oldest first" ? 1 : -1));
+  const pages = Math.max(1, Math.ceil(r.length / PER)); page = Math.min(page, pages - 1);
+  $("rows").innerHTML = r.slice(page * PER, page * PER + PER).map((o) => `<tr><td>#${o.id}</td><td>${o.customer}</td>
+    <td>${o.date}</td><td>${o.status}</td><td>${money(o.total)}</td>
+    <td>${o.status === "Pending" ? `<button data-id="${o.id}">Mark shipped</button>` : ""}</td></tr>`).join("")
+    || '<tr><td colspan="6">No orders</td></tr>';
+  $("page").textContent = `Page ${page + 1} of ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  for (const b of document.querySelectorAll("#rows button")) b.onclick = () => {
+    pending = Number(b.dataset.id); $("dlgtext").textContent = `Mark order #${pending} as shipped?`; $("dlg").hidden = false; };
+}
+async function load() { orders = await api("/api/admin/orders"); render(); }
+$("ok").onclick = async () => { $("dlg").hidden = true;
+  try { await api("/api/admin/ship", { id: pending }); say(`Order #${pending} marked as shipped`); await load(); }
+  catch (e) { say(e.message, true); } };
+$("cancel").onclick = () => { $("dlg").hidden = true; };
+$("status_filter").onchange = () => { page = 0; render(); }; $("sort").onchange = () => { page = 0; render(); };
+$("prev").onclick = () => { page--; render(); }; $("next").onclick = () => { page++; render(); };
+load();
+</script></body></html>

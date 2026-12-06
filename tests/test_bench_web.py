@@ -1,0 +1,213 @@
+"""The local benchmark sites (benchmarks/web, docs/BENCH_WEB.md): every local task, both parameter sets, is
+solved by a hand-written reference plan through the real BrowserDriver + run_segment, and its judge passes;
+an untouched site fails every judge. Proves the tasks are solvable with the plan vocabulary and the judges
+are right. Headless Chromium; skipped without Playwright."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "benchmarks" / "web"))
+
+import data  # noqa: E402
+import judges  # noqa: E402
+from server import SiteServer  # noqa: E402
+
+from reflex_replay.predict.executor import run_segment  # noqa: E402
+from reflex_replay.predict.plan import validate  # noqa: E402
+
+TASKS = {t["id"]: t for t in judges.load_tasks()}
+
+
+@pytest.fixture(scope="module")
+def srv():
+    with SiteServer() as s:
+        yield s
+
+
+@pytest.fixture
+def drv():
+    pytest.importorskip("playwright.sync_api")
+    from reflex_replay.drivers.browser import BrowserDriver
+
+    try:
+        d = BrowserDriver()
+    except Exception as e:  # noqa: BLE001
+        if "Executable doesn't exist" in str(e):
+            pytest.skip("Chromium not downloaded")
+        raise
+    yield d
+    d.close()
+
+
+def start(srv, drv, tid: str, k: int) -> dict[str, Any]:
+    t = TASKS[tid]
+    srv.reset(t["seeds"][k])
+    drv.act({"action": "goto", "value": srv.url(t["start"].removeprefix("local:"))})
+    return t
+
+
+def run(drv, *steps, confirm=True):
+    from reflex_replay.drivers.browser import BrowserDriver
+
+    r = run_segment(drv, validate({"steps": list(steps)}, BrowserDriver).steps, {},
+                    confirm=(lambda s: True) if confirm else None)
+    assert r.ok, r.failure
+    return r
+
+
+def judged(srv, tid, k, answer=None):
+    return judges.judge(TASKS[tid], k, srv.snapshot_state(), answer)
+
+
+B = lambda label, **kw: {"role": "button", "label": label, **kw}  # noqa: E731
+L = lambda label: {"role": "link", "label": label}  # noqa: E731
+T = lambda label: {"role": "textbox", "label": label}  # noqa: E731
+C = lambda label: {"role": "combobox", "label": label}  # noqa: E731
+
+
+def test_untouched_sites_fail_every_local_judge(srv):
+    for tid in ("L1", "L2", "L3", "L4", "L5"):
+        for k in (0, 1):
+            srv.reset(TASKS[tid]["seeds"][k])
+            assert not judged(srv, tid, k)[0], tid
+
+
+@pytest.mark.parametrize("k", [0, 1])
+def test_L1_cheapest_in_stock(srv, drv, k):
+    t = start(srv, drv, "L1", k)
+    p = t["params"][k]
+    name = min((x for x in data.PRODUCTS if x[2] == p["category"] and x[4] > 0), key=lambda x: x[3])[1]
+    run(drv,
+        {"action": "click", "target": L(p["category"]), "expect": [{"url_contains": "c=" + p["category"]}]},
+        {"action": "set_value", "target": C("Sort by"), "value": "Price: low to high"},
+        {"action": "click", "target": L(name), "expect": [{"title_contains": name}]},
+        {"action": "set_value", "target": {"role": "spinbutton", "label": "Quantity"}, "value": p["qty"]},
+        {"action": "click", "target": B("Add to cart"), "expect": [{"text_visible": f"Added {p['qty']} × {name}"}]},
+        {"action": "click", "target": L(f"Cart ({p['qty']})"), "expect": [{"url_contains": "cart.html"}]},
+        {"action": "click", "target": L("Proceed to checkout"), "expect": [{"url_contains": "checkout.html"}]},
+        {"action": "set_value", "target": T("Full name"), "value": p["name"]})
+    run(drv, {"action": "click", "target": B("Place order"), "expect": [{"title_contains": "Order placed"}],
+              "side_effect": "irreversible"})
+    assert judged(srv, "L1", k)[0]
+
+
+def test_L1_wrong_pick_fails_the_judge(srv, drv):
+    start(srv, drv, "L1", 0)
+    run(drv, {"action": "click", "target": L("Keyboards"), "expect": [{"url_contains": "c=Keyboards"}]},
+        {"action": "click", "target": B("Add to cart", within={"role": "listitem", "text": "Gaming Keyboard"}),
+         "expect": [{"text_visible": "Added to cart"}]})
+    srv.state.post("/api/shop/order", {"name": "Sam Lee"})
+    ok, detail = judged(srv, "L1", 0)
+    assert not ok and "K-105" in detail
+
+
+@pytest.mark.parametrize("k", [0, 1])
+def test_L2_coupon_from_help_tab(srv, drv, k):
+    t = start(srv, drv, "L2", k)
+    seed = data.SHOP_SEEDS[t["seeds"][k]["shop"]]
+    cart_url = drv.page.url
+    run(drv, {"action": "click", "target": L("Help"), "expect": [{"title_contains": "Help"},
+                                                                 {"text_visible": "Use coupon code"}]})
+    assert drv.page.url.endswith("help.html")  # followed the new tab; no tab switching -> goto back
+    run(drv,
+        {"action": "goto", "value": cart_url, "expect": [{"title_contains": "Cart"}]},
+        {"action": "set_value", "target": T("Coupon code"), "value": seed["coupon"]},
+        {"action": "click", "target": B("Apply"), "expect": [{"text_visible": "Coupon applied"}]},
+        {"action": "set_value", "target": {"role": "checkbox", "label": "Gift wrap (+$2.50)"}, "value": "true"},
+        {"action": "click", "target": L("Proceed to checkout"), "expect": [{"url_contains": "checkout.html"}]},
+        {"action": "set_value", "target": T("Full name"), "value": t["params"][k]["name"]},
+        {"action": "click", "target": B("Place order"), "expect": [{"title_contains": "Order placed"}],
+         "side_effect": "irreversible"})
+    assert judged(srv, "L2", k)[0]
+
+
+def test_L2_bad_coupon_is_visible_to_the_executor(srv, drv):
+    from reflex_replay.drivers.browser import BrowserDriver
+
+    start(srv, drv, "L2", 0)
+    steps = validate({"steps": [
+        {"action": "set_value", "target": T("Coupon code"), "value": "SAVE10"},
+        {"action": "click", "target": B("Apply"), "expect": [{"text_visible": "Coupon applied"}],
+         "timeout_s": 0.5}]}, BrowserDriver).steps
+    r = run_segment(drv, steps, {})
+    assert r.failure.phase == "post" and drv.page.get_by_text("Invalid coupon code").is_visible()
+
+
+@pytest.mark.parametrize("k", [0, 1])
+def test_L3_reply_with_room(srv, drv, k):
+    t = start(srv, drv, "L3", k)
+    p = t["params"][k]
+    room = data.MAIL_SEEDS[t["seeds"][k]["mail"]]["room"]
+    r = run(drv,
+            {"action": "click", "target": L("Re: Project sync"), "expect": [{"text_visible": "moved the project sync"}]},
+            {"action": "read", "target": {"role": "article", "label": None}, "var": "body"},
+            {"action": "click", "target": L("Inbox"), "expect": [{"exists": L("Where is the sync?")}]},
+            {"action": "click", "target": L("Where is the sync?"), "expect": [{"text_visible": "which room"}]},
+            {"action": "click", "target": B("Reply"), "expect": [{"url_contains": "compose.html"}]},
+            {"action": "set_value", "target": T("Message"), "value": f"Hi {p['recipient']}, it is in room {room}."},
+            {"action": "click", "target": B("Send"), "expect": [{"text_visible": "Message sent"}],
+             "side_effect": "irreversible"})
+    assert room in r.values["$body"] and p["sender"] in r.values["$body"]
+    assert judged(srv, "L3", k)[0]
+
+
+@pytest.mark.parametrize("k", [0, 1])
+def test_L4_ship_oldest_pending(srv, drv, k):
+    t = start(srv, drv, "L4", k)
+    want = data.oldest_pending(int(t["params"][k]["n"]))
+    steps = [{"action": "set_value", "target": C("Status"), "value": "Pending"},
+             {"action": "set_value", "target": C("Sort"), "value": "Oldest first"}]
+    for oid in want:
+        steps += [{"action": "click", "target": B("Mark shipped", within={"role": "row", "text": f"#{oid}"}),
+                   "expect": [{"exists": {"role": "dialog", "label": "Confirm shipment"}}]},
+                  {"action": "click", "target": B("Confirm"),
+                   "expect": [{"text_visible": f"Order #{oid} marked as shipped"},
+                              {"gone": {"role": "dialog", "label": "Confirm shipment"}}]}]
+    run(drv, *steps)
+    assert want[:2] == [1031, 1003]  # by date, not by id
+    assert judged(srv, "L4", k)[0]
+
+
+@pytest.mark.parametrize("k", [0, 1])
+def test_L5_booking_with_phone_format_surprise(srv, drv, k):
+    from reflex_replay.drivers.browser import BrowserDriver
+
+    t = start(srv, drv, "L5", k)
+    p = t["params"][k]
+    run(drv,
+        {"action": "set_value", "target": C("Date"), "value": p["date"]},
+        {"action": "set_value", "target": C("Time"), "value": p["time"]},
+        {"action": "set_value", "target": C("Party size"), "value": p["party"]},
+        {"action": "click", "target": B("Next"), "expect": [{"exists": {"role": "radio", "label": "Window"}}]},
+        {"action": "set_value", "target": {"role": "radio", "label": "Window"}, "value": "true"},
+        {"action": "set_value", "target": T("Name"), "value": p["name"]},
+        {"action": "set_value", "target": T("Phone"), "value": p["phone"]})
+    submit = validate({"steps": [{"action": "click", "target": B("Confirm booking"),
+                                  "expect": [{"title_contains": "Booking confirmed"}], "timeout_s": 0.5}]},
+                      BrowserDriver).steps
+    r = run_segment(drv, submit, {})
+    if k == 1:  # "(555) 304-9921" is refused: the expectation fails -> in a real run the planner reformats
+        assert r.failure.phase == "post" and drv.page.get_by_text("Phone must look like").is_visible()
+        run(drv, {"action": "set_value", "target": T("Phone"), "value": "555-304-9921"})
+        r = run_segment(drv, submit, {})
+    assert r.ok, r.failure
+    assert judged(srv, "L5", k)[0]
+
+
+def test_answer_judges():
+    p1, p2, p3 = TASKS["P1"], TASKS["P2"], TASKS["P3"]
+    assert judges.judge(p1, 0, None, "The page shows: Hello World!")[0]
+    assert not judges.judge(p1, 0, None, "Loading...")[0]
+    assert judges.judge(p2, 0, None, "The Road to Little Dribbling (£23.21)")[0]
+    assert judges.judge(p2, 0, None, "The Road to Little ... £23.21")[0]  # the page's visible text cuts titles
+    assert not judges.judge(p2, 1, None, "The Road to Little Dribbling (£23.21)")[0]
+    assert judges.judge(p3, 0, None, "Active: buy milk, pay rent")[0]
+    assert not judges.judge(p3, 0, None, "buy milk, call mom, pay rent")[0]
+    assert judges.task_text(p2, 1).endswith("cheapest book in the Poetry category and report its title and price.")

@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><script src="nav.js"></script><title>Products - Mini Shop</title></head><body>
+<main><h1 id="title">Products</h1>
+<label>Sort by <select id="sort"><option>Featured</option><option>Price: low to high</option><option>Price: high to low</option></select></label>
+<p id="status" role="status"></p><p id="loading" class="muted">Loading…</p><ul id="list" class="list"></ul>
+<nav aria-label="Pagination"><button id="prev">Previous</button> <span id="page"></span> <button id="next">Next</button></nav>
+</main><script>
+const PER = 6; let rows = [], page = 0;
+function render() {
+  let r = [...rows]; const s = $("sort").value;
+  if (s.startsWith("Price: low")) r.sort((a, b) => a.price - b.price);
+  if (s.startsWith("Price: high")) r.sort((a, b) => b.price - a.price);
+  const pages = Math.max(1, Math.ceil(r.length / PER)); page = Math.min(page, pages - 1);
+  $("list").innerHTML = r.slice(page * PER, page * PER + PER).map((p) => `<li class="row">
+    <a href="item.html?sku=${p.sku}">${esc(p.name)}</a> <span class="price">${money(p.price)}</span>
+    <span class="muted">${p.stock ? "In stock" : "Out of stock"}</span>
+    <button data-sku="${p.sku}" ${p.stock ? "" : "disabled"}>Add to cart</button></li>`).join("");
+  $("page").textContent = `Page ${page + 1} of ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  for (const b of document.querySelectorAll("#list button")) b.onclick = async () => {
+    try { await api("/api/shop/cart/add", { sku: b.dataset.sku, qty: 1 }); say("Added to cart"); shopNav.refresh(); }
+    catch (e) { say(e.message, true); } };
+}
+$("sort").onchange = () => { page = 0; render(); };
+$("prev").onclick = () => { page--; render(); }; $("next").onclick = () => { page++; render(); };
+(async () => {
+  await shopNav();
+  const c = qs("c"), q = qs("q");
+  $("title").textContent = c ? c : `Results for "${q || ""}"`;
+  rows = await api("/api/shop/products?" + (c ? "c=" + encodeURIComponent(c) : "q=" + encodeURIComponent(q || "")));
+  $("loading").remove(); render();
+})();
+</script></body></html>

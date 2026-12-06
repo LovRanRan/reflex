@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><title>Compose - Corp Mail</title></head><body><header><span class="brand">Corp Mail</span><nav aria-label="Folders"><a href="index.html">Inbox</a> <a href="index.html?folder=sent">Sent</a> <a href="compose.html">Compose</a></nav></header>
+<main><h1>New message</h1>
+<p><label>To <input id="to" size="40"></label></p><p><label>Subject <input id="subj" size="50"></label></p>
+<p><label>Message <textarea id="msg" rows="6" cols="60"></textarea></label></p>
+<p><button id="send">Send</button></p><p id="status" role="status"></p></main><script>
+let replyTo = null;
+(async () => {
+  if (qs("reply")) { const m = await api("/api/mail/message?id=" + qs("reply")); replyTo = m.id;
+    $("to").value = m.from; $("subj").value = "Re: " + m.subject.replace(/^Re: /, ""); }
+})();
+$("send").onclick = async () => {
+  try { await api("/api/mail/send", { to: $("to").value, subject: $("subj").value, body: $("msg").value, in_reply_to: replyTo });
+    location.href = "index.html?sent=1"; } catch (e) { say(e.message, true); } };
+</script></body></html>

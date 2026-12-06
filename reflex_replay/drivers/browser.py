@@ -18,7 +18,7 @@ from typing import Any, ClassVar
 
 from .base import Driver, DriverError
 
-MAX_ITEMS = 15       # same-role siblings kept in the snapshot before "… N more"
+MAX_ITEMS = 50       # same-role siblings kept in the snapshot before "… N more" (15 hid a 50-category sidebar)
 MAX_TEXT = 160       # characters of a text / name kept in the snapshot
 ACT_TIMEOUT_MS = 5000
 _TOGGLES = {"checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"}
@@ -33,6 +33,12 @@ class _Node:
         self.line, self.children = line, []
 
 
+def _unquote(line: str) -> str:
+    """aria_snapshot is YAML: a line whose name holds ": " comes single-quoted (- 'link "A: b"':)."""
+    m = re.match(r"-\s+'(.*)'(:?)$", line)
+    return f"- {m.group(1).replace(chr(39) * 2, chr(39))}{m.group(2)}" if m else line
+
+
 def _parse(text: str) -> list[_Node]:
     roots: list[_Node] = []
     stack: list[tuple[int, _Node]] = []
@@ -40,7 +46,7 @@ def _parse(text: str) -> list[_Node]:
         if not raw.strip():
             continue
         ind = len(raw) - len(raw.lstrip(" "))
-        node = _Node(raw.strip())
+        node = _Node(_unquote(raw.strip()))
         while stack and stack[-1][0] >= ind:
             stack.pop()
         (stack[-1][1].children if stack else roots).append(node)
@@ -264,9 +270,14 @@ class BrowserDriver(Driver):
                 loc = self._locator(res(arg[0]))
                 if loc.count() != 1:
                     return False
-                got = loc.evaluate("e => e.tagName === 'SELECT' ? (e.options[e.selectedIndex]?.text ?? '')"
-                                   " : ('value' in e ? e.value : e.innerText)")
-                return " ".join(str(got).split()) == " ".join(str(arg[1]).split())
+                toggle, got = loc.evaluate(
+                    "e => (e.type === 'checkbox' || e.type === 'radio') ? [true, String(e.checked)]"
+                    " : [false, e.tagName === 'SELECT' ? (e.options[e.selectedIndex]?.text ?? '')"
+                    " : ('value' in e ? e.value : e.innerText)]")
+                want = str(arg[1])
+                if toggle:  # "on" / "checked" / "yes" mean ticked, as in set_value
+                    want = "true" if want.strip().lower() in _TRUE else "false"
+                return " ".join(str(got).split()) == " ".join(want.split())
         except PwError:  # page navigating / context destroyed: not there yet
             return False
         raise DriverError(f"unknown expectation {kind!r}")

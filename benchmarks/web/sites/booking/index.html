@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><title>Book a table - Bistro</title></head><body><header><span class="brand">Bistro 21</span></header>
+<main><h1>Book a table</h1>
+<section id="step1" class="step" aria-label="Step 1: When"><h2>Step 1: When</h2>
+<label>Date <select id="date"><option value="">Choose a date</option></select></label>
+<label>Time <select id="time"><option value="">Choose a time</option></select></label>
+<label>Party size <select id="party"></select></label> <button id="next">Next</button></section>
+<section id="step2" class="step" aria-label="Step 2: Details" hidden><h2>Step 2: Details</h2>
+<fieldset><legend>Seating</legend><label><input type="radio" name="seat" value="Indoor" checked> Indoor</label>
+<label><input type="radio" name="seat" value="Window"> Window</label><label><input type="radio" name="seat" value="Patio"> Patio</label></fieldset>
+<p><label>Name <input id="name"></label> <label>Phone <input id="phone" placeholder="555-123-4567"></label></p>
+<p><label>Special requests <textarea id="notes" rows="2" cols="40"></textarea></label></p>
+<button id="back">Back</button> <button id="submit">Confirm booking</button></section>
+<p id="status" role="status"></p></main><script>
+for (let i = 1; i <= 8; i++) $("party").insertAdjacentHTML("beforeend", `<option>${i}</option>`);
+$("party").value = "2";
+api("/api/booking/options").then((o) => {
+  for (const d of o.dates) $("date").insertAdjacentHTML("beforeend", `<option>${d}</option>`);
+  for (const t of o.times) $("time").insertAdjacentHTML("beforeend", `<option>${t}</option>`); });
+$("next").onclick = () => { if (!$("date").value || !$("time").value) return say("Please choose a date and a time", true);
+  say(""); $("step1").hidden = true; $("step2").hidden = false; };
+$("back").onclick = () => { $("step2").hidden = true; $("step1").hidden = false; };
+$("submit").onclick = async () => {
+  try { const b = await api("/api/booking/submit", { date: $("date").value, time: $("time").value, party: $("party").value,
+      seating: document.querySelector("input[name=seat]:checked").value, name: $("name").value, phone: $("phone").value,
+      notes: $("notes").value });
+    location.href = "confirmed.html?id=" + b.id; } catch (e) { say(e.message, true); } };
+</script></body></html>

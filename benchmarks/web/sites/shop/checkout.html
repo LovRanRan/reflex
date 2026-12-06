@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><script src="nav.js"></script><title>Checkout - Mini Shop</title></head><body>
+<main><h1>Checkout</h1><p id="summary"></p>
+<p><label>Full name <input id="fullname"></label></p>
+<fieldset><legend>Shipping</legend><label><input type="radio" name="ship" value="Standard" checked> Standard (free)</label>
+<label><input type="radio" name="ship" value="Express"> Express</label></fieldset>
+<p><button id="place">Place order</button></p><p id="status" role="status"></p></main><script>
+(async () => {
+  await shopNav(); const c = await api("/api/shop/cart");
+  $("summary").textContent = `${c.items.reduce((s, i) => s + i.qty, 0)} items, total ${money(c.total)}`;
+  $("place").onclick = async () => {
+    try { const o = await api("/api/shop/order", { name: $("fullname").value,
+        shipping: document.querySelector("input[name=ship]:checked").value });
+      location.href = "done.html?id=" + o.id; } catch (e) { say(e.message, true); } };
+})();
+</script></body></html>

@@ -90,3 +90,9 @@ M 是新加的：B1 → M 看「多步」的贡献，M → R 看「预期状态�
 2. 任务文件 `benchmarks/web/tasks.json` + 运行脚本 `scripts/bench_web.py`（各组、交替顺序、上限）
 3. B1 / M 规划器设置；B0 的 Playwright Computer；装 browser-use 接 B2
 4. 开发任务上调提示词 → 冻结 → 小样本冒烟（每组 1 次）→ 正式跑 → REPORT
+
+## 6. 实现记录（2026-12-06）
+- `benchmarks/web/server.py`（`SiteServer`，也能 `python benchmarks/web/server.py` 单独起）· `data.py`（种子：每组参数对应不同的隐藏值）· `sites/`（shop 7 页 / mail 3 页 / admin 1 页 / booking 2 页）· `tasks.json`（已冻结）· `judges.py`。
+- 刻意的坑：L1 最便宜的商品没货、有货最便宜的在第 2 页；L4 订单号顺序 ≠ 日期顺序（最早 2 个 = #1031、#1003）；L5 第二组电话 `(555) 304-9921` 被格式校验拒；列表接口延迟 0.2–0.4 s。
+- `tests/test_bench_web.py`：5 个本地任务 × 2 组参数，都用手写参考计划经真 `BrowserDriver` + `run_segment` 做完、判定通过；没动过的站判定全失败；错选商品、错优惠码、电话格式的失配都能被执行器看到。
+- 公开站参考计划冒烟（不进测试，要联网）：P1 两组都过（加载约 5 s 被等待吸收）；P2、P3 可解。P2 判定放宽为书名前缀 + 价格（页面可见文字把书名截成「The Road to Little ...」）。

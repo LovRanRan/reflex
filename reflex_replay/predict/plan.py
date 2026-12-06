@@ -9,6 +9,7 @@ Validated steps are skill steps (same keys the Replayer runs and the compiler em
 trace compiles into a skill without translation (P10):
   expect -> post; a step with a target gets pre [{"exists": "@target"}] (wait for it to show up)
 "done": true = the task is complete once these steps pass (steps may be empty: already complete).
+"answer": the result a question-type task asks for (BENCH_WEB Q7), given with done.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ class Segment:
     steps: list[dict[str, Any]]
     done: bool
     then: str = ""
+    answer: str | None = None  # what the task asked to report (with done)
     notes: list[str] = field(default_factory=list)  # fixes applied while validating (e.g. cut to 8 steps)
 
 
@@ -137,4 +139,6 @@ def validate(obj: dict[str, Any], driver: Any, known_vars: set[str] | None = Non
         if isinstance(st.get("timeout_s"), (int, float)) and 0 < st["timeout_s"] <= 30:
             s["timeout_ms"] = int(st["timeout_s"] * 1000)
         out.append(s)
-    return Segment(steps=out, done=done, then=str(obj.get("then", "")), notes=notes)
+    answer = obj.get("answer")
+    return Segment(steps=out, done=done, then=str(obj.get("then", "")), notes=notes,
+                   answer=None if answer is None else str(answer))

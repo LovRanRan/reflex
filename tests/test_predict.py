@@ -305,8 +305,8 @@ def test_task_stops_for_confirmation_and_limits():
     assert r.reason == "budget" and r.model_calls == 2
     r = run_task(FakeShop(), "x", ScriptedPlanner([PlanError("bad plan")]))
     assert r.reason == "planner_error" and r.error == "bad plan"
-    r = run_task(FakeShop(), "x", ScriptedPlanner([{"steps": [], "done": True}]))
-    assert r.ok and r.model_calls == 1 and r.trace == []
+    r = run_task(FakeShop(), "x", ScriptedPlanner([{"steps": [], "done": True, "answer": "9.99"}]))
+    assert r.ok and r.model_calls == 1 and r.trace == [] and r.answer == "9.99"
 
 
 # ---------------- planner.py (fake Anthropic client) ----------------

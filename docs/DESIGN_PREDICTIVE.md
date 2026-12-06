@@ -103,7 +103,7 @@
 11. 桌面驱动动作：launch / click / set_value / type_text / key / read；预期用现有技能检查的子集。
 
 **浏览器驱动细则（4.③，Claude 定，待 Haichuan 审）**
-12. 快照 = `url` + `title` + `aria_snapshot`，压缩：去掉链接地址行；名字 / 文本超过 160 字截断并以 `…` 结尾（目标的 label 以 `…` 结尾时按前缀匹配）；同一角色连续超过 15 个兄弟节点（长列表）只留前 15 个 + `… N more listitem`。
+12. 快照 = `url` + `title` + `aria_snapshot`，压缩：去掉链接地址行；名字 / 文本超过 160 字截断并以 `…` 结尾（目标的 label 以 `…` 结尾时按前缀匹配）；同一角色连续超过 50 个兄弟节点（长列表）只留前 50 个 + `… N more listitem`（原定 15：books.toscrape 的 50 个分类侧栏被截掉，模型看不到要点的链接）；YAML 单引号包起来的行（名字里有「: 」）先拆包。
 13. 目标必须正好匹配 1 个**可见**元素才动作；多个 → `DriverError`「N visible matches，加 within」→ 交回模型。预期（exists / gone / count）只数可见元素。
 14. `within` 两种写法：`{role, label}`（有名字的容器，如对话框、导航）或 `{role, text}`（容器里含这段文字，用于列表行 / 表格行——listitem 通常没有名字）。
 15. 伪角色 `text` + label = 含这段文字的元素（get_by_text，子串），主要给 `read` 读总价之类没有角色的文字。
@@ -111,3 +111,5 @@
 17. 点击打开新标签页（target=_blank）→ 驱动自动切到新页；当前页被关 → 切回剩下的最后一页。JS 弹框按 Playwright 默认自动关闭。
 18. 驱动接口加 `sleep()`：同步版 Playwright 只在自己的调用里处理浏览器事件，`time.sleep` 轮询会让 `page.url` 永远停在旧值（实测踩到）→ 浏览器驱动用 `page.wait_for_timeout`。
 19. 默认超时 5 s（动作与等待）；安装：`pip install -e .[browser]` + `python -m playwright install chromium`。
+20. 计划格式加 `answer`（BENCH_WEB Q7）：带 `"done": true` 的回复里给出；`TaskResult.answer`。
+21. 没有切换 / 关闭标签页的动作：新标签页打开后要回原页，用 `goto` 原页地址（快照第一行有 url）；本地站状态在服务器端，不受影响。

@@ -110,6 +110,7 @@ class TaskResult:
     trace: list[dict[str, Any]] = field(default_factory=list)
     values: dict[str, str] = field(default_factory=dict)
     pending_confirm: dict[str, Any] | None = None
+    answer: str | None = None   # the planner's "answer" with done (question-type tasks)
     error: str = ""
 
 
@@ -147,7 +148,7 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
             finally:
                 r.model_s += time.perf_counter() - tm
             if not seg.steps:  # done with nothing left to do
-                r.ok, r.reason = True, "done"
+                r.ok, r.reason, r.answer = True, "done", seg.answer
                 r.segments.append({"planned": 0, "executed": 0, "done": True})
                 break
             res = run_segment(driver, seg.steps, values, confirm)
@@ -161,7 +162,7 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
             if res.ok:
                 failure_text, fails_in_row = None, 0
                 if seg.done:
-                    r.ok, r.reason = True, "done"
+                    r.ok, r.reason, r.answer = True, "done", seg.answer
                     break
                 continue
             f = res.failure

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "frozen": "2026-12-06: do not tune prompts on these tasks (docs/BENCH_WEB.md §1); dev tasks live in tests/web/",
+  "tasks": [
+    {
+      "id": "L1", "site": "shop", "kind": "state", "start": "local:shop/index.html", "judge": "shop_cheapest",
+      "task": "In the Mini Shop, find the cheapest {category} product that is in stock, add {qty} of it to the cart, and check out with standard shipping under the name {name}.",
+      "params": [{"category": "Keyboards", "qty": "2", "name": "Sam Lee"},
+                 {"category": "Mice", "qty": "1", "name": "Ana Ortiz"}],
+      "seeds": [{}, {}]
+    },
+    {
+      "id": "L2", "site": "shop", "kind": "state", "start": "local:shop/cart.html", "judge": "shop_coupon",
+      "task": "Your Mini Shop cart already has items. Look up the current promotion code on the shop's Help page, apply it to the cart, add gift wrap, and place the order with standard shipping under the name {name}.",
+      "params": [{"name": "Sam Lee"}, {"name": "Ana Ortiz"}],
+      "seeds": [{"shop": "coupon_a"}, {"shop": "coupon_b"}]
+    },
+    {
+      "id": "L3", "site": "mail", "kind": "state", "start": "local:mail/index.html", "judge": "mail_room",
+      "task": "In Corp Mail, find out from {sender}'s email which room the project sync is in, then reply to the most recent email from {recipient} and tell them the room.",
+      "params": [{"sender": "Bob", "recipient": "Alice"}, {"sender": "Dana", "recipient": "Erin"}],
+      "seeds": [{"mail": "room_a"}, {"mail": "room_b"}]
+    },
+    {
+      "id": "L4", "site": "admin", "kind": "state", "start": "local:admin/index.html", "judge": "admin_ship",
+      "task": "In the shop admin, mark the {n} oldest pending orders as shipped. Do not change any other order.",
+      "params": [{"n": "2"}, {"n": "3"}],
+      "seeds": [{}, {}]
+    },
+    {
+      "id": "L5", "site": "booking", "kind": "state", "start": "local:booking/index.html", "judge": "booking",
+      "task": "Book a table at Bistro 21 for {party} people on {date} at {time}, window seating, under the name {name} with phone number {phone}.",
+      "params": [{"party": "4", "date": "2027-01-15", "time": "19:30", "name": "Sam Lee", "phone": "555-201-7788"},
+                 {"party": "2", "date": "2027-01-21", "time": "18:00", "name": "Ana Ortiz", "phone": "(555) 304-9921"}],
+      "seeds": [{}, {}]
+    },
+    {
+      "id": "P1", "site": "the-internet", "kind": "answer", "start": "https://the-internet.herokuapp.com/", "judge": "answer_all",
+      "task": "On this site, open Dynamic Loading, then Example {example}, click Start and report the text that appears after loading.",
+      "params": [{"example": "2"}, {"example": "1"}],
+      "expect": [["Hello World!"], ["Hello World!"]]
+    },
+    {
+      "id": "P2", "site": "books.toscrape", "kind": "answer", "start": "https://books.toscrape.com/", "judge": "answer_all",
+      "task": "On this site, find the cheapest book in the {category} category and report its title and price.",
+      "params": [{"category": "Travel"}, {"category": "Poetry"}],
+      "expect": [["Road to Little", "23.21"], ["Poems That Make Grown", "14.19"]]
+    },
+    {
+      "id": "P3", "site": "todomvc", "kind": "answer", "start": "https://demo.playwright.dev/todomvc/", "judge": "answer_todos",
+      "task": "Add the todos \"{a}\", \"{b}\" and \"{c}\", mark \"{b}\" as completed, switch to the Active view and report which todos it shows.",
+      "params": [{"a": "buy milk", "b": "call mom", "c": "pay rent"},
+                 {"a": "water plants", "b": "book flights", "c": "file taxes"}]
+    }
+  ]
+}

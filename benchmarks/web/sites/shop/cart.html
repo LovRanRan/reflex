@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><script src="nav.js"></script><title>Cart - Mini Shop</title></head><body>
+<main><h1>Your cart</h1><table><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p id="sub"></p>
+<label>Coupon code <input id="code"></label> <button id="apply">Apply</button>
+<p><label><input type="checkbox" id="gift"> Gift wrap (+$2.50)</label></p>
+<p id="total" class="price"></p><p id="status" role="status"></p>
+<a href="checkout.html" id="checkout">Proceed to checkout</a></main><script>
+function show(c) {
+  $("rows").innerHTML = c.items.map((i) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${money(i.price * i.qty)}</td>
+    <td><button data-sku="${i.sku}">Remove</button></td></tr>`).join("") || '<tr><td colspan="4">Your cart is empty</td></tr>';
+  $("sub").textContent = "Subtotal: " + money(c.subtotal) + (c.coupon ? ` (coupon ${c.coupon}: -${c.discount_pct}%)` : "");
+  $("total").textContent = "Total: " + money(c.total); $("gift").checked = c.gift;
+  for (const b of document.querySelectorAll("#rows button")) b.onclick = async () => {
+    show(await api("/api/shop/cart/remove", { sku: b.dataset.sku })); shopNav.refresh(); };
+}
+$("apply").onclick = async () => { try { show(await api("/api/shop/cart/coupon", { code: $("code").value }));
+  say("Coupon applied"); } catch (e) { say(e.message, true); } };
+$("gift").onchange = async () => show(await api("/api/shop/cart/gift", { gift: $("gift").checked }));
+(async () => { await shopNav(); show(await api("/api/shop/cart")); })();
+</script></body></html>

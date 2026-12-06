@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-06 · 4.④ 浏览器 benchmark 设计 v1 定稿（BENCH_WEB Q1–Q8 全部按推荐） |
-| **Next Action** | 4.④ 搭本地 4 站 + 服务器 + 判定器 → tasks.json + 运行脚本。跑 ⑤ 之前：Haichuan 充值（约 $30–40，余额约 $5）+ 让本 shell 拿到 API key；DESIGN_PREDICTIVE §5 细则 1–19 待审。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · 4.④ 本地 4 站 + 服务器 + 8 任务 + 判定器；参考计划 10/10 可解（离线 156/156） |
+| **Next Action** | 4.⑤ 运行脚本 `scripts/bench_web.py` + 各对照组（B1 / M 规划器设置、Playwright 版 Computer、browser-use）。开跑前：Haichuan 充值（约 $30–40，余额约 $5）+ 让本 shell 拿到 API key；DESIGN_PREDICTIVE §5 细则 1–21 待审。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -132,7 +132,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`（v1 定稿，P1–P10 全部按推荐）✅ 2026-12-06：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
 - [x] ② 抽出共享核心（规划 / 校验 / 升级）+ 驱动接口；现有 UIA 重放作为桌面驱动 — 方案 A（不改 replay.py）；编译技能并入 ⑥（轨迹已存 raw / step）；桌面驱动只做了离线测试 ✅ 2026-12-06
 - [x] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）— `BrowserDriver` + `compress_aria`；本地小商店 `tests/web/shop`，无头 8 测试（跨页 + within + read 变量 + 新标签页 + 不可逆确认 + run_task 重规划）；真模型未跑 ✅ 2026-12-06
-- [/] ④ 浏览器 benchmark：8 个没学过的任务（本地 4 站 5 个 + 公开只读 3 个），终态 / 答案自动判定；开放式任务只做 demo — 设计 `docs/BENCH_WEB.md` v1 ✅ 2026-12-06；搭站中
+- [x] ④ 浏览器 benchmark：8 个没学过的任务（本地 4 站 5 个 + 公开只读 3 个），终态 / 答案自动判定；开放式任务只做 demo — 设计 `docs/BENCH_WEB.md` v1 ✅ 2026-12-06；本地 4 站 + 服务器 + `tasks.json`（冻结）+ 判定器，参考计划本地 10/10、公开 3 个冒烟可解 ✅ 2026-12-06
 - [ ] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率
 - [ ] ⑥ 闭环：成功计划自动编译成技能，第二次直接重放
 - [ ] ⑦ 泛化：桌面驱动跑 2–3 个没学过的任务
@@ -284,6 +284,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 (06:10) — 4.④ 本地站 + 任务 + 判定器
+- **做了什么**：`benchmarks/web/`：`server.py`（静态页 + JSON API，服务器端状态，`/__reset` 按种子重置、`/__state` 给判定器）、`data.py`（商品 / 邮件 / 订单 / 预订种子）、`sites/` 4 个站（shop、mail、admin 带确认弹窗和分页、booking 两步表单带电话校验）、`tasks.json`（8 任务 × 2 组参数，冻结）、`judges.py`。计划格式加 `answer`（Q7）。
+- **驱动修正**：① `value_equals` 对复选框 / 单选读勾选状态（原来比较 `value="on"`）；② 列表截断 15 → 50（books.toscrape 50 个分类的侧栏被截，模型看不到 Poetry）；③ aria_snapshot 的 YAML 单引号行先拆包（否则这些行不截断、不计数）。
+- **验证**：`tests/test_bench_web.py` 14 个：5 个本地任务 × 2 组参数都用参考计划经真浏览器做完并判定通过；没动过的站全判失败；错选、错优惠码、电话格式失配都被执行器看到。公开 3 个任务参考计划联网冒烟：P1 两组过，P2 / P3 可解（P2 判定放宽为书名前缀 + 价格）。离线 156/156。
+- **下一步**：4.⑤ 运行脚本 + 对照组；开跑前要充值 + API key。
+- **谁写的**：Claude。
 
 ### 2026-12-06 (05:00) — 4.④ 浏览器 benchmark 设计 v1
 - **做了什么**：起草 `docs/BENCH_WEB.md`（8 个任务 + 判定、六个对照组、指标、预算粗估、通过线），Haichuan 拍板 Q1–Q8 全部按推荐；DESIGN_PREDICTIVE §4 指向它。

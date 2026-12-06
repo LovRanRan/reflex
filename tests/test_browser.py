@@ -92,7 +92,8 @@ def test_snapshot_is_compact_text(drv):
     drv.act({"action": "goto", "value": drv.page.url.replace("index.html", "results.html?q=")})
     drv.wait([{"exists": {"role": "button", "label": "Add to cart"}}], None, 3)
     snap = drv.snapshot()
-    assert "… 15 more listitem" in snap and "30 results" in snap
+    assert "30 results" in snap and 'link "Cable 26"' in snap
+    assert "more listitem" not in snap  # 30 rows < MAX_ITEMS: a long sidebar must stay visible
 
 
 def test_segment_across_pages_with_within_read_and_var(drv):
@@ -174,3 +175,8 @@ def test_run_task_two_segments_with_a_replan(drv):
     assert r.ok and r.model_calls == 3 and r.escalations == 1
     assert "2 visible matches" in p.seen[2]["failure"] and "Basic Keyboard" in p.seen[2]["snapshot"]
     assert json.loads(drv.page.evaluate("localStorage.getItem('cart')")) == ["Basic Keyboard"]
+
+
+def test_compress_unquotes_yaml_lines():
+    out = compress_aria("- main:\n  - 'link \"Example 2: Element rendered\"':\n  - 'paragraph: It''s: x'")
+    assert out.splitlines() == ["- main:", '  - link "Example 2: Element rendered":', "  - paragraph: It's: x"]

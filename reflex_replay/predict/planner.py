@@ -42,7 +42,8 @@ Rules:
 
 Reply with one JSON object only:
 {{"steps": [{{"action": ..., "target": ..., "value": ..., "expect": [...]}}], "done": false, "then": "what comes after this segment"}}
-"done": true = the task is complete once these steps pass ("steps": [] if it is already complete)."""
+"done": true = the task is complete once these steps pass ("steps": [] if it is already complete).
+If the task asks you to report something, add "answer": "..." to the reply that has "done": true."""
 
 
 def _block(d: dict[str, str]) -> str:

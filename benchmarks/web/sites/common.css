@@ -1,0 +1,10 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #222; }
+header { background: #234; color: #fff; padding: 10px 24px; display: flex; gap: 18px; align-items: center; }
+header a { color: #fff; text-decoration: none; } header .brand { font-weight: 700; margin-right: 12px; }
+main { padding: 16px 24px; max-width: 900px; }
+li.row { display: flex; gap: 16px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+ul.list { list-style: none; padding: 0; } .price { font-weight: 600; } .muted { color: #777; }
+table { border-collapse: collapse; width: 100%; } td, th { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
+#status.ok { color: #186a3b; } #status.bad { color: #b03a2e; } label { margin-right: 12px; }
+.dialog { position: fixed; inset: 30% 30% auto 30%; background: #fff; border: 1px solid #888; padding: 20px; box-shadow: 0 4px 20px #0004; }
+.step { margin: 12px 0; } button { padding: 4px 10px; }

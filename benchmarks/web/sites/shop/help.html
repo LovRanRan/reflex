@@ -1,0 +1,6 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../common.css"><script src="../common.js"></script><title>Help - Mini Shop</title></head><body><main><h1>Help</h1>
+<h2>Shipping</h2><p>Standard shipping is free and takes 3–5 days.</p>
+<h2>Current promotion</h2><p id="promo">Loading…</p>
+<h2>Returns</h2><p>Return any item within 30 days.</p></main><script>
+api("/api/shop/help").then((h) => $("promo").textContent = `Use coupon code ${h.coupon} at checkout for ${h.pct}% off your order.`);
+</script></body></html>

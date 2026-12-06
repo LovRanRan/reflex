@@ -161,8 +161,9 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     all_tasks = judges.load_tasks()
-    sel = {"all": all_tasks, "local": [t for t in all_tasks if t["kind"] == "state"],
-           "public": [t for t in all_tasks if t["kind"] == "answer"]}.get(a.tasks)
+    v1 = [t for t in all_tasks if "added" not in t]  # the eight tasks of v1-v5; L6 and L7 only by name
+    sel = {"all": v1, "local": [t for t in v1 if t["kind"] == "state"],
+           "public": [t for t in v1 if t["kind"] == "answer"]}.get(a.tasks)
     if sel is None:
         ids = a.tasks.split(",")
         sel = [t for t in all_tasks if t["id"] in ids]

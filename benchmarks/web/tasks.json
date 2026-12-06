@@ -1,56 +1,74 @@
 {
   "version": 1,
   "frozen": "2026-12-06: do not tune prompts on these tasks (docs/BENCH_WEB.md §1); dev tasks live in tests/web/",
+  "frozen_4_10": "2026-12-06, before the code they test (DESIGN_PREDICTIVE §9 V4): parameter set 2, tasks L6 and L7, and set 3 (L1 and L3: the parameters of set 0, changed data). Set 1 is for development. P1 has only two examples, so its set 2 repeats set 1",
   "tasks": [
     {
       "id": "L1", "site": "shop", "kind": "state", "start": "local:shop/index.html", "judge": "shop_cheapest",
       "task": "In the Mini Shop, find the cheapest {category} product that is in stock, add {qty} of it to the cart, and check out with standard shipping under the name {name}.",
       "params": [{"category": "Keyboards", "qty": "2", "name": "Sam Lee"},
-                 {"category": "Mice", "qty": "1", "name": "Ana Ortiz"}],
-      "seeds": [{}, {}]
+                 {"category": "Mice", "qty": "1", "name": "Ana Ortiz"},
+                 {"category": "Monitors", "qty": "2", "name": "Priya Nair"},
+                 {"category": "Keyboards", "qty": "2", "name": "Sam Lee"}],
+      "seeds": [{}, {}, {}, {"shop": "restock"}]
     },
     {
       "id": "L2", "site": "shop", "kind": "state", "start": "local:shop/cart.html", "judge": "shop_coupon",
       "task": "Your Mini Shop cart already has items. Look up the current promotion code on the shop's Help page, apply it to the cart, add gift wrap, and place the order with standard shipping under the name {name}.",
-      "params": [{"name": "Sam Lee"}, {"name": "Ana Ortiz"}],
-      "seeds": [{"shop": "coupon_a"}, {"shop": "coupon_b"}]
+      "params": [{"name": "Sam Lee"}, {"name": "Ana Ortiz"}, {"name": "Priya Nair"}],
+      "seeds": [{"shop": "coupon_a"}, {"shop": "coupon_b"}, {"shop": "coupon_c"}]
     },
     {
       "id": "L3", "site": "mail", "kind": "state", "start": "local:mail/index.html", "judge": "mail_room",
       "task": "In Corp Mail, find out from {sender}'s email which room the project sync is in, then reply to the most recent email from {recipient} and tell them the room.",
-      "params": [{"sender": "Bob", "recipient": "Alice"}, {"sender": "Dana", "recipient": "Erin"}],
-      "seeds": [{"mail": "room_a"}, {"mail": "room_b"}]
+      "params": [{"sender": "Bob", "recipient": "Alice"}, {"sender": "Dana", "recipient": "Erin"},
+                 {"sender": "Frank", "recipient": "Grace"}, {"sender": "Bob", "recipient": "Alice"}],
+      "seeds": [{"mail": "room_a"}, {"mail": "room_b"}, {"mail": "room_c"}, {"mail": "room_a_new_mail"}]
     },
     {
       "id": "L4", "site": "admin", "kind": "state", "start": "local:admin/index.html", "judge": "admin_ship",
       "task": "In the shop admin, mark the {n} oldest pending orders as shipped. Do not change any other order.",
-      "params": [{"n": "2"}, {"n": "3"}],
-      "seeds": [{}, {}]
+      "params": [{"n": "2"}, {"n": "3"}, {"n": "4"}],
+      "seeds": [{}, {}, {"admin": "orders_b"}]
     },
     {
       "id": "L5", "site": "booking", "kind": "state", "start": "local:booking/index.html", "judge": "booking",
       "task": "Book a table at Bistro 21 for {party} people on {date} at {time}, window seating, under the name {name} with phone number {phone}.",
       "params": [{"party": "4", "date": "2027-01-15", "time": "19:30", "name": "Sam Lee", "phone": "555-201-7788"},
-                 {"party": "2", "date": "2027-01-21", "time": "18:00", "name": "Ana Ortiz", "phone": "(555) 304-9921"}],
-      "seeds": [{}, {}]
+                 {"party": "2", "date": "2027-01-21", "time": "18:00", "name": "Ana Ortiz", "phone": "(555) 304-9921"},
+                 {"party": "3", "date": "2027-01-12", "time": "20:00", "name": "Priya Nair", "phone": "555.410.2266"}],
+      "seeds": [{}, {}, {}]
+    },
+    {
+      "id": "L6", "site": "admin", "kind": "state", "start": "local:admin/index.html", "judge": "admin_ship_customer", "added": "4.10",
+      "task": "In the shop admin, mark every pending order from the customer {customer} as shipped. Do not change any other order.",
+      "params": [{"customer": "Ivy"}, {"customer": "Gus"}, {"customer": "Ben"}],
+      "seeds": [{}, {}, {"admin": "orders_b"}]
+    },
+    {
+      "id": "L7", "site": "shop", "kind": "state", "start": "local:shop/cart.html", "judge": "shop_remove", "added": "4.10",
+      "task": "Your Mini Shop cart already has items. Remove the most expensive item from the cart, then place the order with standard shipping under the name {name}.",
+      "params": [{"name": "Sam Lee"}, {"name": "Ana Ortiz"}, {"name": "Priya Nair"}],
+      "seeds": [{"shop": "remove_a"}, {"shop": "remove_b"}, {"shop": "remove_c"}]
     },
     {
       "id": "P1", "site": "the-internet", "kind": "answer", "start": "https://the-internet.herokuapp.com/", "judge": "answer_all",
       "task": "On this site, open Dynamic Loading, then Example {example}, click Start and report the text that appears after loading.",
-      "params": [{"example": "2"}, {"example": "1"}],
-      "expect": [["Hello World!"], ["Hello World!"]]
+      "params": [{"example": "2"}, {"example": "1"}, {"example": "1"}],
+      "expect": [["Hello World!"], ["Hello World!"], ["Hello World!"]]
     },
     {
       "id": "P2", "site": "books.toscrape", "kind": "answer", "start": "https://books.toscrape.com/", "judge": "answer_all",
       "task": "On this site, find the cheapest book in the {category} category and report its title and price.",
-      "params": [{"category": "Travel"}, {"category": "Poetry"}],
-      "expect": [["Road to Little", "23.21"], ["Poems That Make Grown", "14.19"]]
+      "params": [{"category": "Travel"}, {"category": "Poetry"}, {"category": "Science Fiction"}],
+      "expect": [["Road to Little", "23.21"], ["Poems That Make Grown", "14.19"], ["The Project", "10.65"]]
     },
     {
       "id": "P3", "site": "todomvc", "kind": "answer", "start": "https://demo.playwright.dev/todomvc/", "judge": "answer_todos",
       "task": "Add the todos \"{a}\", \"{b}\" and \"{c}\", mark \"{b}\" as completed, switch to the Active view and report which todos it shows.",
       "params": [{"a": "buy milk", "b": "call mom", "c": "pay rent"},
-                 {"a": "water plants", "b": "book flights", "c": "file taxes"}]
+                 {"a": "water plants", "b": "book flights", "c": "file taxes"},
+                 {"a": "email Priya", "b": "renew passport", "c": "clean desk"}]
     }
   ]
 }

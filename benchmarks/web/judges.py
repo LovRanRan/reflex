@@ -1,6 +1,6 @@
 """End-state judges for docs/BENCH_WEB.md tasks. judge(task, k, state, answer) -> (ok, detail).
 Local tasks read the server state (benchmarks/web/server.py /__state); public tasks read the arm's final answer.
-k = which parameter set (0 / 1)."""
+k = which parameter set (0 / 1; 2 and 3: 4.10, see tasks.json)."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def _norm(s: str | None) -> str:
 
 def shop_cheapest(task, k, state, answer):
     p = task["params"][k]
-    stock = [x for x in data.PRODUCTS if x[2] == p["category"] and x[4] > 0]
+    stock = [x for x in data.products(state) if x[2] == p["category"] and x[4] > 0]
     sku = min(stock, key=lambda x: x[3])[0]
     orders = state["shop"]["orders"]
     if len(orders) != 1:
@@ -77,9 +77,31 @@ def mail_room(task, k, state, answer):
 
 
 def admin_ship(task, k, state, answer):
-    want = data.oldest_pending(int(task["params"][k]["n"]))
+    want = data.oldest_pending(int(task["params"][k]["n"]), task["seeds"][k].get("admin", "default"))
     got = state["admin"]["log"]
     return (sorted(got) == sorted(want), f"shipped {got} (want {want})")
+
+
+def admin_ship_customer(task, k, state, answer):
+    want = data.pending_of(task["params"][k]["customer"], task["seeds"][k].get("admin", "default"))
+    got = state["admin"]["log"]
+    return (sorted(got) == sorted(want), f"shipped {got} (want {want})")
+
+
+def shop_remove(task, k, state, answer):
+    price = {x[0]: x[3] for x in data.PRODUCTS}
+    cart = data.SHOP_SEEDS[task["seeds"][k]["shop"]]["cart"]
+    top = max(cart, key=lambda x: price[x[0]] * x[1])[0]  # also the highest price per piece in every seed
+    orders = state["shop"]["orders"]
+    if len(orders) != 1:
+        return False, f"{len(orders)} orders placed (want 1)"
+    o = orders[0]
+    got, want = sorted((i["sku"], i["qty"]) for i in o["items"]), sorted((s, q) for s, q in cart if s != top)
+    if got != want:
+        return False, f"items {got} (want {want})"
+    if _norm(o["name"]) != _norm(task["params"][k]["name"]) or o["shipping"] != "Standard":
+        return False, f"name/shipping {o['name']!r}/{o['shipping']}"
+    return True, f"order {o['id']}: {got}"
 
 
 def booking(task, k, state, answer):
@@ -116,7 +138,8 @@ def answer_todos(task, k, state, answer):
     return ok, f"answer {answer!r}"
 
 
-JUDGES = {f.__name__: f for f in (shop_cheapest, shop_coupon, mail_room, admin_ship, booking, answer_all, answer_todos)}
+JUDGES = {f.__name__: f for f in (shop_cheapest, shop_coupon, mail_room, admin_ship, admin_ship_customer, shop_remove,
+                                  booking, answer_all, answer_todos)}
 
 
 def judge(task: dict[str, Any], k: int, state: dict[str, Any] | None, answer: str | None) -> tuple[bool, str]:

@@ -73,8 +73,8 @@ C = lambda label: {"role": "combobox", "label": label}  # noqa: E731
 
 
 def test_untouched_sites_fail_every_local_judge(srv):
-    for tid in ("L1", "L2", "L3", "L4", "L5"):
-        for k in (0, 1):
+    for tid in ("L1", "L2", "L3", "L4", "L5", "L6", "L7"):
+        for k in range(len(TASKS[tid]["seeds"])):
             srv.reset(TASKS[tid]["seeds"][k])
             assert not judged(srv, tid, k)[0], tid
 
@@ -264,3 +264,41 @@ P3_V1_ANSWERS = [
     '"call mom" as completed. I then switched to the Active view and read the list from the page. The URL changed to '
     '`#/active`, and "call mom" was not in the list.',  # v3, B2
 ]
+
+
+# ---------------- 4.10: parameter set 2, L6 / L7, changed data (DESIGN_PREDICTIVE §9 V4) ----------------
+def post(srv, path, **body):
+    code, out = srv.state.post(path, body)
+    assert code == 200, out
+    return out
+
+
+def test_set_2_and_changed_data_are_solvable_and_old_answers_fail(srv):
+    """Through the sites' own API: the right actions pass, what worked on set 0 does not."""
+    ship = lambda sku, qty, name: (post(srv, "/api/shop/cart/add", sku=sku, qty=qty), post(srv, "/api/shop/order", name=name))  # noqa: E731
+    srv.reset(TASKS["L1"]["seeds"][2])
+    ship("D-301", 2, "Priya Nair")
+    assert judged(srv, "L1", 2)[0]
+    for sku, ok in (("K-101", True), ("K-103", False)):  # restocked: the old choice is wrong now
+        srv.reset(TASKS["L1"]["seeds"][3])
+        ship(sku, 2, "Sam Lee")
+        assert judged(srv, "L1", 3)[0] == ok
+    for k, to, room in ((2, "grace", "2D-17"), (3, "alice", "4B-12")):
+        for mid, ok in ((11, True), (6, False)):  # the newest email, not "Where is the sync?"
+            srv.reset(TASKS["L3"]["seeds"][k])
+            post(srv, "/api/mail/send", to=f"{to}@corp.example", body=f"Room {room}", in_reply_to=mid)
+            assert judged(srv, "L3", k)[0] == ok
+    for tid, want in (("L4", data.oldest_pending(4, "orders_b")), ("L6", data.pending_of("Ben", "orders_b"))):
+        srv.reset(TASKS[tid]["seeds"][2])
+        for oid in want:
+            assert not judged(srv, tid, 2)[0]
+            post(srv, "/api/admin/ship", id=oid)
+        assert judged(srv, tid, 2)[0]
+    assert len(data.pending_of("Ben", "orders_b")) == 3 and len(data.pending_of("Ivy")) == 2
+    for k, sku in ((0, "M-204"), (1, "K-104"), (2, "D-302")):
+        srv.reset(TASKS["L7"]["seeds"][k])
+        post(srv, "/api/shop/cart/remove", sku=sku)
+        post(srv, "/api/shop/order", name=TASKS["L7"]["params"][k]["name"])
+        assert judged(srv, "L7", k)[0]
+    for t in TASKS.values():
+        assert len(t["params"]) == len(t.get("seeds") or t["params"]) and len(t["params"]) >= 3

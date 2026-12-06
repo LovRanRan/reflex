@@ -53,14 +53,14 @@ class State:
             return 200, st
         if path == "/api/shop/products":
             time.sleep(SLOW_S)
-            rows = [dict(zip(("sku", "name", "category", "price", "stock"), p)) for p in data.PRODUCTS]
+            rows = [dict(zip(("sku", "name", "category", "price", "stock"), p)) for p in data.products(st)]
             if q.get("c"):
                 rows = [r for r in rows if r["category"] == q["c"]]
             if q.get("q"):
                 rows = [r for r in rows if q["q"].lower() in r["name"].lower()]
             return 200, rows
         if path == "/api/shop/product":
-            p = next((p for p in data.PRODUCTS if p[0] == q.get("sku")), None)
+            p = next((p for p in data.products(st) if p[0] == q.get("sku")), None)
             return (404, {"error": "no such product"}) if p is None else \
                 (200, dict(zip(("sku", "name", "category", "price", "stock"), p)))
         if path == "/api/shop/cart":
@@ -89,7 +89,7 @@ class State:
         st = self.st
         shop = st["shop"]
         if path == "/api/shop/cart/add":
-            p = next((p for p in data.PRODUCTS if p[0] == body.get("sku")), None)
+            p = next((p for p in data.products(st) if p[0] == body.get("sku")), None)
             qty = int(body.get("qty", 1))
             if p is None:
                 return 404, {"error": "no such product"}

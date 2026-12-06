@@ -82,6 +82,9 @@ class FakeDesk(TaskReplayer):
     def _launch(self, step):
         self.log.append(("launch", step["value"], step["args"]))
 
+    def _settle(self, w):
+        self.log.append(("settle", w.window_id))
+
 
 def driver(apps, wins=(), els=None):
     rp = FakeDesk(apps, wins, els)
@@ -115,6 +118,13 @@ def test_keys_go_to_the_task_window_in_front():
     rp.fg = 2  # the user's own window in front is never used
     d.act({"action": "key", "value": "ctrl+v"})
     assert [x[1] for x in rp.log] == [4, 3, 4]
+
+
+def test_launch_settles_and_titles_match_in_any_case():
+    d, rp = driver(["notepad.exe"], [win(3, "Notepad.exe", "Untitled - Notepad"), win(4, "Notepad.exe", "Save as")])
+    d.act({"action": "launch", "value": "notepad.exe"})
+    assert rp.log == [("launch", "notepad.exe", []), ("settle", 4)]  # before the next step types into it
+    assert d.check({"window_title_contains": "Save As"}) and not d.check({"window_title_contains": "Open"})
 
 
 def test_menus_are_searched_but_get_no_keys():
@@ -217,6 +227,12 @@ def test_tree_shows_text_and_folds_empty_cells():
     assert lines[-1].strip() == '… 2 empty cells not listed (DataItem "A2" and so on)'
     cut = lines[4].strip().removeprefix('Text "').removesuffix('"')
     assert cut.endswith("…") and same_label("y" * 100, cut) and not same_label("y" * 50, cut)
+
+
+def test_tree_marks_the_selection():
+    row = el(0, "ListItem", "a.log")
+    row.selected = True
+    assert format_elements([row, el(1, "ListItem", "b.log")], 9) == ['  ListItem "a.log" (selected)', '  ListItem "b.log"']
 
 
 def test_new_actions_validate():

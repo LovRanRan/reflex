@@ -97,6 +97,8 @@ def format_elements(els: list[Any], max_elements: int) -> list[str]:
             line += f" = {_text(val) if e.role in TEXT_ROLES else _q(val)}"
         if getattr(e, "enabled", True) is False:
             line += " (disabled)"
+        if getattr(e, "selected", None) is True:
+            line += " (selected)"
         out.append(line)
     if len(kept) > max_elements:
         out.append(f"  … {len(kept) - max_elements} more elements cut")
@@ -238,8 +240,10 @@ class TaskReplayer(Replayer):
         return None
 
     def _check(self, chk: dict[str, Any], step_target: dict[str, Any] | None) -> bool:
-        (kind, _), = chk.items()
+        (kind, arg), = chk.items()
         self.unreadable.clear()
+        if kind == "window_title_contains":  # any case: the dialog is "Save as" in Notepad, "Save As" in Word
+            return any(_clean(arg).lower() in _clean(w.title).lower() for w in self._app_windows(None))
         try:
             ok = super()._check(chk, step_target)
             # "gone" is not proven while a window (menus aside) is open but cannot be read
@@ -326,7 +330,8 @@ class TaskReplayer(Replayer):
         a = step["action"]
         if a == "launch":
             exe, args = self.parse_launch(step["value"])
-            return super().act({**step, "value": exe, "args": args})
+            # settle (D72): text pasted 0.3 s after Notepad's window appeared was lost (smoke 2026-12-06, R D2)
+            return super().act({**step, "value": exe, "args": args, "settle": True})
         if a == "read":
             hit = self.find(step["target"])
             if not hit:
@@ -376,7 +381,7 @@ class DesktopDriver(Driver):
         "gone": "an element (role + label) is no longer there",
         "value_equals": "[target, text]: the element's value is exactly text",
         "value_contains": "[target, text]: the element's value contains text",
-        "window_title_contains": "some open window's title contains this text",
+        "window_title_contains": "some open window's title contains this text (any case)",
         "window_gone": "{title, app}: the window with this exact title has closed",
         "file_exists": "path exists",
         "file_absent": "path does not exist",

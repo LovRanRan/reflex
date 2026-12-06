@@ -79,16 +79,22 @@ def _check_pred(p: Any, where: str, predicates: dict[str, str], extra_keys: set[
             _check_target(arg[0], where, extra_keys)
 
 
-def validate(obj: dict[str, Any], driver: Any, known_vars: set[str] | None = None) -> Segment:
-    """Check one reply against the driver's actions / predicates / target keys and normalise it."""
+def validate(obj: dict[str, Any], driver: Any, known_vars: set[str] | None = None,
+             max_steps: int = MAX_STEPS, expectations: bool = True) -> Segment:
+    """Check one reply against the driver's actions / predicates / target keys and normalise it.
+    expectations=False (benchmark arms B1 / M, BENCH_WEB §2): any "expect" is dropped, steps only wait for
+    their target, and "done" with steps is not trusted (nothing checks those steps) -> one more call."""
     steps_in = obj.get("steps", [])
     if not isinstance(steps_in, list):
         raise PlanError("\"steps\" must be a list")
     done = bool(obj.get("done", False))
     notes: list[str] = []
-    if len(steps_in) > MAX_STEPS:
-        notes.append(f"cut from {len(steps_in)} to {MAX_STEPS} steps; done reset to false")
-        steps_in, done = steps_in[:MAX_STEPS], False
+    if len(steps_in) > max_steps:
+        notes.append(f"cut from {len(steps_in)} to {max_steps} steps; done reset to false")
+        steps_in, done = steps_in[:max_steps], False
+    if not expectations and done and steps_in:
+        notes.append("done with unchecked steps -> not done yet")
+        done = False
     if not steps_in and not done:
         raise PlanError("no steps and not done")
     extra = set(driver.TARGET_KEYS)
@@ -120,13 +126,13 @@ def validate(obj: dict[str, Any], driver: Any, known_vars: set[str] | None = Non
                 raise PlanError(f"{where}: read needs \"var\" (a name like price)")
             s["var"] = st["var"]
             vars_.add(st["var"])
-        expect = st.get("expect", [])
+        expect = st.get("expect", []) if expectations else []
         if not isinstance(expect, list):
             raise PlanError(f"{where}: \"expect\" must be a list")
-        if not expect and a == "set_value":
+        if not expect and a == "set_value" and expectations:
             expect = [{"value_equals": ["@target", s["value"]]}]
             notes.append(f"{where}: expect defaulted to value_equals")
-        if not expect and a != "read":
+        if not expect and a != "read" and expectations:
             raise PlanError(f"{where}: every step except read needs at least one expectation")
         for p in expect:
             _check_pred(p, where, driver.PREDICATES, extra)

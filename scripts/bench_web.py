@@ -1,0 +1,131 @@
+"""Browser benchmark runner (docs/BENCH_WEB.md §2-§3, Roadmap 4.⑤).
+
+  python scripts\\bench_web.py --arms B0,B1,M,R,RH,B2 --tasks all --runs 3
+  python scripts\\bench_web.py --arms R --tasks L1 --runs 1            (smoke)
+  python scripts\\bench_web.py --resume runs\\web_20261207-101500      (continue an interrupted run)
+
+Order interleaves arms (rotated per run and task) so time-of-day effects on public sites do not all land on one
+arm. Each row goes to <out>/results.jsonl as soon as it is judged; --resume skips rows already there.
+Parameter set 0 by default (BENCH_WEB Q8: set 1 is for the skill replay in 4.⑥).
+Then: python scripts\\report_web.py <out>
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "benchmarks" / "web"))
+
+import arms as A  # noqa: E402
+import judges  # noqa: E402
+from server import SiteServer  # noqa: E402
+
+
+def schedule(arm_list: list[str], tasks: list[dict[str, Any]], runs: int) -> list[tuple[int, dict[str, Any], str]]:
+    out = []
+    for run in range(runs):
+        for ti, t in enumerate(tasks):
+            rot = (run + ti) % len(arm_list)
+            out += [(run, t, arm) for arm in arm_list[rot:] + arm_list[:rot]]
+    return out
+
+
+def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: Path, client: Any,
+              k: int = 0, limits: A.Limits | None = None, max_total_usd: float | None = None,
+              headless: bool = True, log=print) -> list[dict[str, Any]]:
+    out.mkdir(parents=True, exist_ok=True)
+    res_file = out / "results.jsonl"
+    done = set()
+    if res_file.exists():
+        for line in res_file.read_text(encoding="utf-8").splitlines():
+            r = json.loads(line)
+            done.add((r["arm"], r["task"], r["run"]))
+    rows: list[dict[str, Any]] = []
+    spent = 0.0
+    plan = schedule(arm_list, tasks, runs)
+    with SiteServer() as srv:
+        for i, (run, t, arm) in enumerate(plan):
+            if (arm, t["id"], run) in done:
+                continue
+            if max_total_usd is not None and spent >= max_total_usd:
+                log(f"stop: spent ${spent:.2f} >= --max-total-usd {max_total_usd}")
+                break
+            if t["start"].startswith("local:"):
+                srv.reset(t.get("seeds", [{}] * 2)[k])
+                start = srv.url(t["start"].removeprefix("local:"))
+            else:
+                start = t["start"]
+            text = judges.task_text(t, k)
+            rd = out / arm / f"{t['id']}_k{k}_r{run}"
+            res = A.run_arm(arm, text, start, rd, client=client, limits=limits, headless=headless)
+            state = srv.snapshot_state() if t["kind"] == "state" else None
+            ok, detail = judges.judge(t, k, state, res.answer)
+            row = {**asdict(res), "task": t["id"], "k": k, "run": run, "ok": ok, "detail": detail,
+                   "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+            with res_file.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            rows.append(row)
+            spent += res.cost_usd or 0
+            log(f"[{i + 1}/{len(plan)}] {arm:<3} {t['id']} r{run}: {'PASS' if ok else 'fail'} {res.status:<10} "
+                f"{res.elapsed_s:6.1f}s {res.model_calls:3d} calls ${res.cost_usd or 0:.3f}  {detail[:70]}")
+    return rows
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--arms", default=",".join(A.ARMS))
+    ap.add_argument("--tasks", default="all", help="all | local | public | comma list (L1,P2)")
+    ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--k", type=int, default=0, help="parameter set")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--resume", type=Path, help="continue writing into this run directory")
+    ap.add_argument("--max-calls", type=int, default=30)
+    ap.add_argument("--max-seconds", type=float, default=300)
+    ap.add_argument("--max-run-usd", type=float, default=1.5)
+    ap.add_argument("--max-total-usd", type=float)
+    ap.add_argument("--headed", action="store_true")
+    a = ap.parse_args()
+
+    all_tasks = judges.load_tasks()
+    sel = {"all": all_tasks, "local": [t for t in all_tasks if t["kind"] == "state"],
+           "public": [t for t in all_tasks if t["kind"] == "answer"]}.get(a.tasks)
+    if sel is None:
+        ids = a.tasks.split(",")
+        sel = [t for t in all_tasks if t["id"] in ids]
+        if len(sel) != len(ids):
+            sys.exit(f"unknown task in {a.tasks}")
+    arm_list = a.arms.split(",")
+    bad = [x for x in arm_list if x not in A.ARMS]
+    if bad:
+        sys.exit(f"unknown arms {bad} (use {A.ARMS})")
+
+    from reflex_replay.mcp_server import load_user_env
+
+    load_user_env()  # the key may be a Windows user variable this process did not inherit (D87)
+    import os
+
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+        sys.exit("no ANTHROPIC_API_KEY in this process or the Windows user environment")
+    import anthropic
+
+    out = a.resume or a.out or ROOT / "runs" / time.strftime("web_%Y%m%d-%H%M%S")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "config.json").write_text(json.dumps({**vars(a), "out": str(out), "resume": str(a.resume or "")},
+                                                indent=2, default=str), encoding="utf-8")
+    print(f"out: {out}")
+    run_bench(arm_list, sel, a.runs, out, anthropic.Anthropic(), k=a.k,
+              limits=A.Limits(a.max_calls, a.max_seconds, a.max_run_usd), max_total_usd=a.max_total_usd,
+              headless=not a.headed)
+    print(f"done. report: python scripts\\report_web.py {out}")
+
+
+if __name__ == "__main__":
+    main()

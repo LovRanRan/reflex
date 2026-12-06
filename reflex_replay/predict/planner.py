@@ -46,13 +46,40 @@ Reply with one JSON object only:
 If the task asks you to report something, add "answer": "..." to the reply that has "done": true."""
 
 
+# Benchmark arms without expectations (BENCH_WEB §2): B1 = one action per call, M = up to 8 steps, nothing
+# checked but each step's target being there. Same actions / targets / reply format as SYSTEM, so only the
+# planning style differs between arms.
+SYSTEM_NOEXPECT = """You operate a {kind} to finish a task. You see the current UI as an accessibility tree (role "label").
+{what} A local executor runs {them} and only checks that each target is on the page; then you see the new UI.
+
+Actions:
+{actions}
+
+Targets: {{"role": ..., "label": ...}} copied from the tree (label null = any label).{target_keys}
+
+Rules:
+- A read step stores the element's text: {{"action": "read", "target": ..., "var": "price"}}; later steps write {{$price}}.
+- Mark steps that submit, pay, delete or send something with "side_effect": "irreversible".
+
+Reply with one JSON object only:
+{{"steps": [{{"action": ..., "target": ..., "value": ...}}], "done": false}}
+When the current UI shows the task is complete, reply {{"steps": [], "done": true}}.
+If the task asks you to report something, add "answer": "..." to that reply."""
+
+
 def _block(d: dict[str, str]) -> str:
     return "\n".join(f"- {k}: {v}" for k, v in d.items())
 
 
-def system_prompt(driver: Any) -> str:
+def system_prompt(driver: Any, max_steps: int = MAX_STEPS, expectations: bool = True) -> str:
     tk = "".join(f"\nOptional target key \"{k}\": {v}" for k, v in driver.TARGET_KEYS.items())
-    return SYSTEM.format(kind=driver.kind or "computer", max_steps=MAX_STEPS, actions=_block(driver.ACTIONS),
+    if not expectations:
+        what = ("Write the NEXT SINGLE ACTION (exactly one step)." if max_steps == 1 else
+                f"Write the next steps you can already write (at most {max_steps}).")
+        return SYSTEM_NOEXPECT.format(kind=driver.kind or "computer", what=what,
+                                      them="it" if max_steps == 1 else "them",
+                                      actions=_block(driver.ACTIONS), target_keys=tk)
+    return SYSTEM.format(kind=driver.kind or "computer", max_steps=max_steps, actions=_block(driver.ACTIONS),
                          target_keys=tk, predicates=_block(driver.PREDICATES), timeout=driver.DEFAULT_TIMEOUT_S)
 
 
@@ -71,12 +98,14 @@ def user_prompt(task: str, snapshot: str, history: list[str], params: dict[str, 
 
 
 class Planner:
-    def __init__(self, client: Any = None, model: str = DEFAULT_MODEL, max_tokens: int = 2000) -> None:
+    def __init__(self, client: Any = None, model: str = DEFAULT_MODEL, max_tokens: int = 2000,
+                 max_steps: int = MAX_STEPS, expectations: bool = True) -> None:
         if client is None:
             import anthropic
 
             client = anthropic.Anthropic()
         self.client, self.model, self.max_tokens = client, model, max_tokens
+        self.max_steps, self.expectations = max_steps, expectations
         self.calls, self.cost_usd = 0, 0.0
         self.log: list[dict[str, Any]] = []
 
@@ -96,7 +125,7 @@ class Planner:
 
     def plan(self, *, task: str, snapshot: str, driver: Any, history: list[str], params: dict[str, str],
              known_vars: set[str], failure: str | None = None, screenshot: bytes | None = None) -> Segment:
-        system = system_prompt(driver)
+        system = system_prompt(driver, self.max_steps, self.expectations)
         content: list[dict[str, Any]] = [{"type": "text",
                                           "text": user_prompt(task, snapshot, history, params, failure)}]
         if screenshot:
@@ -109,7 +138,7 @@ class Planner:
                                      "failure": failure, "reply": text}
             self.log.append(entry)
             try:
-                seg = validate(parse_reply(text), driver, known_vars)
+                seg = validate(parse_reply(text), driver, known_vars, self.max_steps, self.expectations)
                 entry["notes"] = seg.notes
                 return seg
             except PlanError as e:

@@ -100,7 +100,7 @@ def _history_line(rec: dict[str, Any]) -> str:
 @dataclass
 class TaskResult:
     ok: bool = False
-    reason: str = ""            # done | max_calls | budget | needs_confirmation | planner_error
+    reason: str = ""            # done | max_calls | budget | timeout | needs_confirmation | planner_error
     model_calls: int = 0
     cost_usd: float = 0.0
     elapsed_s: float = 0.0
@@ -116,7 +116,7 @@ class TaskResult:
 
 def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] | None = None,
              confirm: Confirm | None = None, max_calls: int = 20, budget_usd: float | None = None,
-             run_dir: Path | None = None) -> TaskResult:
+             max_seconds: float | None = None, run_dir: Path | None = None) -> TaskResult:
     """The predictive loop. planner.plan(...) -> Segment and keeps .calls / .cost_usd (planner.Planner)."""
     r = TaskResult()
     t0 = time.perf_counter()
@@ -133,6 +133,9 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
                 break
             if budget_usd is not None and r.cost_usd >= budget_usd:
                 r.reason = "budget"
+                break
+            if max_seconds is not None and time.perf_counter() - t0 >= max_seconds:
+                r.reason = "timeout"
                 break
             snap = driver.snapshot()
             shot = driver.screenshot() if escalate.needs_screenshot(fails_in_row) else None

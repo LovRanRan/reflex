@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-06 · 4.④ 本地 4 站 + 服务器 + 8 任务 + 判定器；参考计划 10/10 可解（离线 156/156） |
-| **Next Action** | 4.⑤ 运行脚本 `scripts/bench_web.py` + 各对照组（B1 / M 规划器设置、Playwright 版 Computer、browser-use）。开跑前：Haichuan 充值（约 $30–40，余额约 $5）+ 让本 shell 拿到 API key；DESIGN_PREDICTIVE §5 细则 1–21 待审。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · 4.⑤ 六个对照组 + 运行脚本 + REPORT 脚本（离线 163/163，未花 API） |
+| **Next Action** | Haichuan：充值（约 $30–40，余额约 $5）+ 让本 shell 拿到 API key → Claude 先冒烟（六组 × L1 + P1 各 1 次，约 $2）→ 正式跑（8 任务 × 6 组 × 3 次）。待审：DESIGN_PREDICTIVE §5 细则 1–21、BENCH_WEB §7。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -133,7 +133,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ② 抽出共享核心（规划 / 校验 / 升级）+ 驱动接口；现有 UIA 重放作为桌面驱动 — 方案 A（不改 replay.py）；编译技能并入 ⑥（轨迹已存 raw / step）；桌面驱动只做了离线测试 ✅ 2026-12-06
 - [x] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）— `BrowserDriver` + `compress_aria`；本地小商店 `tests/web/shop`，无头 8 测试（跨页 + within + read 变量 + 新标签页 + 不可逆确认 + run_task 重规划）；真模型未跑 ✅ 2026-12-06
 - [x] ④ 浏览器 benchmark：8 个没学过的任务（本地 4 站 5 个 + 公开只读 3 个），终态 / 答案自动判定；开放式任务只做 demo — 设计 `docs/BENCH_WEB.md` v1 ✅ 2026-12-06；本地 4 站 + 服务器 + `tasks.json`（冻结）+ 判定器，参考计划本地 10/10、公开 3 个冒烟可解 ✅ 2026-12-06
-- [ ] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率
+- [/] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率 — 六组（+ M、R-Haiku）+ `scripts/bench_web.py` + `report_web.py` 离线跑通 ✅ 2026-12-06；真跑待充值 + API key
 - [ ] ⑥ 闭环：成功计划自动编译成技能，第二次直接重放
 - [ ] ⑦ 泛化：桌面驱动跑 2–3 个没学过的任务
 - [ ] ⑧ 包装：README 新叙事（人为什么快 → AI 缺什么 → Reflex 补什么）· 并排 demo 视频 · 技术 write-up
@@ -284,6 +284,14 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 (07:20) — 4.⑤ 对照组 + 运行脚本
+- **做了什么**：`benchmarks/web/arms.py`（六组一个入口）：R / RH / M / B1 都走 `run_task`，B1 / M 用不写预期的提示词（`SYSTEM_NOEXPECT`），`validate` 加 `max_steps` / `expectations` 参数；B0 = `PageComputer`（computer use 工具集映射到同一个无头 Chromium）+ `agent.py` 加 `system` / `max_seconds` 参数；B2 = browser-use 1.0.9，装在独立 `.venv-bu`，`arm_browser_use.py` 子进程跑。`run_task` 加 `max_seconds`。`scripts/bench_web.py`（交替顺序、逐条落盘、续跑、总预算闸）、`scripts/report_web.py`（汇总、通过线、B1→M→R 拆分）。商店帮助页补站点导航（没有地址栏的 B0 也能回购物车）。
+- **发现**：browser-use 1.0 是重写版（模型写 Python、在 CDP REPL 里执行），默认用它的**云浏览器**、默认开遥测、默认每次多调一次模型自评 → 改成本地 Chromium、关遥测和更新检查、关自评（写进 BENCH_WEB §7）。
+- **验证**：`tests/test_bench_web_runner.py` 7 个：假 Anthropic 客户端经真运行脚本 + 真站点跑通 R / M / B1（L4 调用 1 / 2 / 7，判定全过、REPORT 通过线 0.14 ✅、续跑跳过已有）和 B0；PageComputer 点击 / 打字 / 新标签页 / Ctrl+W；B2 结果解析与成本换算。B2 没 key 时干净失败。离线 163/163。未花 API。
+- **待审**：BENCH_WEB §7 细则（尤其「不写预期时 done 带步骤不算数」、browser-use 默认设置的四处改动）。
+- **下一步**：充值 + API key → 冒烟 → 正式跑。
+- **谁写的**：Claude。
 
 ### 2026-12-06 (06:10) — 4.④ 本地站 + 任务 + 判定器
 - **做了什么**：`benchmarks/web/`：`server.py`（静态页 + JSON API，服务器端状态，`/__reset` 按种子重置、`/__state` 给判定器）、`data.py`（商品 / 邮件 / 订单 / 预订种子）、`sites/` 4 个站（shop、mail、admin 带确认弹窗和分页、booking 两步表单带电话校验）、`tasks.json`（8 任务 × 2 组参数，冻结）、`judges.py`。计划格式加 `answer`（Q7）。

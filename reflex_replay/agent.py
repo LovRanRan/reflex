@@ -71,7 +71,10 @@ def run_task(
     max_turns: int = 25,
     max_cost_usd: float = 1.0,
     run_dir: Path | None = None,
+    system: str = SYSTEM,
+    max_seconds: float | None = None,
 ) -> RunSummary:
+    """system / max_seconds: the browser benchmark's B0 arm (BENCH_WEB §2) uses its own prompt and a time cap."""
     s = RunSummary(task=task, model=model)
     run_dir = run_dir or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -85,12 +88,14 @@ def run_task(
                 s.status = "max_turns"; break
             if s.cost_usd >= max_cost_usd:
                 s.status = "budget"; break
+            if max_seconds is not None and time.perf_counter() - t_start >= max_seconds:
+                s.status = "timeout"; break
             s.turns += 1
             _set_cache_breakpoint(messages)
 
             t0 = time.perf_counter()
             resp = client.messages.create(
-                model=model, max_tokens=2048, system=SYSTEM, tools=TOOLS, messages=messages,
+                model=model, max_tokens=2048, system=system, tools=TOOLS, messages=messages,
             )
             dt_model = time.perf_counter() - t0
             s.model_calls += 1

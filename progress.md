@@ -72,7 +72,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $31.9 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
 | **Last Activity** | 2026-12-06 · 去掉 P5 的「多等一次」（Haichuan 定），失配最多等 5 s；⑥ 完成：同参数重放 24/24、3.5 s，新参数 S 24/24、16.8 s（R 冷启动 19.1 s） |
-| **Next Action** | Haichuan 定下一步：⑧ 包装（推荐先做）还是 ⑦ 桌面泛化。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35，BENCH_WEB §7 / §7.1–§7.4。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Next Action** | Haichuan 定下一步：先做 ⑦ 桌面泛化（推荐：要花 API，赠送额度 2026-12-13 到期）还是 ⑧ 包装（不花 API）。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35，BENCH_WEB §7 / §7.1–§7.4。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 

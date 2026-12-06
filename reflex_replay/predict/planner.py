@@ -1,7 +1,8 @@
 """The model side: one call -> one plan segment (docs/DESIGN_PREDICTIVE.md P1/P2/P5/P7).
 
 Each call is stateless: system prompt (actions / expectations of the driver) + one user message with the
-task, what has run so far, the last failure (if any) and the current UI as text. An invalid reply gets
+task, what has run so far (the steps, each segment's note before them), the last failure (if any) and the
+current UI as text. An invalid reply gets
 one correction round (counted as a call); a second invalid reply raises PlanError.
 P7: Sonnet plans by default; pass model= for the Haiku comparison.
 """
@@ -44,7 +45,8 @@ Rules:
 Reply with one JSON object only:
 {{"note": "one short sentence: what you see and why these steps", "steps": [{{"action": ..., "target": ..., "value": ..., "expect": [...]}}], "done": false, "then": "what comes after this segment"}}
 "done": true = the task is complete once these steps pass ("steps": [] if it is already complete).
-If the task asks you to report something, add "answer": "..." to the reply that has "done": true."""
+If the task asks you to report something, add "answer": "..." to the reply that has "done": true.
+Your note is kept in "Done so far" for your later calls."""
 
 
 # Benchmark arms without expectations (BENCH_WEB §2): B1 = one action per call, M = up to 8 steps, nothing
@@ -65,7 +67,8 @@ Rules:
 Reply with one JSON object only:
 {{"note": "one short sentence: what you see and why these steps", "steps": [{{"action": ..., "target": ..., "value": ...}}], "done": false}}
 When the current UI shows the task is complete, reply {{"steps": [], "done": true}}.
-If the task asks you to report something, add "answer": "..." to that reply."""
+If the task asks you to report something, add "answer": "..." to that reply.
+Your note is kept in "Done so far" for your later calls."""
 
 
 def _block(d: dict[str, str]) -> str:

@@ -9,7 +9,8 @@ On by default (Planner(structured=True), decided after full run v1, 2026-12-06):
 replies carried such markup and 1 in 10 of R's held no JSON at all, a call lost each time. The first property is
 an optional "note" (one sentence on what the model sees and why these steps): in smoke run 2 the arm without
 expectations looped on L1 once replies could hold nothing but JSON, with no room for a sentence of reasoning first.
-The note is logged (planner.json) and not passed on.
+Since full run v2 the note also goes into the history the next calls see (executor.py): when it was only
+logged, models wrote what they had read into it instead of a read step, forgot it and looped (BENCH_WEB §7.2).
 
 Built from the driver's ACTIONS / PREDICATES / TARGET_KEYS. Argument shapes of the predicates are listed
 here by name; a predicate not listed takes a string.

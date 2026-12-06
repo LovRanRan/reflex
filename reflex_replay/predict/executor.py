@@ -86,6 +86,15 @@ def run_segment(driver: Driver, steps: list[dict[str, Any]], values: dict[str, s
     return SegmentResult(True, executed, None, vals)
 
 
+# A segment's note goes into the history before its steps (full run v2, BENCH_WEB §7.2: with the note only logged,
+# models wrote what they had read into it instead of a read step, forgot it on the next call and went back to look).
+NOTE_MAX_CHARS = 300
+
+
+def _note_line(note: str) -> str:
+    return "note: " + (note if len(note) <= NOTE_MAX_CHARS else note[:NOTE_MAX_CHARS] + "…")
+
+
 def _history_line(rec: dict[str, Any]) -> str:
     s = rec["step"]
     t = s.get("target")
@@ -157,9 +166,11 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
             res = run_segment(driver, seg.steps, values, confirm)
             values = res.values
             r.trace.extend(res.executed)
+            if seg.note:
+                history.append(_note_line(seg.note))
             history.extend(_history_line(x) for x in res.executed)
             r.segments.append({"planned": len(seg.steps), "executed": len(res.executed), "done": seg.done,
-                               "then": seg.then, "notes": seg.notes,
+                               "note": seg.note, "then": seg.then, "notes": seg.notes,
                                "failed": None if res.ok else {"phase": res.failure.phase,
                                                               "step": res.failure.index}})
             if res.ok:

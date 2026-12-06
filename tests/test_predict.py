@@ -126,7 +126,7 @@ class ScriptedPlanner:
     def plan(self, **kw: Any):
         self.calls += 1
         self.cost_usd += 0.01
-        self.seen.append(kw)
+        self.seen.append({**kw, "history": list(kw["history"])})  # as it was at this call (the list keeps growing)
         r = self.replies.pop(0)
         if isinstance(r, Exception):
             raise r
@@ -274,6 +274,26 @@ def test_task_two_segments_done(tmp_path):
     assert saved["ok"] and saved["model_calls"] == 2
 
 
+def test_task_keeps_notes_in_history():
+    d = FakeShop()
+    long = "the code is WINTER15 " + "x" * 400
+    p = ScriptedPlanner([
+        {"note": "Help page says the code is WINTER15", "steps": [
+            {"action": "set_value", "target": SEARCH, "value": "mouse"},
+            {"action": "click", "target": {"role": "button", "label": "Go"}, "expect": [{"url_contains": "q"}]}]},
+        {"note": long, "steps": [{"action": "click", "target": SEARCH_BTN, "expect": [{"url_contains": "q=mouse"}]}]},
+        {"steps": [], "done": True},
+    ])
+    r = run_task(d, "search mouse", p)
+    assert r.ok and r.model_calls == 3 and r.escalations == 1
+    # the note stays even when its segment failed; it comes before that segment's steps; long notes are cut
+    assert p.seen[1]["history"] == ["note: Help page says the code is WINTER15", "set_value textbox 'Search' 'mouse' (ok)"]
+    h = p.seen[2]["history"]
+    assert h[2].startswith("note: the code is WINTER15") and h[2].endswith("…") and len(h[2]) == len("note: ") + 301
+    assert h[3] == "click button 'Search' (ok)" and r.segments[0]["note"] == "Help page says the code is WINTER15"
+    assert p.seen[0]["history"] == []
+
+
 def test_task_replans_after_a_mismatch_and_sends_screenshot_on_second():
     d = FakeShop()
     wrong = {"steps": [{"action": "click", "target": {"role": "button", "label": "Go"},
@@ -339,6 +359,8 @@ def test_planner_prompt_and_cost():
     assert seg.done and p.calls == 1 and p.cost_usd == pytest.approx((1000 * 2 + 100 * 10) / 1e6)
     req = c.requests[0]
     assert req["model"] == "claude-sonnet-5-5" and "url_contains" in req["system"] and "within" in req["system"]
+    for exp in (True, False):
+        assert 'Your note is kept in "Done so far"' in system_prompt(FakeShop, expectations=exp)
     text, img = req["messages"][0]["content"]
     assert "Task: t" in text["text"] and "1. goto '/' (ok)" in text["text"] and '"item": "mouse"' in text["text"]
     assert "Step 1 failed" in text["text"] and img["type"] == "image"

@@ -235,7 +235,7 @@ def test_answer_judges():
     assert not judges.judge(p3, 0, None, 'The Active view shows "buy milk", "call mom" and "pay rent".')[0]
     assert not judges.judge(p3, 0, None, '"call mom" is completed. Active shows buy milk')[0]  # c missing
     assert judges.task_text(p2, 1).endswith("cheapest book in the Poetry category and report its title and price.")
-    for ans in P3_V1_ANSWERS:  # correct answers the first judge failed (full runs v1, v2)
+    for ans in P3_V1_ANSWERS:  # correct answers the first judge failed (full runs v1-v3)
         assert judges.judge(p3, 0, None, ans)[0], ans
 
 
@@ -260,4 +260,7 @@ P3_V1_ANSWERS = [
     'In the Active view, the app shows two todos: "buy milk" and "pay rent".\n\nI added all three todos and ticked '
     '"call mom" as completed. Then I clicked the Active filter. The page address changed to `#/active`, and the list '
     'contained only those two items. "call mom" was not shown.',  # v2, B2
+    'In the Active view, the list shows two todos: "buy milk" and "pay rent".\n\nI added all three todos and marked '
+    '"call mom" as completed. I then switched to the Active view and read the list from the page. The URL changed to '
+    '`#/active`, and "call mom" was not in the list.',  # v3, B2
 ]

@@ -36,8 +36,7 @@ Expectations (JSON objects with one key; "@target" = the step's own target):
 {predicates}
 
 Rules:
-- Every step except read has at least one expectation. Expect only what must be true if the step worked:
-  prefer a URL / title change, an element appearing or disappearing, a box's value. No guessed texts.
+{expect_rule}
 - A read step stores the element's text: {{"action": "read", "target": ..., "var": "price"}}; later steps write {{$price}}.
 - Mark steps that submit, pay, delete or send something with "side_effect": "irreversible".
 - Optional "timeout_s" (default {timeout:g}) for a step whose result is known to be slow.
@@ -84,7 +83,8 @@ def system_prompt(driver: Any, max_steps: int = MAX_STEPS, expectations: bool = 
                                       them="it" if max_steps == 1 else "them",
                                       actions=_block(driver.ACTIONS), target_keys=tk)
     return SYSTEM.format(kind=driver.kind or "computer", max_steps=max_steps, actions=_block(driver.ACTIONS),
-                         target_keys=tk, predicates=_block(driver.PREDICATES), timeout=driver.DEFAULT_TIMEOUT_S)
+                         target_keys=tk, predicates=_block(driver.PREDICATES), expect_rule=driver.EXPECT_RULE,
+                         timeout=driver.DEFAULT_TIMEOUT_S)
 
 
 def user_prompt(task: str, snapshot: str, history: list[str], params: dict[str, str],

@@ -33,6 +33,11 @@ class Driver(ABC):
     PREDICATES: ClassVar[dict[str, str]] = {}
     # extra keys a target may carry besides role + label (e.g. "within" on the web, "window_app" on desktop)
     TARGET_KEYS: ClassVar[dict[str, str]] = {}
+    # the planner prompt's rule on what to expect; EXPECT_OPTIONAL: a step may have none ("expect": [])
+    EXPECT_RULE: str = (
+        "- Every step except read has at least one expectation. Expect only what must be true if the step worked:\n"
+        "  prefer a URL / title change, an element appearing or disappearing, a box's value. No guessed texts.")
+    EXPECT_OPTIONAL: bool = False
     DEFAULT_TIMEOUT_S: float = 3.0
     POLL_S: float = 0.1
 

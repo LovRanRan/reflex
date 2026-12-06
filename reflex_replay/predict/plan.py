@@ -134,7 +134,7 @@ def validate(obj: dict[str, Any], driver: Any, known_vars: set[str] | None = Non
         if not expect and a == "set_value" and expectations:
             expect = [{"value_equals": ["@target", s["value"]]}]
             notes.append(f"{where}: expect defaulted to value_equals")
-        if not expect and a != "read" and expectations:
+        if not expect and a != "read" and expectations and not driver.EXPECT_OPTIONAL:
             raise PlanError(f"{where}: every step except read needs at least one expectation")
         for p in expect:
             _check_pred(p, where, driver.PREDICATES, extra)
@@ -147,6 +147,9 @@ def validate(obj: dict[str, Any], driver: Any, known_vars: set[str] | None = Non
         if isinstance(st.get("timeout_s"), (int, float)) and 0 < st["timeout_s"] <= 30:
             s["timeout_ms"] = int(st["timeout_s"] * 1000)
         out.append(s)
+    if expectations and done and out and out[-1]["action"] != "read" and not out[-1]["post"]:
+        notes.append("done with an unchecked last step -> not done yet")  # only with EXPECT_OPTIONAL
+        done = False
     answer = obj.get("answer")
     return Segment(steps=out, done=done, then=str(obj.get("then", "")), notes=notes,
                    answer=None if answer is None else str(answer), note=str(obj.get("note") or "").strip())

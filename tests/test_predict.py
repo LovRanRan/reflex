@@ -490,6 +490,8 @@ def test_segment_schema_sent_and_matches_real_plans():
 def test_system_prompt_per_driver():
     assert "window_app" in system_prompt(DesktopDriver) and "file_last_line" in system_prompt(DesktopDriver)
     assert "url_contains" not in system_prompt(DesktopDriver)
+    every = "Every step except read has at least one expectation"  # desktop: optional (DESIGN_PREDICTIVE §7.2 I1)
+    assert every in system_prompt(FakeShop) and every not in system_prompt(DesktopDriver)
 
 
 # ---------------- drivers ----------------
@@ -514,6 +516,9 @@ class FakeReplayer:
 
     def task_windows(self, app=None):
         return self.wins
+
+    def last_look(self):
+        return {}
 
     def _safe_snapshot(self, w):
         return self.els

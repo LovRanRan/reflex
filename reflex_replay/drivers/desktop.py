@@ -7,20 +7,24 @@ replay.py does not change. TaskReplayer (a Replayer subclass) adds what a model-
   G4 gaps    launch with a file / folder argument, double_click, right_click, real clicks on anything that is
              not a plain button (a background UIA click does not move the keyboard focus, D21), `within` for
              elements with the same name, `read` returns text
+  I1 checks  an "exists" expectation is met by a label that contains the expected one (never a click target),
+             and a wait ends early once the UI has changed and stood still: all 11 unmet expectations of the
+             first full run were wrong guesses about names, not failed actions (§7.2)
 DesktopDriver writes the tree for the planner and turns every refused step into a DriverError (back to the
 model). Only pyautogui's fail-safe (mouse in a screen corner) gets through: the user wants to stop.
 """
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import os
 import re
 import shlex
 import sys
-import tempfile
 import time
-from pathlib import Path
+from collections.abc import Iterator
 from typing import Any, ClassVar
 
 from ..replay import _ZW, INVOKE_ROLES, SKIP_TITLES, TOGGLES, Replayer, StepFailed
@@ -58,6 +62,15 @@ def same_label(got: str | None, want: str | None) -> bool:
         return True
     g, w = _clean(got), _clean(want)
     return g == w or (len(w) == LABEL_CHARS and w.endswith("…") and g.startswith(w[:-1]))
+
+
+def label_has(got: str | None, want: str | None) -> bool:
+    """same_label, or got contains want as whole words, in any case: "File name" is in "File name:", "A1" is
+    not in "A10". For "exists" expectations only."""
+    if same_label(got, want):
+        return True
+    w = re.escape(_clean(want))
+    return bool(w) and bool(re.search(rf"(?<![A-Za-z0-9]){w}(?![A-Za-z0-9])", _clean(got), re.IGNORECASE))
 
 
 def app_name(name: str | None) -> str:
@@ -161,6 +174,8 @@ class TaskReplayer(Replayer):
         self.not_ours = self._user_windows()
         self.order: dict[int, int] = {}  # window id -> when it was first seen
         self.unreadable: set[int] = set()  # windows still open whose last read failed
+        self.reads: dict[int, list[Any]] | None = None  # set while one poll runs: each window is read once
+        self.looks: dict[int, Any] = {}  # window id -> what its last read showed
 
     # ---- overridden by the offline tests ----
     def _user_windows(self) -> set[int]:
@@ -223,20 +238,38 @@ class TaskReplayer(Replayer):
     def _safe_snapshot(self, w: Any) -> list[Any] | None:
         """None for any window that cannot be read right now (closing, a menu host): the checks poll again, and
         one such window must not break every lookup."""
+        if self.reads is not None and w.window_id in self.reads:
+            return self.reads[w.window_id]
         try:
-            return self._snapshot(w)
+            els = self._snapshot(w)
         except Exception as e:  # noqa: BLE001 - Cua driver errors have no common type
             if not any(x in str(e).lower() for x in ("no window", "closed", "stale")):
                 self.unreadable.add(w.window_id)
             return None
+        if self.reads is not None:
+            self.reads[w.window_id] = els
+        self.looks[w.window_id] = (w.title, [(e.role, e.label, e.value, getattr(e, "enabled", None),
+                                              getattr(e, "selected", None)) for e in els])
+        return els
+
+    def last_look(self) -> dict[int, Any]:
+        """The windows open now, each as it was last read (None = not read yet). Reads nothing itself."""
+        return {w.window_id: self.looks.get(w.window_id) for w in self.task_windows()}
+
+    def look(self) -> dict[int, Any]:
+        for w in self.task_windows():
+            self._safe_snapshot(w)
+        return self.last_look()
 
     # ---- targets ----
-    def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
+    def _hits(self, target: dict[str, Any], same: Any) -> Iterator[tuple[Any, list[Any]]]:
         for w in self.task_windows(target.get("window_app")):
             els = self._safe_snapshot(w) or []
-            hits = [e for e in els if e.role == target["role"] and same_label(e.label, target.get("label"))]
-            if target.get("within"):
-                hits = self._inside(hits, els, target["within"])
+            hits = [e for e in els if e.role == target["role"] and same(e.label, target.get("label"))]
+            yield w, self._inside(hits, els, target["within"]) if target.get("within") else hits
+
+    def _find(self, target: dict[str, Any]) -> tuple[Any, Any] | None:
+        for w, hits in self._hits(target, same_label):
             if len(hits) == 1:
                 return w, hits[0]
             if hits:
@@ -250,6 +283,8 @@ class TaskReplayer(Replayer):
         self.unreadable.clear()
         if kind == "window_title_contains":  # any case: the dialog is "Save as" in Notepad, "Save As" in Word
             return any(_clean(arg).lower() in _clean(w.title).lower() for w in self._app_windows(None))
+        if kind == "exists" and arg != "@target":  # "@target" and "gone" stay exact: a click must be sure of its
+            return any(hits for _, hits in self._hits(arg, label_has))  # element, and "Old logs 2" is not "Old logs"
         try:
             ok = super()._check(chk, step_target)
             # "gone" is not proven while a window (menus aside) is open but cannot be read
@@ -367,14 +402,23 @@ class TaskReplayer(Replayer):
         wins = self.task_windows()
         if not wins:
             return b""
-        with tempfile.TemporaryDirectory() as tmp:
-            f = Path(tmp) / "window.png"
-            self._run(self.d.get_window_state(GetWindowStateInput(
-                pid=wins[0].pid, window_id=wins[0].window_id, session=None, query=None,
-                include_accessibility_tree=False, include_screenshot=True, screenshot_out_file=str(f),
-                max_elements=None, max_depth=None, max_dimension=None, max_image_dimension=1280)))
-            data = f.read_bytes() if f.exists() else b""
-        return data if data.startswith(b"\x89PNG") else b""
+        # inline, not screenshot_out_file: no file came back on the real desktop (2026-12-06)
+        st = self._run(self.d.get_window_state(GetWindowStateInput(
+            pid=wins[0].pid, window_id=wins[0].window_id, session=None, query=None,
+            include_accessibility_tree=False, include_screenshot=True, screenshot_out_file=None,
+            max_elements=None, max_depth=None, max_dimension=None, max_image_dimension=1280)))
+        return to_png(base64.b64decode(st.images[0].data_base64)) if st.images else b""
+
+
+def to_png(data: bytes) -> bytes:
+    """The planner sends PNG; the driver may hand over a JPEG."""
+    if data.startswith(b"\x89PNG"):
+        return data
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.open(io.BytesIO(data)).save(out, "PNG")
+    return out.getvalue()
 
 
 class DesktopDriver(Driver):
@@ -393,7 +437,7 @@ class DesktopDriver(Driver):
                 "later steps write {$var}",
     }
     PREDICATES: ClassVar[dict[str, str]] = {
-        "exists": "an element (role + label) is in some window",
+        "exists": "an element (role + label) is in some window; part of its label is enough (whole words)",
         "gone": "an element (role + label) is no longer there",
         "value_equals": "[target, text]: the element's value is exactly text",
         "value_contains": "[target, text]: the element's value contains text",
@@ -410,7 +454,15 @@ class DesktopDriver(Driver):
         "within": "a container to look inside when the same role + label appears more than once: "
                   "{\"role\": ..., \"label\": ...} or {\"role\": ..., \"text\": \"text somewhere in it\"}",
     }
+    EXPECT_RULE = (
+        "- Expect only what must be true if the step worked: a window title, a file, a box's value, an element whose\n"
+        "  name you know from the tree or from the step itself (the folder you just named). Do not guess what something\n"
+        "  you have not seen yet is called (a dialog's boxes, a rename box, a status text): expect the window title\n"
+        "  instead, or write \"expect\": [] when nothing is certain. A wrong guess stops the segment and costs a call.\n"
+        "- The last step of a segment with \"done\": true needs an expectation.")
+    EXPECT_OPTIONAL = True
     DEFAULT_TIMEOUT_S = 3.0
+    STILL_S = 1.0  # expectations: the UI changed after the action and then stood still this long -> stop waiting
     # The first look after an action waits this long, then until two reads in a row are the same (max SETTLE_S):
     # the browser arms acted on half-loaded pages before they had the same rule (BENCH_WEB §7.2)
     FIRST_LOOK_S, QUIET_S, SETTLE_S = 0.3, 0.2, 3.0
@@ -423,6 +475,8 @@ class DesktopDriver(Driver):
         self.max_windows, self.max_elements = max_windows, max_elements
         self.rp.t_wall = time.time()  # file_updated = written after the driver started
         self._acted = 0.0
+        self._before: dict[int, Any] = {}  # the windows as they were last read before the latest action
+        self._unchecked = False            # a step without expectations ran and nothing has looked at the UI since
 
     def _guard(self, fn: Any, *args: Any) -> Any:
         try:
@@ -449,13 +503,45 @@ class DesktopDriver(Driver):
             self.sleep(self.QUIET_S)
             last, now = now, self._tree()
         self.rp._cache.clear()  # these reads replaced the element tokens of the windows
+        self._unchecked = False
         return f"apps you can launch: {', '.join(self.apps)}\n{now}"
 
+    def wait(self, preds: list[dict[str, Any]], target: dict[str, Any] | None,
+             timeout_s: float) -> list[dict[str, Any]]:
+        """Expectations end early (STILL_S). Not early: waiting for a step's own target (the only wait B1 has),
+        files (they change without the UI), and a step that asked for more time."""
+        if preds == [{"exists": "@target"}] or timeout_s > self.DEFAULT_TIMEOUT_S:
+            return super().wait(preds, target, timeout_s)
+        t0 = still = time.perf_counter()
+        last, changed = None, False
+        while True:
+            self.rp.reads = {}
+            try:
+                pending = [p for p in preds if not self.check(p, target)]
+                if not pending:
+                    return []
+                now = self._guard(self.rp.look)
+            finally:
+                self.rp.reads = None
+            t = time.perf_counter()
+            if now != last:
+                last, still = now, t
+                changed = changed or now.keys() != self._before.keys() or any(
+                    v is not None and v != now[k] for k, v in self._before.items())
+            files = any(k.startswith("file_") for p in pending for k in p)
+            if t - t0 >= timeout_s or (changed and not files and t - still >= self.STILL_S):
+                return pending
+            self.sleep(self.POLL_S)
+
     def act(self, step: dict[str, Any]) -> str | None:
+        if self._unchecked:  # nothing waited for the last step's result (a rename box opening): do it now
+            self.snapshot()
+        self._before = self._guard(self.rp.last_look)
         try:
             self._guard(self.rp.act, step)
         finally:
             self._acted = time.perf_counter()
+        self._unchecked = not step.get("post") and step["action"] != "read"
         return self.rp.last_read if step["action"] == "read" else None
 
     def check(self, pred: dict[str, Any], target: dict[str, Any] | None = None) -> bool:

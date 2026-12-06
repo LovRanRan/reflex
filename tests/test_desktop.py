@@ -14,7 +14,15 @@ for p in (ROOT, ROOT / "scripts", ROOT / "benchmarks" / "web"):
     sys.path.insert(0, str(p))
 
 from reflex_replay.drivers.base import DriverError
-from reflex_replay.drivers.desktop import DesktopDriver, TaskReplayer, format_elements, same_label
+from reflex_replay.drivers.desktop import (
+    DesktopDriver,
+    TaskReplayer,
+    format_elements,
+    label_has,
+    same_label,
+    to_png,
+)
+from reflex_replay.predict.executor import run_segment
 from reflex_replay.predict.plan import validate
 
 
@@ -242,6 +250,98 @@ def test_new_actions_validate():
                                                                     "within": {"role": "List", "label": "Items"}},
                                "expect": [{"window_title_contains": "Old logs"}]}], "done": False}, d)
     assert seg.steps[0]["pre"] == [{"exists": "@target"}]
+
+
+# ---------------- I1: wrong guesses about names (§7.2) ----------------
+def test_exists_accepts_part_of_a_label_but_targets_stay_exact():
+    for got, want, ok in (("File name:", "File name", True), ("选中 1 个项目 19 字节", "选中 1 个项目", True),
+                          ("选中 11 个项目", "选中 1 个项目", False), ("A10", "A1", False), ("Save As", "save as", True),
+                          ("Text editor", "", False), ("", "x", False), ("anything", None, True)):
+        assert label_has(got, want) is ok, (got, want)
+    d, _ = driver(["notepad.exe"], [win(3, "Notepad.exe", "Save as")], {3: [el(0, "Edit", "File name:", value="a.txt")]})
+    guess = {"role": "Edit", "label": "File name"}
+    assert d.check({"exists": guess}) and d.check({"gone": guess})  # "gone" needs the exact label too
+    assert not d.check({"exists": "@target"}, guess)  # what a step waits for before it acts
+    with pytest.raises(DriverError, match="not found"):
+        d.act({"action": "read", "target": guess, "var": "x"})
+    assert not d.check({"exists": {"role": "ComboBox", "label": "File name"}})
+
+
+class Clock:
+    """Time passes only in sleep() and in window reads (0.05 s each)."""
+
+    def __init__(self, monkeypatch, d, rp, states):
+        from reflex_replay.drivers import desktop
+
+        self.t, self.reads, real = 0.0, 0, rp._snapshot
+        monkeypatch.setattr(desktop.time, "perf_counter", lambda: self.t)
+        d.sleep = lambda s: setattr(self, "t", self.t + s)
+
+        def read(w):
+            self.t += 0.05
+            self.reads += 1
+            return next((els for since, els in reversed(states) if self.t >= since), None) or real(w)
+
+        rp._snapshot = read
+
+
+@pytest.mark.parametrize(("changes", "pred", "timeout", "want"), [
+    ([(0.1, "Dialog")], {"exists": {"role": "Edit", "label": "Wrong"}}, 3.0, (1.0, 1.6)),   # changed, then still
+    ([], {"exists": {"role": "Edit", "label": "Wrong"}}, 3.0, (3.0, 3.3)),                  # nothing happened yet
+    ([(0.1, "Busy"), (1.0, "Dialog")], {"exists": {"role": "Edit", "label": "Wrong"}}, 3.0, (1.9, 2.5)),
+    ([(0.1, "Dialog")], {"file_exists": "Z:/nowhere"}, 3.0, (3.0, 3.3)),                    # files: no UI change needed
+    ([(0.1, "Dialog")], {"exists": {"role": "Edit", "label": "Wrong"}}, 5.0, (5.0, 5.3)),   # the step asked for more
+    ([(0.1, "Dialog")], {"exists": "@target"}, 3.0, (3.0, 3.3)),                            # before a step, and all of B1
+])
+def test_a_wait_ends_early_once_the_ui_changed_and_stands_still(monkeypatch, changes, pred, timeout, want):
+    d, rp = driver(["notepad.exe"], [win(3, "Notepad.exe", "a")], {3: [el(0, "Text", "Start")]})
+    d.snapshot()
+    d.act({"action": "key", "value": "ctrl+s", "post": [pred]})
+    c = Clock(monkeypatch, d, rp, [(t, [el(0, "Text", x)]) for t, x in changes])
+    assert d.wait([pred], {"role": "Edit", "label": "Wrong"}, timeout) == [pred]
+    assert want[0] <= c.t <= want[1], c.t
+
+
+def test_one_poll_reads_each_window_once_and_a_late_element_is_still_found(monkeypatch):
+    d, rp = driver(["notepad.exe"], [win(3, "Notepad.exe", "a")], {3: [el(0, "Text", "Start")]})
+    d.snapshot()
+    c = Clock(monkeypatch, d, rp, [(0.5, [el(0, "Text", "One"), el(1, "Text", "Two")])])
+    preds = [{"exists": {"role": "Text", "label": x}} for x in ("One", "Two")]
+    assert d.wait(preds, None, 3.0) == [] and c.t < 0.8 and c.reads == round((c.t - 0.05) / 0.15) + 1
+    assert rp.reads is None
+
+
+def test_steps_without_expectations_on_the_desktop_only():
+    d, rp = driver(["explorer.exe"], [win(3, "explorer.exe", "d3")], {3: ROWS})
+    keys = [{"action": "key", "value": "ctrl+shift+n", "expect": []}, {"action": "type_text", "value": "Old logs", "expect": []}]
+    last = {"action": "key", "value": "enter", "expect": [{"exists": {"role": "ListItem", "label": "a.log"}}]}
+    assert validate({"steps": [*keys, last], "done": True}, d).done
+    seg = validate({"steps": keys, "done": True}, d)
+    assert not seg.done and "unchecked last step" in seg.notes[0]  # one more call to see the result
+    rp._foreground_paste = lambda w, text: rp.log.append(("type", text))
+    looks = []
+    d._tree = lambda: looks.append(len(rp.log)) or "same"
+    assert run_segment(d, seg.steps, {}).ok
+    assert [x[0] for x in rp.log] == ["keys", "type"] and looks == [1, 1]  # the UI settles between the two
+
+
+def test_window_picture_is_png():
+    import base64
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 3)).save(buf, "JPEG")
+    assert to_png(buf.getvalue()).startswith(b"\x89PNG") and to_png(b"\x89PNG rest") == b"\x89PNG rest"
+    d, rp = driver(["notepad.exe"])
+    assert d.screenshot() == b""  # no window yet
+    rp.all.append(win(3, "Notepad.exe", "a"))
+    asked = []
+    rp.d = NS(get_window_state=lambda i: asked.append(i.window_id) or NS(
+        images=[NS(mime_type="image/jpeg", data_base64=base64.b64encode(buf.getvalue()).decode())]))
+    rp._run = lambda x: x
+    assert d.screenshot().startswith(b"\x89PNG") and asked == [3]
 
 
 # ---------------- tasks ----------------

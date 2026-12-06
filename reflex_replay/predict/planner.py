@@ -103,15 +103,19 @@ def user_prompt(task: str, snapshot: str, history: list[str], params: dict[str, 
 
 class Planner:
     def __init__(self, client: Any = None, model: str = DEFAULT_MODEL, max_tokens: int = 2000,
-                 max_steps: int = MAX_STEPS, expectations: bool = True, structured: bool = True) -> None:
-        """structured: send the segment's JSON schema as output_config.format (schema.py), so every reply
-        parses (on by default since full run v1, BENCH_WEB §7.2; see schema.py)."""
+                 max_steps: int = MAX_STEPS, expectations: bool = True, structured: bool = True,
+                 effort: str | None = None) -> None:
+        """effort: output_config.effort; None = the API's default (Sonnet 5.5: high, it thinks before most plans;
+        DESIGN_PREDICTIVE §7.1).
+        structured: send the segment's JSON schema as output_config.format (schema.py), so every reply parses
+        (on by default since full run v1, BENCH_WEB §7.2; see schema.py)."""
         if client is None:
             import anthropic
 
             client = anthropic.Anthropic()
         self.client, self.model, self.max_tokens = client, model, max_tokens
         self.max_steps, self.expectations, self.structured = max_steps, expectations, structured
+        self.effort = effort
         self.calls, self.cost_usd = 0, 0.0
         self.log: list[dict[str, Any]] = []
 
@@ -139,7 +143,9 @@ class Planner:
             content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png",
                                                         "data": base64.b64encode(screenshot).decode()}})
         messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
-        fmt = output_config(driver, self.expectations) if self.structured else None
+        fmt = output_config(driver, self.expectations) if self.structured else {}
+        if self.effort:
+            fmt = {**fmt, "effort": self.effort}
         for attempt in (0, 1):
             text = self._call(system, messages, fmt)
             entry: dict[str, Any] = {"prompt_chars": len(content[0]["text"]), "screenshot": bool(screenshot),

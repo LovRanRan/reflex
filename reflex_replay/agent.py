@@ -73,8 +73,10 @@ def run_task(
     run_dir: Path | None = None,
     system: str = SYSTEM,
     max_seconds: float | None = None,
+    effort: str | None = None,
 ) -> RunSummary:
-    """system / max_seconds: the browser benchmark's B0 arm (BENCH_WEB §2) uses its own prompt and a time cap."""
+    """effort: output_config.effort, None = the API's default.
+    system / max_seconds: the browser benchmark's B0 arm (BENCH_WEB §2) uses its own prompt and a time cap."""
     s = RunSummary(task=task, model=model)
     run_dir = run_dir or Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -96,6 +98,7 @@ def run_task(
             t0 = time.perf_counter()
             resp = client.messages.create(
                 model=model, max_tokens=2048, system=system, tools=TOOLS, messages=messages,
+                **({"output_config": {"effort": effort}} if effort else {}),
             )
             dt_model = time.perf_counter() - t0
             s.model_calls += 1

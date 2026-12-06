@@ -70,8 +70,8 @@ class FakeDesk(TaskReplayer):
     def _root_at(self, x, y):
         return self.at_point
 
-    def _mouse(self, x, y, clicks, button):
-        self.log.append(("mouse", x, y, clicks, button))
+    def _mouse(self, x, y, clicks, button, ctrl=False):
+        self.log.append(("mouse", x, y, clicks, "ctrl" if ctrl else button))
 
     def _bg_click(self, w, e, step):
         self.log.append(("background", e.label))
@@ -180,11 +180,12 @@ def test_clicks_real_mouse_or_background():
         d.act({"action": "click", "target": row})  # another window is at that point
     assert not [x for x in rp.log if x[0] == "mouse"]
     rp.at_point, rp.log = 3, []
-    for a in ("click", "double_click", "right_click"):
+    for a in ("click", "double_click", "right_click", "ctrl_click"):
         d.act({"action": a, "target": row})
     d.act({"action": "click", "target": {"role": "Button", "label": "Cut"}})
     assert [x for x in rp.log if x[0] != "front"] == [("mouse", 20, 20, 1, "left"), ("mouse", 20, 20, 2, "left"),
-                                                     ("mouse", 20, 20, 1, "right"), ("background", "Cut")]
+                                                     ("mouse", 20, 20, 1, "right"), ("mouse", 20, 20, 1, "ctrl"),
+                                                     ("background", "Cut")]
     with pytest.raises(DriverError, match="not visible"):
         d.act({"action": "click", "target": {"role": "ListItem", "label": "far"}})
 
@@ -312,6 +313,43 @@ def test_runner_rows_resume_abort_and_report(tasks, tmp_path, monkeypatch):
     text = B.report(out)
     assert "| D2 | 0/1" in text and "1/1 · 5.0 s" in text and "R 5.0 s, B0 9.0 s ✅" in text and "## Failed runs" in text
     assert B.run_bench(["B0"], sel, 3, out, None, A.Limits(), 0.0, log=lambda *_: None, pause_s=0) == rows  # budget
+
+
+def test_ctrl_is_released_even_in_the_fail_safe_corner(monkeypatch):
+    log = []
+
+    def click(*a, **kw):
+        raise FailSafeException("mouse in the corner")
+
+    fake = NS(keyDown=lambda k: log.append("down"), click=click, platformModule=NS(_keyUp=lambda k: log.append("up")))
+    monkeypatch.setitem(sys.modules, "pyautogui", fake)
+    with pytest.raises(FailSafeException):
+        TaskReplayer._mouse(None, 1, 1, 1, "left", ctrl=True)
+    assert log == ["down", "up"]
+
+
+def test_every_desktop_arm_sends_low_effort(tasks, tmp_path, monkeypatch):
+    import arms as A
+    import bench_desktop as B
+
+    from reflex_replay import computer
+    from reflex_replay.drivers import desktop
+
+    sent = []
+
+    def create(**kw):
+        sent.append(kw["output_config"])
+        text = "DONE: x" if "tools" in kw else '{"steps": [], "done": true}'
+        return NS(content=[NS(type="text", text=text, model_dump=lambda **_: {"type": "text", "text": text})],
+                  usage=NS(input_tokens=1, output_tokens=1), stop_reason="end_turn")
+
+    monkeypatch.setattr(computer, "ScreenshotComputer", lambda: None)
+    monkeypatch.setattr(desktop, "TaskReplayer", FakeDesk)
+    monkeypatch.setattr(FakeDesk, "close", lambda self: None)
+    client = NS(messages=NS(create=create))
+    for arm in B.ARMS:
+        assert B.run_arm(arm, tasks.TASKS["D1"], tmp_path / arm, client, A.Limits()).status == "done"
+    assert [x["effort"] for x in sent] == ["low"] * 3 and ["format" in x for x in sent] == [False, True, True]
 
 
 def test_screenshot_agent_stops_on_the_fail_safe(tmp_path):

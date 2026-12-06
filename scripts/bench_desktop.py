@@ -35,6 +35,7 @@ from reflex_replay import bench
 ARMS = ["B0", "B1", "R"]
 KILL = ("notepad.exe", "EXCEL.EXE")
 EXPLORER_CLASS = "CabinetWClass"
+EFFORT = "low"  # every arm (§7.1 H1-A): at the default Sonnet 5.5 thinks before most plans, 5.9 s a call, not 2.6
 ABORTS = ("Interrupted", "Aborted", "FailSafeException")
 
 
@@ -64,13 +65,14 @@ def clean_up() -> None:
 
 # ---------------- arms ----------------
 def run_b0(t: DesktopTask, run_dir: Path, client: Any, limits: A.Limits) -> A.ArmResult:
-    """The existing desktop screenshot agent (scripts/bench.py), same prompt and settings."""
+    """The existing desktop screenshot agent (scripts/bench.py), same prompt."""
     from reflex_replay import agent
     from reflex_replay.computer import ScreenshotComputer
 
     res = A.ArmResult("B0")
     s = agent.run_task(t.text(), ScreenshotComputer(), client, model=A.SONNET, max_turns=limits.max_calls,
-                       max_cost_usd=limits.max_cost_usd, run_dir=run_dir, max_seconds=limits.max_seconds)
+                       max_cost_usd=limits.max_cost_usd, run_dir=run_dir, max_seconds=limits.max_seconds,
+                       effort=EFFORT)
     res.status, res.answer, res.elapsed_s = s.status, s.final_text, round(s.elapsed_s, 3)
     res.model_s, res.model_calls, res.cost_usd, res.actions = s.model_time_s, s.model_calls, s.cost_usd, s.actions
     res.extra = {"action_errors": s.action_errors}
@@ -84,7 +86,8 @@ def run_arm(arm: str, t: DesktopTask, run_dir: Path, client: Any, limits: A.Limi
         return run_b0(t, run_dir, client, limits)
     from reflex_replay.drivers.desktop import DesktopDriver
 
-    return A.run_predict(arm, t.text(), "", run_dir, client, limits, make_driver=lambda: DesktopDriver(t.apps))
+    return A.run_predict(arm, t.text(), "", run_dir, client, limits, make_driver=lambda: DesktopDriver(t.apps),
+                         effort=EFFORT)
 
 
 # ---------------- loop ----------------
@@ -125,7 +128,7 @@ def run_bench(arm_list: list[str], tasks: list[DesktopTask], runs: int, out: Pat
                 time.sleep(retry_wait_s)
             time.sleep(pause_s / 1.5)  # let file writes finish before judging
             ok, detail = t.check()
-            row = {**asdict(res), "task": tid, "k": 0, "run": run, "ok": ok, "detail": detail,
+            row = {**asdict(res), "effort": EFFORT, "task": tid, "k": 0, "run": run, "ok": ok, "detail": detail,
                    "api_discarded": discarded, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
             with res_file.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -144,7 +147,8 @@ def report(d: Path) -> str:
     rows = load(d)
     s = summary(rows)
     L = [f"# Desktop benchmark — {d.name}", "",
-         f"{len(rows)} runs · means over all runs (failures included) · Sonnet 5.5 in every arm", "",
+         (f"{len(rows)} runs · means over all runs (failures included) · Sonnet 5.5 in every arm, "
+          f"effort {', '.join(sorted({r.get('effort', 'default') for r in rows}))}"), "",
          "| arm | success | time s | waiting for model s | model calls | cost $ | actions | steps / segment | escalations |",
          "|---|---|---|---|---|---|---|---|---|"]
     names = {"B0": "B0 screenshots", "B1": "B1 text tree, 1 step per call", "R": "R Reflex (multi-step + expectations)"}

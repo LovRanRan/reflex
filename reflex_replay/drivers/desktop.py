@@ -181,10 +181,16 @@ class TaskReplayer(Replayer):
         u = _u32()
         return u.GetAncestor(ctypes.c_void_p(u.WindowFromPoint(wintypes.POINT(x, y))), 2)  # GA_ROOT
 
-    def _mouse(self, x: int, y: int, clicks: int, button: str) -> None:
+    def _mouse(self, x: int, y: int, clicks: int, button: str, ctrl: bool = False) -> None:
         import pyautogui
 
-        pyautogui.click(x, y, clicks=clicks, interval=0.05, button=button)
+        if ctrl:
+            pyautogui.keyDown("ctrl")
+        try:
+            pyautogui.click(x, y, clicks=clicks, interval=0.05, button=button)
+        finally:
+            if ctrl:  # not pyautogui.keyUp: in the fail-safe corner it raises first and Ctrl would stay down
+                pyautogui.platformModule._keyUp("ctrl")
 
     def _fail_safe(self) -> None:
         """Background clicks never touch the mouse, so pyautogui's corner check would not run for them."""
@@ -308,7 +314,7 @@ class TaskReplayer(Replayer):
         fg = self._fg()
         return None, next((w for w in wins if w.window_id == fg), wins[0])
 
-    def _real_click(self, w: Any, e: Any, clicks: int = 1, button: str = "left") -> None:
+    def _real_click(self, w: Any, e: Any, clicks: int = 1, button: str = "left", ctrl: bool = False) -> None:
         if e.frame is None or e.frame.w <= 0 or e.frame.h <= 0:
             raise StepFailed("act", f"{e.role} {e.label!r} is not visible on screen (scroll to it first)")
         x, y = self._screen_center(w, e)
@@ -316,7 +322,7 @@ class TaskReplayer(Replayer):
         if self._root_at(x, y) not in {t.window_id for t in self.task_windows()}:
             raise StepFailed("act", f"{e.role} {e.label!r} is scrolled out of view or covered by another window")
         self.fallbacks += 1
-        self._mouse(x, y, clicks, button)
+        self._mouse(x, y, clicks, button, ctrl)
 
     def _click_paste(self, w: Any, e: Any, text: str) -> None:
         import pyautogui
@@ -338,10 +344,10 @@ class TaskReplayer(Replayer):
                 raise StepFailed("act", f"read: {step['target'].get('label')!r} not found")
             self.last_read = _ZW.sub("", str(hit[1].value or "").strip() or hit[1].label or "")
             return None
-        if a in ("double_click", "right_click") or (a == "click" and step["target"]["role"] not in BACKGROUND_CLICK):
+        if a in ("double_click", "right_click", "ctrl_click") or (a == "click" and step["target"]["role"] not in BACKGROUND_CLICK):
             hit = self._wait_enabled(step)
             return self._real_click(*hit, clicks=2 if a == "double_click" else 1,
-                                    button="right" if a == "right_click" else "left")
+                                    button="right" if a == "right_click" else "left", ctrl=a == "ctrl_click")
         return super().act(step)
 
     # ---- escalation picture ----
@@ -370,6 +376,7 @@ class DesktopDriver(Driver):
         "click": "click the target element",
         "double_click": "double-click the target element (open a file or folder in a list)",
         "right_click": "right-click the target element (its context menu)",
+        "ctrl_click": "Ctrl+click the target element: add it to the selection in a list",
         "set_value": "replace the whole text of a box / pick a combo box option: target + value",
         "type_text": "paste text where the keyboard focus is: value + window_app",
         "key": "press a key or combo, e.g. ctrl+s, enter: value + window_app",

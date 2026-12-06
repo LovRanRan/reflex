@@ -68,13 +68,13 @@ class ArmResult:
 
 # ---------------- R / RH / M / B1 ----------------
 def run_predict(arm: str, task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
-                headless: bool = True, make_driver: Any = None) -> ArmResult:
-    """make_driver() -> Driver: another driver than the browser (scripts/bench_desktop.py)."""
+                headless: bool = True, make_driver: Any = None, effort: str | None = None) -> ArmResult:
+    """make_driver() -> Driver: another driver than the browser, effort: see Planner (scripts/bench_desktop.py)."""
     cfg = PREDICT_ARMS[arm]
     res = ArmResult(arm)
     t0 = time.perf_counter()
     planner = Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"],
-                      expectations=cfg["expectations"])
+                      expectations=cfg["expectations"], effort=effort)
     d = make_driver() if make_driver else BrowserDriver(url=start_url, headless=headless)
     try:
         r = run_task(d, task, planner, confirm=lambda s: True, max_calls=limits.max_calls,

@@ -72,7 +72,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $31.9 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
 | **Last Activity** | 2026-12-06 · ⑦ G1–G5 定稿（都按推荐）；桌面驱动 8 个缺口补完，D1–D3 任务 + runner 写好，离线 202/202。还没在真机上跑 |
-| **Next Action** | Haichuan 准备好后跑 ⑦ 冒烟（约 10 分钟，9 次）→ 修驱动问题 → 再告知 → 正式跑 27 次（赠送额度 2026-12-13 到期）。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–45，BENCH_WEB §7 / §7.1–§7.4。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Next Action** | ⑦ 冒烟暂停（Haichuan 要用电脑，跑完 1/9）：等他说可以再续跑 `bench_desktop.py --resume runs\desktop_smoke_20261206 --runs 1 --yes`→ 修驱动问题 → 再告知 → 正式跑 27 次（赠送额度 2026-12-13 到期）。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–45，BENCH_WEB §7 / §7.1–§7.4。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -300,6 +300,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 — 4.⑦ 冒烟暂停
+- **做了什么**：冒烟跑完 1/9 后，Haichuan 要用电脑，立即强制停止。B0 D1 通过：23.4 s、6 次调用、$0.05。第 2 次（B1 D1）中途停掉，没有结果行。
+- **状态**：停掉后记事本、Excel、资源管理器都没有残留窗口。桌面驱动还没有跑完过一次。
+- **待定**：Haichuan 说可以再续跑剩下 8 次。
+- **谁写的**：Claude。
 
 ### 2026-12-06 — 4.⑦ 补桌面驱动 + D1–D3 + runner（离线）
 - **做了什么**：`drivers/desktop.py` 加 `TaskReplayer`，补完 8 个缺口；`benchmarks/desktop/tasks.py`（D1–D3，判磁盘终态）；`scripts/bench_desktop.py`（B0 / B1 / R + 报告）；`tests/test_desktop.py` 14 个测试。

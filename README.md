@@ -2,77 +2,102 @@
 
 > An agent should not need to think every time it acts.
 
-**Skill compilation and verified replay for computer-use agents on Windows.**
-Claude explores a desktop task once. Reflex compiles that run into a *skill*: UI-element targets,
-parameters, and a check before and after every step. From then on the skill replays locally with
-**zero model calls**, in the background, without touching your mouse or keyboard. When the UI no
-longer matches, only the broken step goes back to Claude, and the repair is compiled back into the skill.
+The first time you do something on a computer, you look and think. After that you just do it. Agents look and
+think every time. Reflex gives them the second part:
 
-![Demo: the T3 skill runs Calculator and Notepad in the background while the user keeps typing in another window](docs/demo.gif)
+- **The first time**, Claude works the task out.
+- **The second time, nobody thinks.** The finished run has become a *skill* that replays locally:
+  **7.0× faster on 10 Windows tasks, 50 of 50 replays passed, no model calls.**
+- **If the screen does not match, Reflex asks.** Every step is checked. A failed check goes back to Claude instead of
+  clicking on blindly.
 
-*The T3 skill computes (123 + 456) × 7 in Calculator, reads the result off the screen and saves it with
-Notepad, all in the background, while a "user" keeps typing in another window. All 143 keystrokes
-arrived. Other windows are blanked out in this recording.*
+![The same order placed twice, side by side in real time: 14.3 seconds and 6 model calls the first time, 2.5 seconds and none the second time](docs/demo_web.gif)
+
+*Look up a promotion code, apply it, add gift wrap, place the order. Real speed on a local test shop, including browser
+start and model time. Each side is the median of three runs, not the best one.*
 
 ## Results
 
-10 Windows tasks in 7 apps, measured on one machine (Windows 11, i7-11800H). Cold = Claude Sonnet doing
-computer use from scratch (screenshots + mouse/keyboard). Warm = replaying the compiled skill.
+One Windows 11 machine, Claude Sonnet 5.5.
 
-![Cold start vs warm replay per task](benchmarks/speed.png)
+### The second time
 
-| Task | Cold start | Warm replay | Speed-up | Model calls | Cost per run |
-|---|---|---|---|---|---|
-| T1 Notepad: type text, save as | 16.8 s | 3.42 s | 4.9× | 4.0 → 0 | $0.034 → $0 |
-| T2 Explorer: rename 3 files, move them | 47.6 s | 7.95 s | 6.0× | 8.0 → 0 | $0.066 → $0 |
-| T3 Calculator → Notepad | 56.4 s | 5.00 s | 11.3× | 9.3 → 0 | $0.066 → $0 |
-| T4 Notepad: find & replace, save | 16.2 s | 2.10 s | 7.7× | 4.7 → 0 | $0.037 → $0 |
-| T5 Explorer: new folder, move a file | 21.1 s | 4.60 s | 4.6× | 5.3 → 0 | $0.041 → $0 |
-| T6 Explorer: Properties → read-only | 30.1 s | 4.50 s | 6.7× | 7.3 → 0 | $0.051 → $0 |
-| T7 Paint: resize 50 %, save as PNG | 64.7 s | 10.18 s | 6.4× | 11.7 → 0 | $0.073 → $0 |
-| T8 Edge: print a page to PDF | 49.2 s | 7.17 s | 6.9× | 7.3 → 0 | $0.053 → $0 |
-| T9 Word: save a document as PDF | 89.2 s | 10.95 s | 8.1× | 12.3 → 0 | $0.087 → $0 |
-| T10 Excel: add a row, save | 42.7 s | 6.36 s | 6.7× | 7.0 → 0 | $0.054 → $0 |
-| **All ten** | 434.1 s | 62.2 s | **7.0×** | | |
+| | First time | Replay | Replays passed | Model calls per replay |
+|---|---|---|---|---|
+| 10 Windows tasks in 7 apps | 434.1 s in total | **62.2 s (7.0×)** | 50/50 | 0 |
+| 8 browser tasks, same inputs | 14.9 s on average | **3.5 s (4.2×)** | 24/24 | 0.4 |
 
-Warm replays passed 50/50 in one regression run of all ten skills. T1–T6 run fully in the background;
-T7–T10 keep 1–4 foreground keyboard steps (shortcuts with no background route yet). T7–T10 were made
-with the SDK's `learn()` on apps Reflex had not seen before, with no manual edits. Cold numbers are
-means of 3 runs and warm numbers means of 5. Full report and the CSV behind every number:
-[`benchmarks/REPORT.md`](benchmarks/REPORT.md).
+- **Desktop:** Notepad, Explorer, Calculator, Paint, Edge, Word and Excel, 4.6× to 11.3× per task. The first time is
+  our own screenshot agent (Claude computer use) at the default thinking effort. In the browser, low
+  effort made that agent 8 % faster. Every task: [`benchmarks/REPORT.md`](benchmarks/REPORT.md).
+- **Browser:** the first time is Reflex planning with Claude. Five tasks replay with no model call. Three end in a
+  question about the page, and Claude writes that answer.
+- **New inputs are harder in the browser.** Only 2 of the 8 tasks then replay to the end (4.1 s instead of 11.5 s, default effort).
+  If a task has to choose from what is on the page, like the cheapest item in stock, Claude takes over or plans it
+  from the start, and on average that saved no time. All 24 of those runs still ended correctly.
 
-**Robustness** (warm replay under perturbation):
+Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
 
-| Perturbation | Tasks | Result |
-|---|---|---|
-| An unrelated app pops up a top-most dialog | T1–T3 | 9/9 |
-| Windows moved twice mid-run / shrunk to 560×520 | T1–T3 | 9/9 / 9/9 |
-| Boundary params: Chinese text, spaces, 1,500-char lines, 0, 900,000,000 | T1–T4 | 15/15 |
-| User keeps typing in another window | T1–T6 | 14/18 runs lost no keystroke. T2 lost 1 key once; T6 lost 1–15 (its Properties dialog takes focus) |
-| UI mismatch: a field renamed / a "replace?" dialog appears | T1 | repaired with 1 model call ($0.02); the repaired skill then passes with 0 calls |
+![Demo: a skill runs Calculator and Notepad in the background while the user keeps typing in another window](docs/demo.gif)
+
+*A skill computes (123 + 456) × 7 in Calculator and saves the result with Notepad while a "user" types in another
+window. All 143 keystrokes arrived. Other windows are blanked out.*
+
+We stress-tested some of them. Three skills passed with a foreign dialog popping up (9/9) and with windows moved or
+shrunk mid-run (18/18), and four passed with Chinese, very long or extreme inputs (15/15). With someone typing in another
+window, 14 of 18 runs of the six background skills lost no keystroke. When a field was renamed or an extra dialog
+appeared in the Notepad skill, one model call ($0.02) repaired it.
+
+### The first time
+
+We hoped that planning several steps per model call would make first runs faster too. It did not beat a good
+screenshot agent. 8 browser tasks × 3 runs, low effort, every row 24/24:
+
+| | Seconds | Model calls | Cost per run |
+|---|---|---|---|
+| *Session 1, run alternately* | | | |
+| Screenshot agent (Claude computer use) | 15.1 | 6.5 | $0.034 (about $0.05 without a warm cache) |
+| Reflex | 14.9 | 4.6 | $0.042 |
+| *Session 2* | | | |
+| Reflex | 14.2 | 4.5 | $0.041 |
+| Reflex without expectations | 12.7 | 5.0 | $0.028 |
+| Page as text, one step per call | 15.9 | 7.4 | $0.038 |
+| browser-use 1.0.9 | 18.3 (14.1 by its own clock, without start-up) | 5.6 | $0.016 |
+
+- **Planning several steps helps, but it is not special.** It cut the time by 20 % against one step per call. Our
+  screenshot agent already sends several actions at once.
+- **Expectations cost time in first runs and pay off in replay.** Saying what should appear after each step made these
+  runs 12 % slower and caught no real failure. In replay, a form rejected a phone number: the skill with checks
+  noticed and asked Claude (3/3), the one without reported success with nothing booked (0/3). That is one task, so
+  take it as a hint.
+- **We missed our own target**: at most 50 % of the calls and 60 % of the time of one step per call. It was 60 %
+  and 89 %.
+- **On the desktop the picture is unclear.** On three new tasks Reflex took 23.9 s against 22.6 s for the screenshot
+  agent. After we fixed false alarms it was 17.2 s against 23.8 s, but we chose those fixes while looking at the same
+  tasks, and the screenshot agent spent 11 s per run on waits it had written itself.
+
+The longer story, including the mistake that made Reflex look 26 % faster for a while: [`docs/WRITEUP.md`](docs/WRITEUP.md).
+Raw data: [`benchmarks/`](benchmarks).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["Claude computer use<br/>(explores once, recorded)"] -->|"actions + UIA element<br/>under every click"| B["Compile"]
-    B -->|"params · pre/post checks ·<br/>background routes · screen reads"| C["Auto clean-up<br/>(replay-verified)"]
-    C --> D[("Skill JSON<br/>versioned")]
-    D --> E["Verified replay<br/>0 model calls"]
-    E -->|"a check fails"| F["Fallback:<br/>Claude repairs one step"]
-    F -->|"candidate version,<br/>promoted after a clean replay"| D
+    A["First run:<br/>Claude does the task"] -->|"steps + UI elements"| B["Compile"]
+    B -->|"params, a check<br/>around every step"| C[("Skill<br/>JSON")]
+    C --> D["Replay locally<br/>no model calls"]
+    D -->|"a check fails"| E["Claude repairs the step<br/>or takes over"]
 ```
 
-- **Record.** Each cold run logs every action plus the UI Automation element it hit (role, name, parent path).
-- **Compile.**
-  - *Targets:* coordinates become element targets, found by name + role, then by parent path. A target must match exactly one element, otherwise the step stops. The compiler never falls back to blind clicks.
-  - *Params:* values the caller declared (file name, text, operands) become `{params}`.
-  - *Screen reads:* a number that was read off the screen (Calculator's display) becomes a `read` step into `{$var}`.
-  - *Checks:* each step gets a post-check, which is the next step's pre-check (*wait until the next target exists*), plus file checks.
-  - *Background routes:* foreground shortcuts are rewritten. Ctrl+S becomes a click on `File › Save`, Ctrl+X/V become command-bar clicks, single keys go to the window by message, and calculator typing becomes button clicks.
-- **Clean up automatically.** Units of the recorded run are dropped one at a time, and a drop is kept only if the task still passes on replay. The result must then pass 3 replays in a row. Steps that carry a param are never dropped.
-- **Replay.** Each step runs pre-check → action → post-check, with adaptive timeouts. If a skill window steals the focus, the replayer hands it back. Optional steps run only when their dialog actually appears.
-- **Fall back.** A failed check hands just that step to Claude, together with the element list and a screenshot. Claude rebinds a renamed target or inserts the missing steps. The repair is saved as a *candidate* version and promoted only after a clean replay. A popup from an unrelated app is closed but never written into the skill.
+Browser and desktop share the idea but not yet the pipeline:
+
+| | Browser | Windows desktop |
+|---|---|---|
+| First run | Claude reads the page as text and plans up to 8 steps at a time, each with what should appear afterwards. Reflex runs and checks them locally. | Claude computer use (screenshots, mouse, keyboard), recorded three times together with the UI element under every click. |
+| Compile | The run's own steps and expectations become the skill. Values that came from the task become parameters. | Coordinates become element targets and shortcuts become background actions. Steps the task does not need are found by replaying without them. The result must pass 3 replays in a row. |
+| A check fails | Claude takes over from that step. | Claude repairs that one step. The repair is kept after a clean replay. |
+
+A target must match exactly one element, otherwise the step stops.
 
 Two of the six steps in `skills/notepad_save.v2.json` (abridged). Ctrl+S became a click on
 `File › Save`, and Enter in the Save-as dialog is sent to that window in the background:
@@ -89,20 +114,49 @@ Two of the six steps in `skills/notepad_save.v2.json` (abridged). Ctrl+S became 
  "side_effect": "irreversible"}
 ```
 
-Built on [Cua Driver](https://github.com/trycua/cua) for UI Automation access and background input.
-The model is used only to explore (cold runs) and to repair steps (fallback).
+Built on [Cua Driver](https://github.com/trycua/cua) (UI Automation, background input) and
+[Playwright](https://playwright.dev/python/).
 
 ## Try it (Windows 11)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # checks, .venv, deps incl. cua-driver (-Install: also Python/Git via winget)
-$env:ANTHROPIC_API_KEY = "<your key>"
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # checks, .venv, dependencies
 .\.venv\Scripts\Activate.ps1
-pip install -e .                               # the SDK: import reflex_replay (not on PyPI yet)
-python scripts\hello_driver.py                 # sanity check: Calculator 6 × 7 via UI Automation
+$env:ANTHROPIC_API_KEY = "<your key>"
+pip install -e ".[browser]"                    # not on PyPI yet
+python -m playwright install chromium
 ```
 
-Your own task, from Python (keep hands off while it learns: cold runs use the real mouse and keyboard):
+### In the browser
+
+```python
+from dataclasses import asdict
+
+from reflex_replay.drivers.browser import BrowserDriver
+from reflex_replay.predict import run_task
+from reflex_replay.predict.planner import Planner
+from reflex_replay.predict.skill import compile_trace, replay
+
+url, claude = "https://books.toscrape.com", Planner(effort="low")
+task = "Find the cheapest book in the {category} category and report its title and price."
+
+browser = BrowserDriver(url)                            # headless=False to watch
+first = run_task(browser, task.format(category="Travel"), claude)
+print(first.answer, first.model_calls, first.elapsed_s)
+browser.close()
+
+skill = compile_trace(asdict(first), task, {"category": "Travel"}, start_url=url)
+browser = BrowserDriver(url)
+again = replay(browser, skill, {"category": "Poetry"}, claude)
+print(again.answer, again.model_calls, again.elapsed_s)
+browser.close()
+```
+
+One run of this took 5.1 s and 2 model calls for Travel, then 1.9 s and 1 call for Poetry (the call writes the answer).
+Claude marks steps that submit, pay, delete or send something. They stop the run unless you pass `confirm=`, a function
+that gets the step and returns True or False.
+
+### On the desktop
 
 ```python
 import reflex_replay as rr
@@ -114,11 +168,9 @@ rr.run("save_note", params={"text": "bye", "path": r"C:\work\bye.txt"}, confirm=
 rr.list_skills()                      # skills live in ~/.reflex/skills
 ```
 
-`learn()` runs Claude 3 times while recording, compiles the cleanest run, asks Claude once for an
-end-state check (or takes yours: `check=[{"file_updated": "{path}"}]`), removes junk steps by replaying,
-and saves a skill verified 3/3. A path param also covers its folder and file name, so "go to the folder,
-double-click the file" stays parametric. Tip: use param values that differ from the app's defaults
-(e.g. not the PDF name Word suggests), otherwise the run never types them and `learn()` refuses.
+`learn()` uses the real mouse and keyboard for a few minutes, so keep your hands off. Use parameter values that differ
+from what the app suggests by itself (not the PDF name Word proposes); otherwise the run never types them and `learn()`
+refuses.
 
 ### Use it from Claude (MCP)
 
@@ -144,53 +196,46 @@ Microsoft Store build keeps it under `%LOCALAPPDATA%\Claude-Data\claude_*\`):
 Then ask in a chat: *"Use Reflex to print D:\work\page.html to D:\work\out.pdf"*. Claude picks
 `edge_print_pdf` from `list_skills` (each skill lists its task and example params) and replays it.
 
-The benchmark:
+### Run the benchmarks
 
 ```powershell
-# close Notepad / Paint / Word / Excel first
-python scripts\learn_bench.py --task T7        # T7-T10: make the skill with the SDK
-python scripts\bench.py --model claude-sonnet-5-5 --tasks T4 --trials 3 --record --yes  # T1-T6: explore + record
-python scripts\build_skill.py --task T4        # cleanest run -> auto clean-up -> compile -> verify 3/3
-python scripts\replay.py --tasks T1,T7 --trials 5   # replay: 0 model calls
-python scripts\replay.py --tasks T4 --trials 3 --perturb typing   # keep typing elsewhere meanwhile
-python scripts\replay.py --scenario rename --trials 3    # T1 with a renamed field -> 1-step repair
-python scripts\report.py                       # benchmarks/REPORT.md + speed.png
+python scripts\replay.py --tasks T1,T7 --trials 5                # desktop replay; close Notepad and Paint first
+python scripts\bench_web.py --arms B0,R --tasks local --runs 1   # browser, headless
+python scripts\bench_web.py --arms S --tasks local --runs 1 --skills benchmarks\web\skills   # browser replay
 ```
-
-Tasks, their setup and their checks live in `reflex_replay/bench.py`. Everything happens inside `sandbox/`.
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `reflex_replay/recorder.py` · `compiler.py` · `background.py` · `reads.py` | record → compile (incl. background routes, screen reads) |
-| `reflex_replay/cleaner.py` | automatic trace clean-up (replay-driven) |
-| `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | verified replay, adaptive timeouts, 1-step fallback, versions / candidates |
-| `reflex_replay/sdk.py` · `checks.py` · `env.py` · `home.py` | public API (`learn` / `run` / `list_skills`), end-state checks, resets between trials |
-| `reflex_replay/mcp_server.py` | MCP server `reflex-mcp` (list / run / learn / job status) |
-| `reflex_replay/bench.py` · `perturb.py` | the 10 tasks, perturbations |
-| `skills/` | compiled skills (JSON, versioned) |
-| `benchmarks/` | CSVs, `manifest.json`, `REPORT.md`, chart |
-| `docs/DESIGN_SKILL_REPLAY.md` | design + every decision (D1–D89) and experiment, in Chinese |
-| `progress.md` | progress log with all experiments, including failed ones (Chinese) |
+| `reflex_replay/predict/` · `drivers/` | plan several steps, run and check them, compile and replay browser skills |
+| `reflex_replay/recorder.py` · `compiler.py` · `background.py` · `reads.py` · `cleaner.py` | desktop: record, compile, clean up |
+| `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | desktop: replay, one-step repair, versions |
+| `reflex_replay/sdk.py` · `mcp_server.py` | `learn` / `run` / `list_skills`, MCP server |
+| `skills/` · `benchmarks/web/skills/` | compiled skills |
+| `benchmarks/` | tasks, test sites, raw results, reports |
+| `docs/DESIGN_PREDICTIVE.md` · `docs/BENCH_WEB.md` · `docs/DESIGN_SKILL_REPLAY.md` · `progress.md` | designs, decisions and every experiment, including failed ones (Chinese) |
 
 ## Limitations
 
-- **Windows only, and tested on one machine.** UI languages other than this machine's were not tested (zh-CN Explorer / Edge, en-US Notepad / Calculator / Paint / Word / Excel).
-- **The shortcut → UI-element table is hand-written** for Notepad, Explorer and Calculator. Elsewhere an unmapped shortcut uses the foreground keyboard (T7–T10: 1–4 steps each). Planned: Claude maps unknown shortcuts once at compile time.
-- **App state a skill relies on is not reset by Reflex**: e.g. T9 assumes Word's "Open file after publishing" stays off (Word remembers it). `learn()` resets files in `workdir=` and closes the windows it opened; anything else is your `setup=`.
-- **A skill replays what was done, it does not decide.** If the right keystrokes depend on the current state (e.g. whether a file already ends with a line break before a line is appended), the replay does what the recorded run did. A precise end-state check (`file_last_line`) catches the difference, and the 1-step repair can then fix it.
-- **Some system dialogs take focus** (T6's Properties). The focus guard hands focus back, but a few keystrokes can be lost.
-- **Not supported yet:** modifier clicks (Ctrl+click multi-select), loops over a variable number of items, automatic marking of irreversible steps, check-box state in non-Win32 dialogs.
-- **Not on PyPI yet** (`pip install -e ".[mcp]"` from this repo works). The MCP server was tried with the Claude desktop app on Windows only.
+- **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
+- **Small benchmarks.** 10 desktop and 8 browser tasks, 3 to 5 runs each. Five browser tasks run on test sites we built.
+- **A skill repeats, it does not decide.** If the right steps depend on what is on screen, Claude has to step in, or
+  the replay does what the recorded run did.
+- **Desktop and browser skills are separate.** Planning several steps also works on the desktop, but those runs cannot
+  be compiled into skills yet.
+- **Some shortcuts still need the foreground.** The table that turns shortcuts into background clicks is hand-written
+  for Notepad, Explorer and Calculator.
+- **Some system dialogs take focus**, and a few keystrokes can be lost (Explorer's Properties dialog).
+- **App state is yours to reset.** `learn()` restores files in `workdir` and closes the windows it opened. Settings an
+  app remembers are not touched.
 
 ## Roadmap
 
-- Publish `reflex-replay` to PyPI.
-- Automatic side-effect levels and safety checks (needed before strangers compile skills for their own apps).
-- Compile-time mapping of unknown shortcuts by Claude (verified by replay before use).
-- UIA-native multi-select and AutomationId targets, to remove the remaining focus grabs.
-- Skill store + matching, `for_each` steps.
+- PyPI release.
+- Let Claude map unknown shortcuts once at compile time, verified by replay.
+- Compile desktop plans into skills, and write repairs back into browser skills.
+- Automatic marking of steps that cannot be undone in recorded desktop runs.
 
 ## License
 

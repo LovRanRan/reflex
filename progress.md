@@ -69,10 +69,10 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | Field | Value |
 |---|---|
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
-| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $43.7 |
+| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $43.9 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
-| **Last Activity** | 2026-12-06 · 浏览器 v5（B0 + R 交替重跑 48 次）：截图组修好后 15.1 s，R 14.9 s，**第一次做打平**，「快约三成」不成立（BENCH_WEB §7.6） |
-| **Next Action** | Haichuan 定 N2（DESIGN_PREDICTIVE §8 开头）：README 主线 A 以重放为主、第一次照实写（推荐）/ B 先改进第一次 / C 只讲重放 → 录 GIF → README → write-up → 审。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50，BENCH_WEB §7 / §7.1–§7.6。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · ⑧ 写完，待审：README（重放为主线）、`docs/WRITEUP.md`（约 1400 词）、两格 GIF；browser-use 的耗时也含进程启动，README 用 18.3 s |
+| **Next Action** | Haichuan 审 README 和 `docs/WRITEUP.md` → 更新 GitHub 简介 → ⑧ 完成。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50，BENCH_WEB §7 / §7.1–§7.6。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -136,7 +136,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率 — 六组（+ M、R-Haiku）+ `scripts/bench_web.py` + `report_web.py` 离线跑通 ✅ 2026-12-06；冒烟 L1 + P1 12/12 ✅ 2026-12-06；正式跑 v1、v2、v3 ✅ 2026-12-06（BENCH_WEB §7.2–§7.3）。v3：四个规划组全 24/24；提速来自多步计划（M 对 B1 耗时 0.74×），预期状态多花约 34% 时间（误报等待 + 回复变长），R 对 B1 耗时未过线
 - [x] ⑥ 闭环：成功计划自动编译成技能，第二次直接重放 — 设计 DESIGN_PREDICTIVE §6（S1–S6 按推荐）；`predict/skill.py` + S / SM 组 ✅ 2026-12-06。同参数 24/24、3.5 s、0.4 次调用；新参数 S 24/24、16.8 s（R 冷启动 19.1 s），只有 P2 / P3 能放完；无预期的 SM 在 L5 静默做错 3/3（BENCH_WEB §7.4）。接管成功后写回技能（S5）留到后面
 - [x] ⑦ 泛化：桌面驱动跑 2–3 个没学过的任务 — 设计 DESIGN_PREDICTIVE §7（G1–G5 按推荐）；驱动、D1–D3、`scripts/bench_desktop.py` 离线完成（2026-12-06）；正式跑 27 次：R 9/9，23.9 s，B0 22.6 s，耗时没过线（§7.2）；已修预期误报（§7.3）；第二轮 R 9/9，17.2 s，B0 23.8 s，过线（§7.4）
-- [/] ⑧ 包装：README 新叙事（人为什么快 → AI 缺什么 → Reflex 补什么）· 并排 demo 视频 · 技术 write-up — 提纲定稿 DESIGN_PREDICTIVE §8（K1–K5 都选 A）；原始数据已进 `benchmarks/`；B0 修好后和 R 打平（BENCH_WEB §7.6）；待：N2（主线怎么改）→ GIF → README → write-up
+- [/] ⑧ 包装：README 新叙事（人为什么快 → AI 缺什么 → Reflex 补什么）· 并排 demo 视频 · 技术 write-up — 提纲定稿 DESIGN_PREDICTIVE §8（K1–K5 都选 A）；原始数据已进 `benchmarks/`；B0 修好后和 R 打平（BENCH_WEB §7.6）；N2-A 以重放为主线；GIF、README、write-up 已写；待：Haichuan 审 → GitHub 简介
 - [ ] ⑨（有效果后）WebArena 子集正式数据
 
 ---
@@ -255,6 +255,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 决策 | 原因 | 文档 |
 |---|---|---|---|
+| 2026-12-06 | **N2-A：README 以「第二次不用想」为主线**，第一次照实写和截图 agent 打平；GIF 改两格 | Haichuan 选 A；v5 显示第一次没有更快 | DESIGN_PREDICTIVE §8 |
 | 2026-12-06 | **N1-A：修好 B0 后，B0 和 R 交替重跑 48 次** | Haichuan 选 A；差距变小，同一时段跑才公平 | BENCH_WEB §7.6 |
 | 2026-12-06 | **⑧ 包装 K1–K5 都选 A**：主线「第一次少想几次，第二次不用想」；Reflex = R，M 作对照公开；README 放 6 行 Python；L2 三格并排 GIF；一篇英文 write-up | Haichuan：「按照推荐」 | DESIGN_PREDICTIVE §8 |
 | 2026-12-06 | **⑧ 之前先重跑浏览器 benchmark（v4）**，六组思考设置都用 low | Haichuan 选 A；默认思考可能拖慢了 R，README 要用这些数字，赠送额度 2026-12-13 到期 | BENCH_WEB §7.5 |
@@ -311,6 +312,14 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 — 4.⑧ README、文章、GIF 写完，待审
+- **做了什么**：README 按 N2-A 重写；`docs/WRITEUP.md` 英文约 1400 词；`docs/demo_web.gif` 两格、真实速度、各取 3 次的中位数（第一次 14.3 s，第二次 2.5 s）。
+- **验证**：README 的浏览器示例实跑（Travel 5.1 s、2 次调用；换成 Poetry 重放 1.9 s、1 次）；`bench_web.py --arms S` 那条命令 5/5；浏览器和桌面 D1–D3 的数字用仓库里的原始数据重算过。B0 / R 的 benchmark 命令、桌面示例和 MCP 这次没有重跑。
+- **又发现**：browser-use 的耗时含每次起进程和导入库，20.7 s 去掉后是 18.3 s（BENCH_WEB §7.6）。
+- **花费**：$0.18（GIF $0.14，示例 $0.04）。
+- **待定**：Haichuan 审；GitHub 简介还没改。
+- **谁写的**：Claude。
 
 ### 2026-12-06 — 浏览器 v5：B0 和 R 打平
 - **做了什么**：B0 和 R 交替重跑 48 次（$1.83）。demo 录制改成只接收浏览器自己发出的画面，用重放组试过（2.7 s，22 帧，没有用模型）。

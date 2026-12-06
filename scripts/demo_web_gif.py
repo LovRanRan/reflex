@@ -1,10 +1,11 @@
-r"""README demo: the same browser task done three ways, side by side, in real time (DESIGN_PREDICTIVE §8 K4).
+r"""README demo: the same browser task the first and the second time, side by side, in real time
+(DESIGN_PREDICTIVE §8 K4, N2).
 
-  python scripts\demo_web_gif.py                             # -> docs/demo_web.gif (about $0.25)
+  python scripts\demo_web_gif.py                             # -> docs/demo_web.gif (about $0.13)
   python scripts\demo_web_gif.py --render runs\demo_web_x    # draw the GIF again, no model
 
-Screenshot agent (arm B0) | Reflex, first time (arm R) | Reflex, second time (arm S: replays the compiled skill).
-It runs the benchmark's own arms, headless, on the local test shop. Each way runs --runs times (default 3) and the
+First time (arm R: Claude plans) | second time (arm S: replays the compiled skill). --arms B0,R,S adds the screenshot
+agent. It runs the benchmark's own arms, headless, on the local test shop. Each way runs --runs times (default 3) and the
 GIF shows the run with the MEDIAN time, not the best one. The browser sends the pictures by itself whenever the page
 changes (CDP screencast), so recording adds no pauses between actions; the clock is the run's real time.
 """
@@ -24,9 +25,10 @@ ROOT = Path(__file__).resolve().parents[1]
 for p in (ROOT, ROOT / "benchmarks" / "web"):
     sys.path.insert(0, str(p))
 
-ARMS = [("B0", "Screenshot agent"), ("R", "Reflex, first time"), ("S", "Reflex, second time")]
-PANEL, GAP, HEAD, FOOT, TICK_S, HOLD_S = (400, 250), 12, 34, 34, 0.2, 4.0
+TITLES = {"B0": "Screenshot agent", "R": "First time: Claude plans", "S": "Second time: replay"}
+PANEL, GAP, HEAD, FOOT, TICK_S, HOLD_S = (480, 240), 12, 34, 34, 0.2, 4.0
 
+CROP = (0.75, 0.6)  # the part of the page L2 uses: left 75 %, top 60 % (the rest is empty)
 
 class Recorder:
     """Pictures the browser sends by itself, and model calls, in seconds since the start of the run."""
@@ -112,7 +114,7 @@ def median_run(d: Path, arm: str) -> tuple[Path, dict[str, Any]]:
     return runs[len(runs) // 2]
 
 
-def render(d: Path, gif: Path) -> None:
+def render(d: Path, gif: Path, arm_list: list[str]) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     def font(name: str, size: int) -> Any:
@@ -123,12 +125,14 @@ def render(d: Path, gif: Path) -> None:
 
     bold, plain = font("arialbd.ttf", 18), font("arial.ttf", 17)
     panels = []
-    for arm, title in ARMS:
+    for arm, title in ((a, TITLES[a]) for a in arm_list):
         path, info = median_run(d, arm)
-        pics = [Image.open(io.BytesIO((path / f"{i:03d}.jpg").read_bytes())).convert("RGB").resize(PANEL, Image.LANCZOS)
-                for i in range(len(info["shots"]))]
+        pics = []
+        for i in range(len(info["shots"])):
+            im = Image.open(io.BytesIO((path / f"{i:03d}.jpg").read_bytes())).convert("RGB")
+            pics.append(im.resize(PANEL, Image.LANCZOS, box=(0, 0, im.width * CROP[0], im.height * CROP[1])))
         panels.append((title, info, pics))
-    w, h = 3 * PANEL[0] + 4 * GAP, HEAD + PANEL[1] + FOOT + GAP
+    w, h = len(panels) * (PANEL[0] + GAP) + GAP, HEAD + PANEL[1] + FOOT + GAP
     end = max(i["seconds"] for _, i, _ in panels)
     frames = []
     for n in range(int(end / TICK_S) + 2):
@@ -150,7 +154,10 @@ def render(d: Path, gif: Path) -> None:
             dr.text((x, HEAD + PANEL[1] + 8), f"{min(t, info['seconds']):.1f} s", font=bold, fill=color)
             dr.text((x + 62, HEAD + PANEL[1] + 8), f"{state} · {calls} model call{'s' * (calls != 1)}", font=plain, fill=color)
         frames.append(img)
-    pal = frames[-1].quantize(96)
+    both = Image.new("RGB", (w, 2 * h))  # colours of a running and of a finished frame
+    both.paste(frames[len(frames) // 12], (0, 0))
+    both.paste(frames[-1], (0, h))
+    pal = both.quantize(128)
     q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
     q[0].save(gif, save_all=True, append_images=q[1:], loop=0, optimize=True,
               duration=[int(TICK_S * 1000)] * (len(q) - 1) + [int(HOLD_S * 1000)])
@@ -163,13 +170,14 @@ def render(d: Path, gif: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--task", default="L2", help="a local benchmark task")
+    ap.add_argument("--arms", default="R,S")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--skills", type=Path, default=ROOT / "benchmarks" / "web" / "skills",
                     help="directory with S/<task>.json (scripts/learn_skills_web.py)")
     ap.add_argument("--out", type=Path, default=ROOT / "docs" / "demo_web.gif")
     ap.add_argument("--render", type=Path, help="only draw the GIF from this recording")
     a = ap.parse_args()
-    d = a.render
+    d, arm_list = a.render, a.arms.split(",")
     if d is None:
         import anthropic
         import judges
@@ -180,10 +188,10 @@ def main() -> None:
         client, d = anthropic.Anthropic(), ROOT / "runs" / time.strftime("demo_web_%Y%m%d-%H%M%S")
         task = next(t for t in judges.load_tasks() if t["id"] == a.task and t["kind"] == "state")
         for run in range(a.runs):
-            for arm, _ in ARMS:
+            for arm in arm_list:
                 i = record(arm, task, a.skills, d / f"{arm}_{run}", client)
                 print(f"{arm} run {run}: ok={i['ok']} {i['seconds']} s, {len(i['calls'])} calls, {i['actions']} actions, {len(i['shots'])} pictures, ${i['cost_usd'] or 0:.3f} {i['detail'][:60]}")
-    render(d, a.out)
+    render(d, a.out, arm_list)
 
 
 if __name__ == "__main__":

@@ -82,7 +82,7 @@
 |---|---|
 | `drivers/base.py` | `Driver`：`snapshot` / `act` / `check` / `wait`（轮询，返回没满足的预期）/ `screenshot`；`DriverError` = 计划该知道的失败（交回模型），其他异常 = 崩溃 |
 | `drivers/desktop.py` | `DesktopDriver`：包装现有 `Replayer`（`act` / `_check` 原样调用），新增 UIA 元素 → 缩进文本快照 |
-| `drivers/browser.py` | 骨架：动作 / 预期 / 目标键名已定，实现留 4.③ |
+| `drivers/browser.py` | `BrowserDriver`（Playwright Chromium，4.③）+ `compress_aria` 快照压缩 |
 | `predict/plan.py` | 模型回复 → 校验 → 技能格式的步骤（`Segment`） |
 | `predict/planner.py` | 提示词 + 调模型（无状态，每次一条用户消息）|
 | `predict/executor.py` | `run_segment`（本地、0 调用）· `run_task`（主循环）|
@@ -100,3 +100,13 @@
 9. 轨迹同时存计划原样（`raw`，含 `{param}` / `{$var}`）和实际执行版（`step`），供 4.⑥ 编译技能。
 10. 结果单独记 `model_s`（等模型的时间），便于拆「调用次数 × 单次耗时 + 本地执行」。
 11. 桌面驱动动作：launch / click / set_value / type_text / key / read；预期用现有技能检查的子集。
+
+**浏览器驱动细则（4.③，Claude 定，待 Haichuan 审）**
+12. 快照 = `url` + `title` + `aria_snapshot`，压缩：去掉链接地址行；名字 / 文本超过 160 字截断并以 `…` 结尾（目标的 label 以 `…` 结尾时按前缀匹配）；同一角色连续超过 15 个兄弟节点（长列表）只留前 15 个 + `… N more listitem`。
+13. 目标必须正好匹配 1 个**可见**元素才动作；多个 → `DriverError`「N visible matches，加 within」→ 交回模型。预期（exists / gone / count）只数可见元素。
+14. `within` 两种写法：`{role, label}`（有名字的容器，如对话框、导航）或 `{role, text}`（容器里含这段文字，用于列表行 / 表格行——listitem 通常没有名字）。
+15. 伪角色 `text` + label = 含这段文字的元素（get_by_text，子串），主要给 `read` 读总价之类没有角色的文字。
+16. `set_value`：复选框 / 单选 / 开关按 "true"/"false" 勾选；select 按选项文字选（不行再按 value）；其余 fill。`key` 按在当前焦点上（fill / click 后焦点就在那个元素）。
+17. 点击打开新标签页（target=_blank）→ 驱动自动切到新页；当前页被关 → 切回剩下的最后一页。JS 弹框按 Playwright 默认自动关闭。
+18. 驱动接口加 `sleep()`：同步版 Playwright 只在自己的调用里处理浏览器事件，`time.sleep` 轮询会让 `page.url` 永远停在旧值（实测踩到）→ 浏览器驱动用 `page.wait_for_timeout`。
+19. 默认超时 5 s（动作与等待）；安装：`pip install -e .[browser]` + `python -m playwright install chromium`。

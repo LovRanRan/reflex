@@ -24,6 +24,7 @@ Repository = "https://github.com/LovRanRan/reflex"
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
 mcp = ["mcp>=1.10"]
+browser = ["playwright>=1.51"]  # then: python -m playwright install chromium
 
 [build-system]
 requires = ["setuptools>=68"]

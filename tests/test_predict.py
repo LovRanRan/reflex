@@ -368,11 +368,6 @@ def test_base_wait_returns_unmet():
     assert d.wait([{"url_contains": "/"}, {"url_contains": "/x"}], None, 0.02) == [{"url_contains": "/x"}]
 
 
-def test_browser_driver_is_a_skeleton():
-    with pytest.raises(NotImplementedError, match="4.③"):
-        BrowserDriver()
-
-
 def _el(i, role, label, parent=None, value=None, enabled=True):
     return NS(element_index=i, role=role, label=label, parent_index=parent, value=value, enabled=enabled)
 

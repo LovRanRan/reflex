@@ -1,0 +1,176 @@
+"""BrowserDriver against a local mini shop (tests/web/shop) in headless Chromium - no desktop windows touched.
+Skipped when Playwright / its Chromium are not installed. compress_aria tests need no browser."""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import json
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from reflex_replay.drivers.base import DriverError  # noqa: E402
+from reflex_replay.drivers.browser import compress_aria  # noqa: E402
+from reflex_replay.predict.executor import run_segment, run_task  # noqa: E402
+from reflex_replay.predict.plan import validate  # noqa: E402
+from test_predict import ScriptedPlanner  # noqa: E402
+
+SITE = ROOT / "tests" / "web" / "shop"
+
+
+# ---------------- compress_aria (pure) ----------------
+def test_compress_drops_urls_cuts_texts_and_long_runs():
+    tree = "\n".join([
+        '- navigation "Main":', '  - link "Home":', '    - /url: index.html',
+        "- list:", *[f'  - listitem:\n    - link "Cable {i}"' for i in range(1, 21)],
+        "- paragraph: " + "x" * 300,
+        '- textbox "Search"', '  - /placeholder: "type here"',
+    ])
+    out = compress_aria(tree, max_items=5, max_text=40).splitlines()
+    assert '- link "Home":' in [x.strip() for x in out] and not any("/url" in x for x in out)
+    assert sum("listitem" in x and "more" not in x for x in out) == 5 and "  - … 15 more listitem" in out
+    para = next(x for x in out if x.startswith("- paragraph"))
+    assert para.endswith("…") and len(para) < 60
+    assert '  - /placeholder: "type here"' in out
+
+
+def test_compress_cuts_long_names_with_marker():
+    out = compress_aria('- link "' + "A very long product title " * 10 + '"', max_text=30)
+    assert out.startswith('- link "A very long product title A v…"') and out.endswith('…"')
+
+
+# ---------------- live browser ----------------
+@pytest.fixture(scope="module")
+def site():
+    handler = functools.partial(_Quiet, directory=str(SITE))
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def drv(site):
+    pytest.importorskip("playwright.sync_api")
+    from reflex_replay.drivers.browser import BrowserDriver
+
+    try:
+        d = BrowserDriver(url=site + "/index.html")
+    except Exception as e:  # noqa: BLE001
+        if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
+            pytest.skip("Chromium not downloaded (python -m playwright install chromium)")
+        raise
+    yield d
+    d.close()
+
+
+def seg(*steps, done=False):
+    from reflex_replay.drivers.browser import BrowserDriver
+
+    return validate({"steps": list(steps), "done": done}, BrowserDriver).steps
+
+
+SEARCH = {"role": "textbox", "label": "Search"}
+
+
+def test_snapshot_is_compact_text(drv):
+    snap = drv.snapshot()
+    assert snap.splitlines()[:2] == [f"url: {drv.page.url}", "title: Mini Shop"]
+    assert 'textbox "Search"' in snap and 'button "Search"' in snap and "/url" not in snap
+    drv.act({"action": "goto", "value": drv.page.url.replace("index.html", "results.html?q=")})
+    drv.wait([{"exists": {"role": "button", "label": "Add to cart"}}], None, 3)
+    snap = drv.snapshot()
+    assert "… 15 more listitem" in snap and "30 results" in snap
+
+
+def test_segment_across_pages_with_within_read_and_var(drv):
+    r = run_segment(drv, seg(
+        {"action": "set_value", "target": SEARCH, "value": "{item}"},
+        {"action": "key", "value": "Enter", "expect": [{"url_contains": "q=mouse"}]},
+        {"action": "set_value", "target": {"role": "combobox", "label": "Sort by"}, "value": "Price: low to high"},
+        {"action": "click", "target": {"role": "button", "label": "Add to cart",
+                                       "within": {"role": "listitem", "text": "Cheap Mouse"}},
+         "expect": [{"text_visible": "Cheap Mouse added"}, {"exists": {"role": "link", "label": "Cart (1)"}}]},
+        {"action": "click", "target": {"role": "link", "label": "Cart (1)"},
+         "expect": [{"url_contains": "cart.html"}, {"text_visible": "Total: $9.99"}]},
+        {"action": "read", "target": {"role": "text", "label": "Total:"}, "var": "total"},
+        {"action": "set_value", "target": {"role": "textbox", "label": "Coupon"}, "value": "{$total}"},
+    ), {"item": "mouse"})
+    assert r.ok, r.failure
+    assert r.values["$total"] == "Total: $9.99"
+    assert drv.page.get_by_role("textbox", name="Coupon").input_value() == "Total: $9.99"
+    # the select's default expectation compares the chosen option's text
+    assert r.executed[2]["step"]["post"] == [{"value_equals": ["@target", "Price: low to high"]}]
+
+
+def test_ambiguous_target_asks_for_within(drv):
+    drv.act({"action": "goto", "value": drv.page.url.replace("index.html", "results.html?q=mouse")})
+    r = run_segment(drv, seg({"action": "click", "target": {"role": "button", "label": "Add to cart"},
+                              "expect": [{"text_visible": "added"}]}), {})
+    assert r.failure.phase == "act" and "2 visible matches" in r.failure.detail and "within" in r.failure.detail
+    with pytest.raises(DriverError, match="no visible"):
+        drv.act({"action": "click", "target": {"role": "button", "label": "Buy now"}})
+
+
+def test_wrong_expectation_is_a_post_mismatch(drv):
+    r = run_segment(drv, seg({"action": "set_value", "target": SEARCH, "value": "mouse"},
+                             {"action": "click", "target": {"role": "button", "label": "Search"},
+                              "expect": [{"url_contains": "/search?"}], "timeout_s": 0.3}), {})
+    f = r.failure
+    assert f.phase == "post" and f.pending == [{"url_contains": "/search?"}] and "results.html" in drv.page.url
+
+
+def test_checkbox_new_tab_and_irreversible_order(drv, site):
+    drv.page.evaluate("localStorage.setItem('cart', JSON.stringify(['Fancy Mouse']))")
+    drv.act({"action": "goto", "value": site + "/cart.html"})
+    r = run_segment(drv, seg(
+        {"action": "set_value", "target": {"role": "checkbox", "label": "Gift wrap"}, "value": "true",
+         "expect": [{"exists": "@target"}]},
+        {"action": "click", "target": {"role": "link", "label": "Help"},
+         "expect": [{"title_contains": "Help"}, {"text_visible": "SAVE10"}]},
+    ), {})
+    assert r.ok, r.failure
+    help_page = drv.page
+    assert help_page.url.endswith("help.html")
+    help_page.close()  # back to the cart tab
+    steps = seg({"action": "set_value", "target": {"role": "textbox", "label": "Coupon"}, "value": "SAVE10"},
+                {"action": "click", "target": {"role": "button", "label": "Apply"},
+                 "expect": [{"text_visible": "Total: $44.10"}]},
+                {"action": "click", "target": {"role": "button", "label": "Place order"},
+                 "expect": [{"title_contains": "Order placed"}], "side_effect": "irreversible"})
+    r = run_segment(drv, steps, {})
+    assert r.failure.phase == "confirm" and "cart.html" in drv.page.url
+    r = run_segment(drv, steps, {}, confirm=lambda s: True)
+    assert r.ok, r.failure
+    order = json.loads(drv.page.evaluate("localStorage.getItem('order')"))
+    assert order == {"items": ["Fancy Mouse"], "gift": True, "total": pytest.approx(44.1)}
+
+
+def test_run_task_two_segments_with_a_replan(drv):
+    p = ScriptedPlanner([
+        {"steps": [{"action": "set_value", "target": SEARCH, "value": "keyboard"},
+                   {"action": "key", "value": "Enter", "expect": [{"url_contains": "q=keyboard"}]}],
+         "then": "add the cheapest keyboard"},
+        # guessed wrong: no within -> two "Add to cart" buttons -> replan
+        {"steps": [{"action": "click", "target": {"role": "button", "label": "Add to cart"},
+                    "expect": [{"text_visible": "added"}]}], "done": True},
+        {"steps": [{"action": "click", "target": {"role": "button", "label": "Add to cart",
+                                                  "within": {"role": "listitem", "text": "Basic Keyboard"}},
+                    "expect": [{"text_visible": "Basic Keyboard added"}]}], "done": True},
+    ])
+    r = run_task(drv, "add the cheapest keyboard to the cart", p)
+    assert r.ok and r.model_calls == 3 and r.escalations == 1
+    assert "2 visible matches" in p.seen[2]["failure"] and "Basic Keyboard" in p.seen[2]["snapshot"]
+    assert json.loads(drv.page.evaluate("localStorage.getItem('cart')")) == ["Basic Keyboard"]

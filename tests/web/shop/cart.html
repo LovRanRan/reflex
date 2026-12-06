@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cart - Mini Shop</title><script src="shop.js"></script></head>
+<body><nav aria-label="Main"><a href="index.html">Home</a> <a id="cartlink" href="cart.html">Cart (0)</a>
+<a href="help.html" target="_blank">Help</a></nav>
+<main><h1>Your cart</h1><ul id="list"></ul><p id="total"></p>
+<label><input type="checkbox" id="gift"> Gift wrap</label>
+<label>Coupon <input id="coupon"></label> <button id="apply">Apply</button>
+<button id="order">Place order</button></main>
+<script>
+const items = cart();
+const total = () => items.reduce((s, n) => s + PRODUCTS.find(p => p[0] === n)[1], 0);
+document.getElementById("list").innerHTML = items.map(n => `<li>${n}</li>`).join("");
+let off = 0;
+const show = () => document.getElementById("total").textContent = "Total: " + money(total() * (1 - off));
+document.getElementById("apply").onclick = () => { if (document.getElementById("coupon").value === "SAVE10") off = 0.1; show(); };
+document.getElementById("order").onclick = () => { localStorage.setItem("order", JSON.stringify(
+  {items, gift: document.getElementById("gift").checked, total: total() * (1 - off)})); save([]);
+  location.href = "done.html"; };
+show(); cartLink();
+</script></body></html>

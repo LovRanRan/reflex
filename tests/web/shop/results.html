@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Results - Mini Shop</title><script src="shop.js"></script></head>
+<body><nav aria-label="Main"><a href="index.html">Home</a> <a id="cartlink" href="cart.html">Cart (0)</a></nav>
+<main><h1>Results</h1>
+<label>Sort by <select id="sort"><option>Relevance</option><option>Price: low to high</option></select></label>
+<p id="status" role="status"></p><ul id="list"></ul></main>
+<script>
+const q = (new URLSearchParams(location.search).get("q") || "").toLowerCase();
+function render() {
+  let items = PRODUCTS.filter(([n]) => n.toLowerCase().includes(q));
+  if (document.getElementById("sort").value.startsWith("Price")) items = [...items].sort((a, b) => a[1] - b[1]);
+  const ul = document.getElementById("list");
+  ul.innerHTML = "";
+  for (const [n, p] of items) {
+    const li = document.createElement("li");
+    li.innerHTML = `<a href="item.html?name=${encodeURIComponent(n)}">${n}</a> <span>${money(p)}</span> <button>Add to cart</button>`;
+    li.querySelector("button").onclick = () => { save([...cart(), n]); cartLink();
+      document.getElementById("status").textContent = `${n} added`; };
+    ul.appendChild(li);
+  }
+  document.querySelector("h1").textContent = `${items.length} results`;
+}
+document.getElementById("sort").onchange = render;
+setTimeout(() => { render(); cartLink(); }, 300);  // results arrive late, like a real search
+</script></body></html>

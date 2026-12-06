@@ -56,7 +56,11 @@ class Driver(ABC):
             pending = [p for p in preds if not self.check(p, target)]
             if not pending or time.perf_counter() - t0 >= timeout_s:
                 return pending
-            time.sleep(self.POLL_S)
+            self.sleep(self.POLL_S)
+
+    def sleep(self, seconds: float) -> None:
+        """Pause between polls; a driver whose state arrives as events overrides it (Playwright)."""
+        time.sleep(seconds)
 
     def close(self) -> None:
         pass

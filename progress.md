@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-06 · 4.② 共享核心 + 驱动接口（drivers/ + predict/，离线 134/134） |
-| **Next Action** | Haichuan 审 DESIGN_PREDICTIVE §5 实现细则 → 4.③ Playwright 驱动（需同意安装 playwright + Chromium 约 150 MB）。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · 4.③ Playwright 浏览器驱动 + 本地小商店测试站（离线 141/141，含 8 个无头浏览器测试） |
+| **Next Action** | Haichuan 审 DESIGN_PREDICTIVE §5 细则（1–19）→ 4.④ Claude 出浏览器 benchmark 任务清单 + 通过线，Haichuan 拍板；真模型冒烟需要本 shell 能拿到 API key。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -131,7 +131,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ### 4. 预测执行 — 主攻 browser use，桌面作泛化证明（2026-12-04 开始，约 2–3 周）
 - [x] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`（v1 定稿，P1–P10 全部按推荐）✅ 2026-12-06：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
 - [x] ② 抽出共享核心（规划 / 校验 / 升级）+ 驱动接口；现有 UIA 重放作为桌面驱动 — 方案 A（不改 replay.py）；编译技能并入 ⑥（轨迹已存 raw / step）；桌面驱动只做了离线测试 ✅ 2026-12-06
-- [ ] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）
+- [x] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）— `BrowserDriver` + `compress_aria`；本地小商店 `tests/web/shop`，无头 8 测试（跨页 + within + read 变量 + 新标签页 + 不可逆确认 + run_task 重规划）；真模型未跑 ✅ 2026-12-06
 - [ ] ④ 浏览器 benchmark：6–10 个没学过的任务（本地网页 + 稳定公开网站，单站 / 跨页带新变量），终态可自动判定；开放式任务只做 demo
 - [ ] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率
 - [ ] ⑥ 闭环：成功计划自动编译成技能，第二次直接重放
@@ -283,6 +283,14 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 (04:30) — 4.③ Playwright 浏览器驱动
+- **做了什么**：Haichuan 同意后装 playwright 1.65.3 + Chromium（`.[browser]` 可选依赖）。`drivers/browser.py`：`BrowserDriver`（get_by_role 语义定位、只认可见元素、多个匹配要求 `within`、`within` 支持 `{role, text}` 定位列表行、伪角色 `text`、select / 复选框 set_value、新标签页自动跟随、7 个本地预期）+ `compress_aria`（去链接地址、长文本截断带 `…`、长列表留 15 个）。本地测试站 `tests/web/shop`（搜索 → 结果延迟 300 ms 出现 → 购物车 → 下单，localStorage 存状态）。细则 12–19 写进 DESIGN_PREDICTIVE §5，待 Haichuan 审。
+- **踩坑**：① `time.sleep` 轮询时同步版 Playwright 不处理事件，`page.url` 一直是旧值 → 驱动接口加 `sleep()`，浏览器用 `page.wait_for_timeout`；② `context.on("page", list.append)` 报错（Playwright 要给回调挂属性）→ 改成 lambda；测试的「没装 Chromium 就跳过」原先吞掉了所有异常、把这个错误藏成了 skip → 只在缺浏览器时跳过。
+- **验证**：`tests/test_browser.py` 8 个（无头，不碰桌面窗口，约 7 s）；离线 141/141。
+- **没做**：真模型规划没跑（本 shell 没有 `ANTHROPIC_API_KEY`）；本地站还没有商品详情页。
+- **下一步**：Haichuan 审 §5；4.④ benchmark 任务清单 + 通过线（Claude 出方案）。
+- **谁写的**：Claude。
 
 ### 2026-12-06 (03:40) — 4.② 共享核心 + 驱动接口
 - **做了什么**：按方案 A 新增 `reflex_replay/drivers/`（`base.py` 接口 + `DriverError`；`desktop.py` 包装现有 Replayer，新增 UIA → 缩进文本快照；`browser.py` 骨架，动作 / 预期键名已定）和 `reflex_replay/predict/`（`plan.py` 回复校验 → 技能格式步骤；`planner.py` 提示词 + 调模型，无效回复纠正一次；`executor.py` `run_segment` / `run_task`；`escalate.py` 多等一次 → 整段重规划，连续 2 次失败附截图）。实现细则 11 条写进 DESIGN_PREDICTIVE §5，待 Haichuan 审。

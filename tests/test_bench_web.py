@@ -175,6 +175,28 @@ def test_L4_ship_oldest_pending(srv, drv, k):
     assert judged(srv, "L4", k)[0]
 
 
+@pytest.mark.parametrize("settle", [True, False])
+def test_snapshot_waits_for_the_page_to_settle(srv, drv, settle):
+    """The list endpoints answer late (server.SLOW_S). With settling, a snapshot right after loading or acting
+    shows the rendered result; without it, 'Loading…' and the table from before the change (full run v1:
+    the model saw both, and L4 shipped a third order off the stale table)."""
+    if not settle:
+        drv._settle = lambda *a, **kw: None
+    start(srv, drv, "L3", 0)
+    snap = drv.snapshot()
+    assert ("Re: Project sync" in snap and "Loading" not in snap) == settle
+    start(srv, drv, "L4", 0)
+    for s in [{"action": "set_value", "target": C("Status"), "value": "Pending"},
+              {"action": "set_value", "target": C("Sort"), "value": "Oldest first"},
+              {"action": "click", "target": B("Mark shipped", within={"role": "row", "text": "#1031"})},
+              {"action": "click", "target": B("Confirm")}]:
+        if not settle:
+            drv.page.get_by_role("button", name="Mark shipped").first.wait_for()
+        drv.act(s)
+    snap = drv.snapshot()
+    assert 'row "#1003' in snap and ('row "#1031' not in snap) == settle
+
+
 @pytest.mark.parametrize("k", [0, 1])
 def test_L5_booking_with_phone_format_surprise(srv, drv, k):
     from reflex_replay.drivers.browser import BrowserDriver
@@ -210,4 +232,32 @@ def test_answer_judges():
     assert not judges.judge(p2, 1, None, "The Road to Little Dribbling (£23.21)")[0]
     assert judges.judge(p3, 0, None, "Active: buy milk, pay rent")[0]
     assert not judges.judge(p3, 0, None, "buy milk, call mom, pay rent")[0]
+    assert not judges.judge(p3, 0, None, 'The Active view shows "buy milk", "call mom" and "pay rent".')[0]
+    assert not judges.judge(p3, 0, None, '"call mom" is completed. Active shows buy milk')[0]  # c missing
     assert judges.task_text(p2, 1).endswith("cheapest book in the Poetry category and report its title and price.")
+    for ans in P3_V1_ANSWERS:  # correct answers the first judge failed (full runs v1, v2)
+        assert judges.judge(p3, 0, None, ans)[0], ans
+
+
+P3_V1_ANSWERS = [
+    'In the Active view, the app shows two todos: "buy milk" and "pay rent".\n\nI added "buy milk", "call mom" and '
+    '"pay rent" and marked "call mom" as completed. The Active view then listed only the two uncompleted todos, which '
+    'I read from the page after the switch. "call mom" is hidden there because it is completed.',
+    'DONE: I added "buy milk", "call mom" and "pay rent", then marked "call mom" as completed. The Active view shows '
+    'two todos: "buy milk" and "pay rent". The counter reads "2 items left".',
+    'The Active view shows 2 todos: "buy milk" and "pay rent". "call mom" is completed and hidden from this view.',
+    'In the Active view, the app shows two todos: "buy milk" and "pay rent".\n\nI added all three todos and marked '
+    '"call mom" as completed. Then I switched to the Active view. The page URL changed to `#/active`, and the list '
+    'contained only those two items, neither marked completed. "call mom" is hidden in this view because it\'s '
+    "completed.\n\nI read the list from the page itself and didn't take a screenshot.",
+    'DONE: I added all three todos and marked "call mom" as completed. The Active view shows two todos: "buy milk" '
+    'and "pay rent". "call mom" is hidden because it\'s completed.',
+    'The Active view shows two todos: "buy milk" and "pay rent" (2 items left). "call mom" is completed and hidden.',
+    'The Active view shows 2 todos: "buy milk" and "pay rent". "call mom" is completed, so it is hidden here.',
+    'In the Active view, the app shows two todos:\n- buy milk\n- pay rent\n\nI added all three todos and marked '
+    '"call mom" as completed. After switching to Active, the page URL ended in `#/active`, and "call mom" was no '
+    "longer listed. I read the list from the page, so I didn't take a screenshot.",
+    'In the Active view, the app shows two todos: "buy milk" and "pay rent".\n\nI added all three todos and ticked '
+    '"call mom" as completed. Then I clicked the Active filter. The page address changed to `#/active`, and the list '
+    'contained only those two items. "call mom" was not shown.',  # v2, B2
+]

@@ -14,6 +14,7 @@ Clicks that open a new tab move the driver to that tab. JS dialogs are dismissed
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, ClassVar
 
 from .base import Driver, DriverError
@@ -23,6 +24,18 @@ MAX_TEXT = 160       # characters of a text / name kept in the snapshot
 ACT_TIMEOUT_MS = 5000
 _TOGGLES = {"checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"}
 _TRUE = {"true", "on", "yes", "checked", "1"}
+
+# Settling: after an action and before a snapshot, wait until the page's own requests are done and its content
+# has stopped changing. domcontentloaded alone let the model see a list still "Loading…" and a table from before
+# the last change (full run v1, 2026-12-06: L4 shipped a third order off a stale table).
+SETTLE_CAP_S = 3.0        # give up waiting (a page that never goes quiet: polling, tickers)
+SETTLE_QUIET_MS = 150     # content unchanged this long = settled
+STUCK_REQUEST_S = 10.0    # a request open longer than this (long poll, stream) no longer counts
+_SETTLE_TYPES = {"fetch", "xhr", "document"}
+# last time the page's text or elements changed (attribute changes = animations, ignored)
+_MUTATION_JS = """window.__rxMut = performance.now();
+new MutationObserver(() => { window.__rxMut = performance.now(); })
+  .observe(document, {subtree: true, childList: true, characterData: true});"""
 
 
 # ---------------- snapshot compression (pure, unit-tested) ----------------
@@ -136,6 +149,13 @@ class BrowserDriver(Driver):
             self._browser = self._pw.chromium.launch(headless=headless, slow_mo=slow_mo_ms)
             self.context = self._browser.new_context(viewport={"width": viewport[0], "height": viewport[1]})
             self.context.set_default_timeout(ACT_TIMEOUT_MS)
+            self.context.add_init_script(_MUTATION_JS)
+            self._inflight: dict[Any, float] = {}
+            # plain functions, not bound methods: Playwright tags its handlers
+            self.context.on("request", lambda r: self._inflight.__setitem__(r, time.monotonic())
+                            if r.resource_type in _SETTLE_TYPES else None)
+            self.context.on("requestfinished", lambda r: self._inflight.pop(r, None))
+            self.context.on("requestfailed", lambda r: self._inflight.pop(r, None))
             self.page = self.context.new_page()
             self._new_pages: list[Any] = []
             self.context.on("page", lambda pg: self._new_pages.append(pg))  # a plain function: Playwright tags it
@@ -194,10 +214,33 @@ class BrowserDriver(Driver):
         elif self.page.is_closed() and self.context.pages:
             self.page = self.context.pages[-1]
 
+    def _settle(self, cap_s: float = SETTLE_CAP_S, quiet_ms: float = SETTLE_QUIET_MS) -> None:
+        """Wait (at most cap_s) until no fetch / XHR / document request is open and the page's content has not
+        changed for quiet_ms. page.wait_for_timeout, not time.sleep: sync Playwright only takes in browser
+        events (request finished, navigation) inside its own calls."""
+        from playwright.sync_api import Error as PwError
+
+        end = time.monotonic() + cap_s
+        while True:
+            self._sync_page()
+            now = time.monotonic()
+            for r in [r for r, t in self._inflight.items() if now - t >= STUCK_REQUEST_S]:
+                self._inflight.pop(r, None)
+            if not self._inflight:
+                try:
+                    if self.page.evaluate("() => performance.now() - (window.__rxMut ?? 0)") >= quiet_ms:
+                        return
+                except PwError:  # navigating right now
+                    pass
+            if now >= end:
+                return
+            self.page.wait_for_timeout(50)
+
     def snapshot(self) -> str:
         from playwright.sync_api import Error as PwError
 
         self._sync_page()
+        self._settle()
         for attempt in (0, 1):
             try:
                 self.page.wait_for_load_state("domcontentloaded")
@@ -210,6 +253,12 @@ class BrowserDriver(Driver):
         raise AssertionError("unreachable")
 
     def act(self, step: dict[str, Any]) -> str | None:
+        out = self._act(step)
+        if step["action"] != "read":
+            self._settle()
+        return out
+
+    def _act(self, step: dict[str, Any]) -> str | None:
         from playwright.sync_api import Error as PwError
 
         a = step["action"]

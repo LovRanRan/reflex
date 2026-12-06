@@ -114,6 +114,9 @@ def main() -> None:
     ap.add_argument("--max-total-usd", type=float)
     ap.add_argument("--headed", action="store_true")
     a = ap.parse_args()
+    # Piped output (| grep) is encoded with the Windows code page (gbk here), and agent.py prints model text: a '£'
+    # in it ended B0 P2 r0 of full run v2 with UnicodeEncodeError. UTF-8 for the runner's own output.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     all_tasks = judges.load_tasks()
     sel = {"all": all_tasks, "local": [t for t in all_tasks if t["kind"] == "state"],

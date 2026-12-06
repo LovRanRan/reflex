@@ -204,3 +204,21 @@ def test_planner_no_expect_prompts_and_done_rule():
                    max_steps=1, expectations=False)
     assert len(seg.steps) == 1 and seg.steps[0]["post"] == [] and not seg.done
     assert seg.steps[0]["pre"] == [{"exists": "@target"}]
+
+
+def test_rejudge_answer_runs(tmp_path):
+    import rejudge_web
+
+    ans = 'The Active view shows "buy milk" and "pay rent". "call mom" is completed and hidden.'
+    rows = [{"arm": "R", "task": "P3", "run": 0, "k": 0, "status": "done", "ok": False, "detail": "old", "answer": ans},
+            {"arm": "B1", "task": "P3", "run": 0, "k": 0, "status": "done", "ok": True, "detail": "d",
+             "answer": "Active: buy milk, pay rent"},
+            {"arm": "R", "task": "L4", "run": 0, "k": 0, "status": "done", "ok": False, "detail": "shipped 3"}]
+    (tmp_path / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    changed = rejudge_web.rejudge(tmp_path)
+    assert [(r["arm"], r["ok"], r["ok_v0"], r["detail_v0"]) for r in changed] == [("R", True, False, "old")]
+    new = report_web.load(tmp_path)
+    assert [r["ok"] for r in new] == [True, True, False] and "ok_v0" not in new[1]
+    assert len(report_web.load(tmp_path)) == 3 and (tmp_path / "results_v0.jsonl").exists()
+    assert rejudge_web.rejudge(tmp_path) == []  # idempotent; results_v0 keeps the first version
+    assert json.loads((tmp_path / "results_v0.jsonl").read_text().splitlines()[0])["ok"] is False

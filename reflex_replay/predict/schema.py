@@ -5,8 +5,11 @@ in the 2026-12-06 smoke run Sonnet 5.5 often wrote '<invoke ...>' markup before 
 instead of it. The reply format itself is unchanged (planner.SYSTEM / plan.py); validate() still checks what
 a schema cannot say (step count, which actions need a value, variables, pairs of exactly two).
 
-Off by default (Planner(structured=False)) until the benchmark decides it: in the same smoke run the arm without
-expectations looped on L1 once replies could hold nothing but JSON (no room for a sentence of reasoning first).
+On by default (Planner(structured=True), decided after full run v1, 2026-12-06): without it 41-56% of Sonnet 5.5
+replies carried such markup and 1 in 10 of R's held no JSON at all, a call lost each time. The first property is
+an optional "note" (one sentence on what the model sees and why these steps): in smoke run 2 the arm without
+expectations looped on L1 once replies could hold nothing but JSON, with no room for a sentence of reasoning first.
+The note is logged (planner.json) and not passed on.
 
 Built from the driver's ACTIONS / PREDICATES / TARGET_KEYS. Argument shapes of the predicates are listed
 here by name; a predicate not listed takes a string.
@@ -62,7 +65,8 @@ def segment_schema(driver: Any, expectations: bool = True) -> dict[str, Any]:
     step.update({k: STR for k in keys if _key_schema(k) is STR})  # step-level keys (desktop: window_app)
     # "expect" required with expectations (read writes []): left optional, the model dropped it on a radio click
     # and repeated the same reply after the correction (smoke 2026-12-06), though the prompt says every step has one
-    top: dict[str, Any] = {"steps": {"type": "array",
+    top: dict[str, Any] = {"note": STR,  # first: the reply's reasoning room, generated before the steps
+                           "steps": {"type": "array",
                                      "items": _obj(step, ["action", "expect"] if expectations else ["action"])},
                            "done": {"type": "boolean"}}
     if expectations:

@@ -362,12 +362,16 @@ def test_segment_schema_sent_and_matches_real_plans():
     from reflex_replay.predict.schema import segment_schema
 
     c = FakeClient([PLAN_OK])
-    _plan(Planner(client=c, structured=True))
+    _plan(Planner(client=c))  # on by default
     fmt = c.requests[0]["output_config"]["format"]
     assert fmt["type"] == "json_schema" and fmt["schema"] == segment_schema(FakeShop)
+    assert list(fmt["schema"]["properties"])[0] == "note" and "note" not in fmt["schema"]["required"]
+    assert '{"note": "one short sentence' in c.requests[0]["system"]
     c = FakeClient([PLAN_OK])
-    _plan(Planner(client=c))  # off by default
+    _plan(Planner(client=c, structured=False))
     assert "output_config" not in c.requests[0]
+    noted = json.loads(PLAN_OK) | {"note": "the cart is empty, so add the item first"}
+    assert _plan(Planner(client=FakeClient([json.dumps(noted)]))).done  # validate ignores the note
 
     def objects(node):
         if isinstance(node, dict):
@@ -388,7 +392,7 @@ def test_segment_schema_sent_and_matches_real_plans():
          "side_effect": "irreversible", "timeout_s": 8},
         {"action": "read", "target": {"role": "text", "label": "Total"}, "var": "total", "expect": []},
         {"action": "goto", "value": "http://x/{$total}", "expect": [{"url_contains": "x"}, {"gone": "@target"}]}],
-        "done": True, "then": "", "answer": "42"}
+        "done": True, "then": "", "answer": "42", "note": "the total is on screen"}
     desktop_plan = {"steps": [
         {"action": "key", "value": "ctrl+s", "window_app": "Notepad.exe",
          "expect": [{"window_gone": {"title": "a.txt - Notepad", "app": "Notepad.exe"}},

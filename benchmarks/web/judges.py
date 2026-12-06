@@ -102,10 +102,17 @@ def answer_all(task, k, state, answer):
     return (not miss, f"answer {answer!r}" + (f" lacks {miss}" if miss else ""))
 
 
+NOT_SHOWN = re.compile(r"complet|hidden|no longer|marked|not (shown|listed|visible|displayed)")
+
+
 def answer_todos(task, k, state, answer):
+    """a and c named; b not named as shown. A sentence that says b is completed / hidden / no longer listed does
+    not count as naming it (full run v1, 2026-12-06: 9 correct answers failed on '"call mom" is hidden';
+    full run v2: 1 more on '"call mom" was not shown')."""
     p = task["params"][k]
     a = _norm(answer)
-    ok = _norm(p["a"]) in a and _norm(p["c"]) in a and _norm(p["b"]) not in a
+    shown = " ".join(s for s in re.split(r"[.!;\n]", a) if not NOT_SHOWN.search(s))
+    ok = _norm(p["a"]) in a and _norm(p["c"]) in a and _norm(p["b"]) not in shown
     return ok, f"answer {answer!r}"
 
 

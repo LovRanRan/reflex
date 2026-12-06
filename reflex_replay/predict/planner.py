@@ -42,7 +42,7 @@ Rules:
 - Optional "timeout_s" (default {timeout:g}) for a step whose result is known to be slow.
 
 Reply with one JSON object only:
-{{"steps": [{{"action": ..., "target": ..., "value": ..., "expect": [...]}}], "done": false, "then": "what comes after this segment"}}
+{{"note": "one short sentence: what you see and why these steps", "steps": [{{"action": ..., "target": ..., "value": ..., "expect": [...]}}], "done": false, "then": "what comes after this segment"}}
 "done": true = the task is complete once these steps pass ("steps": [] if it is already complete).
 If the task asks you to report something, add "answer": "..." to the reply that has "done": true."""
 
@@ -63,7 +63,7 @@ Rules:
 - Mark steps that submit, pay, delete or send something with "side_effect": "irreversible".
 
 Reply with one JSON object only:
-{{"steps": [{{"action": ..., "target": ..., "value": ...}}], "done": false}}
+{{"note": "one short sentence: what you see and why these steps", "steps": [{{"action": ..., "target": ..., "value": ...}}], "done": false}}
 When the current UI shows the task is complete, reply {{"steps": [], "done": true}}.
 If the task asks you to report something, add "answer": "..." to that reply."""
 
@@ -100,9 +100,9 @@ def user_prompt(task: str, snapshot: str, history: list[str], params: dict[str, 
 
 class Planner:
     def __init__(self, client: Any = None, model: str = DEFAULT_MODEL, max_tokens: int = 2000,
-                 max_steps: int = MAX_STEPS, expectations: bool = True, structured: bool = False) -> None:
+                 max_steps: int = MAX_STEPS, expectations: bool = True, structured: bool = True) -> None:
         """structured: send the segment's JSON schema as output_config.format (schema.py), so every reply
-        parses. Off by default until BENCH_WEB decides it (see schema.py)."""
+        parses (on by default since full run v1, BENCH_WEB §7.2; see schema.py)."""
         if client is None:
             import anthropic
 

@@ -4,7 +4,10 @@
   run_task:    snapshot -> planner -> run_segment -> next segment / replan on failure -> ... -> done
 
 The trace keeps every executed step twice: as planned ("raw", with {param} / {$var}) and as run ("step"),
-so a successful task can be compiled into a skill (P10, Roadmap 4.⑥).
+so a successful task can be compiled into a skill (P10, Roadmap 4.⑥, predict/skill.py). It also keeps a step
+whose action ran but whose expected state did not appear ("post_unmet": the unmet expectations), since the
+page did change; each record has "seg", the index of its segment, and each segment keeps the snapshot it was
+planned on (DESIGN_PREDICTIVE §6 S1).
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ class SegmentResult:
     executed: list[dict[str, Any]] = field(default_factory=list)
     failure: Failure | None = None
     values: dict[str, str] = field(default_factory=dict)  # params + {$var} read so far
+    acted: dict[str, Any] | None = None  # the failed step's record when its action ran (post failed)
 
 
 def _wait(driver: Driver, preds: list[dict[str, Any]], target: Any, timeout_s: float,
@@ -54,9 +58,10 @@ def run_segment(driver: Driver, steps: list[dict[str, Any]], values: dict[str, s
     vals = dict(values)
     executed: list[dict[str, Any]] = []
 
-    def fail(i: int, s: dict[str, Any], phase: str, detail: str,
-             pending: list[dict[str, Any]] | None = None) -> SegmentResult:
-        return SegmentResult(False, executed, Failure(i, s, phase, detail, pending or [], steps[i + 1:]), vals)
+    def fail(i: int, s: dict[str, Any], phase: str, detail: str, pending: list[dict[str, Any]] | None = None,
+             acted: dict[str, Any] | None = None, waited: float = 0.0) -> SegmentResult:
+        return SegmentResult(False, executed, Failure(i, s, phase, detail, pending or [], steps[i + 1:], waited),
+                             vals, acted)
 
     for i, raw in enumerate(steps):
         s = substitute(raw, vals)
@@ -67,7 +72,7 @@ def run_segment(driver: Driver, steps: list[dict[str, Any]], values: dict[str, s
         try:
             pending = _wait(driver, s.get("pre", []), tgt, to, rec, "pre")
             if pending:
-                return fail(i, s, "pre", "", pending)
+                return fail(i, s, "pre", "", pending, waited=rec.get("pre_s", 0.0))
             if s.get("side_effect") == "irreversible" and not (confirm and confirm(s)):
                 return fail(i, s, "confirm", "irreversible step not confirmed")
             phase = "act"
@@ -79,8 +84,10 @@ def run_segment(driver: Driver, steps: list[dict[str, Any]], values: dict[str, s
             phase = "post"
             pending = _wait(driver, s.get("post", []), tgt, to, rec, "post")
             if pending:
-                return fail(i, s, "post", "", pending)
+                return fail(i, s, "post", "", pending, rec, rec.get("post_s", 0.0))
         except DriverError as e:
+            if phase == "post":  # the action ran; an expectation the driver cannot evaluate counts as unmet
+                return fail(i, s, phase, str(e), s.get("post", []), rec)
             return fail(i, s, phase, str(e))
         executed.append(rec)
     return SegmentResult(True, executed, None, vals)
@@ -125,13 +132,15 @@ class TaskResult:
 
 def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] | None = None,
              confirm: Confirm | None = None, max_calls: int = 20, budget_usd: float | None = None,
-             max_seconds: float | None = None, run_dir: Path | None = None) -> TaskResult:
-    """The predictive loop. planner.plan(...) -> Segment and keeps .calls / .cost_usd (planner.Planner)."""
+             max_seconds: float | None = None, run_dir: Path | None = None, history: list[str] | None = None,
+             failure: str | None = None, values: dict[str, str] | None = None) -> TaskResult:
+    """The predictive loop. planner.plan(...) -> Segment and keeps .calls / .cost_usd (planner.Planner).
+    history / failure / values: where a skill replay left off when it hands the task over (skill.replay)."""
     r = TaskResult()
     t0 = time.perf_counter()
-    values = dict(params or {})
-    history: list[str] = []
-    failure_text: str | None = None
+    values = {**(params or {}), **(values or {})}
+    history = list(history or [])
+    failure_text: str | None = failure
     fails_in_row = 0
     calls0, cost0 = planner.calls, planner.cost_usd
     try:
@@ -161,18 +170,22 @@ def run_task(driver: Driver, task: str, planner: Any, *, params: dict[str, str] 
                 r.model_s += time.perf_counter() - tm
             if not seg.steps:  # done with nothing left to do
                 r.ok, r.reason, r.answer = True, "done", seg.answer
-                r.segments.append({"planned": 0, "executed": 0, "done": True})
+                r.segments.append({"planned": 0, "executed": 0, "done": True, "note": seg.note, "snapshot": snap})
                 break
             res = run_segment(driver, seg.steps, values, confirm)
             values = res.values
-            r.trace.extend(res.executed)
+            si = len(r.segments)
+            r.trace.extend({**x, "seg": si} for x in res.executed)
+            if res.acted is not None:  # the action ran and changed the page: a skill must repeat it
+                r.trace.append({**res.acted, "seg": si, "post_unmet": res.failure.pending})
             if seg.note:
                 history.append(_note_line(seg.note))
             history.extend(_history_line(x) for x in res.executed)
             r.segments.append({"planned": len(seg.steps), "executed": len(res.executed), "done": seg.done,
-                               "note": seg.note, "then": seg.then, "notes": seg.notes,
+                               "note": seg.note, "then": seg.then, "notes": seg.notes, "snapshot": snap,
                                "failed": None if res.ok else {"phase": res.failure.phase,
-                                                              "step": res.failure.index}})
+                                                              "step": res.failure.index,
+                                                              "waited_s": res.failure.waited_s}})
             if res.ok:
                 failure_text, fails_in_row = None, 0
                 if seg.done:

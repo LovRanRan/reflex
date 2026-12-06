@@ -256,6 +256,29 @@ def test_driver_error_in_act_is_a_mismatch():
     assert r.failure.phase == "act" and "cookie banner" in escalate.describe(r.failure)
 
 
+def test_failed_wait_is_timed_and_a_check_the_driver_cannot_run_counts_as_unmet():
+    step = {"action": "click", "target": SEARCH_BTN, "expect": [{"url_contains": "/search"}], "timeout_s": 0.1}
+    f = run_segment(FakeShop(), _seg(step), {}).failure
+    assert f.phase == "post" and 0.2 <= f.waited_s < 2  # the first wait + the one retry
+
+    class BadCheck(FakeShop):
+        def check(self, pred, target=None):
+            if "text_visible" in pred:
+                raise DriverError("cannot look for text here")
+            return super().check(pred, target)
+
+    d = BadCheck()
+    r = run_segment(d, _seg({"action": "click", "target": SEARCH_BTN,
+                             "expect": [{"url_contains": "q="}, {"text_visible": "Results"}]},
+                            {"action": "click", "target": CHEAP, "expect": [{"url_contains": "/item"}]}), {})
+    # the click ran and moved the page: the step stays on record (a skill must repeat it), all of it unchecked
+    assert r.failure.phase == "post" and d.url.startswith("/results") and r.acted is not None
+    assert r.failure.pending == r.acted["step"]["post"] and len(r.failure.pending) == 2
+    text = escalate.describe(r.failure, where="Step 7 of the skill", planned="The skill's next steps (not run): ")
+    assert text.startswith("Step 7 of the skill failed: the action ran") and "cannot look for text" in text
+    assert "The skill's next steps (not run): [" in text and "You had planned" not in text
+
+
 # ---------------- executor: run_task ----------------
 def test_task_two_segments_done(tmp_path):
     d = FakeShop()
@@ -292,6 +315,31 @@ def test_task_keeps_notes_in_history():
     assert h[2].startswith("note: the code is WINTER15") and h[2].endswith("…") and len(h[2]) == len("note: ") + 301
     assert h[3] == "click button 'Search' (ok)" and r.segments[0]["note"] == "Help page says the code is WINTER15"
     assert p.seen[0]["history"] == []
+
+
+def test_task_trace_keeps_acted_steps_segments_and_snapshots():
+    d = FakeShop()
+    p = ScriptedPlanner([
+        {"steps": [{"action": "set_value", "target": SEARCH, "value": "mouse"},
+                   {"action": "click", "target": SEARCH_BTN, "expect": [{"url_contains": "/product"}],
+                    "timeout_s": 0.05}]},
+        {"steps": [{"action": "click", "target": CHEAP, "expect": [{"url_contains": "/item/1"}]}], "done": True},
+    ])
+    r = run_task(d, "open the cheap mouse", p)
+    assert r.ok and [t["seg"] for t in r.trace] == [0, 0, 1]
+    assert r.trace[1]["post_unmet"] == [{"url_contains": "/product"}]  # the click ran: the page changed
+    assert all("post_unmet" not in t for t in (r.trace[0], r.trace[2]))
+    assert len(p.seen[1]["history"]) == 1  # the failed step is not reported as done
+    assert 'textbox "Search"' in r.segments[0]["snapshot"] and "/results" in r.segments[1]["snapshot"]
+
+
+def test_task_takes_over_with_history_failure_and_values():
+    d = FakeShop()
+    p = ScriptedPlanner([{"steps": [{"action": "set_value", "target": SEARCH, "value": "{$item}"}], "done": True}])
+    r = run_task(d, "x", p, history=["(skill) goto '/' (ok)"], failure="replay stopped", values={"$item": "mouse"})
+    assert r.ok and d.values["Search"] == "mouse"
+    assert p.seen[0]["history"] == ["(skill) goto '/' (ok)"] and p.seen[0]["failure"] == "replay stopped"
+    assert p.seen[0]["known_vars"] == {"item"}
 
 
 def test_task_replans_after_a_mismatch_and_sends_screenshot_on_second():

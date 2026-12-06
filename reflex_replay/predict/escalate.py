@@ -27,6 +27,7 @@ class Failure:
     detail: str
     pending: list[dict[str, Any]] = field(default_factory=list)  # expectations still unmet
     remaining: list[dict[str, Any]] = field(default_factory=list)  # planned steps after this one
+    waited_s: float = 0.0           # time spent waiting for the unmet expectations (first wait + retry)
 
 
 def needs_screenshot(failures_in_row: int) -> bool:
@@ -42,22 +43,23 @@ def _short(step: dict[str, Any]) -> dict[str, Any]:
     return s
 
 
-def describe(f: Failure) -> str:
-    """The failure as text for the replanning prompt."""
+def describe(f: Failure, *, where: str | None = None,
+             planned: str = "You had planned next (not run): ") -> str:
+    """The failure as text for the replanning prompt. where / planned: other words for the step and for the
+    remaining steps when the plan was not the planner's own (a skill replay, predict/skill.py)."""
     what = {
         "pre": "its target never showed up" if f.pending == [{"exists": "@target"}]
                else "the state it needs was not there",
         "act": "the action was refused",
         "post": "the action ran, but the expected state did not appear",
     }.get(f.phase, f.phase)
-    lines = [f"Step {f.index + 1} of the last segment failed: {what}.",
+    lines = [f"{where or f'Step {f.index + 1} of the last segment'} failed: {what}.",
              "Step: " + json.dumps(_short(f.step), ensure_ascii=False)]
     if f.pending:
         lines.append("Not met: " + json.dumps(f.pending, ensure_ascii=False))
     if f.detail:
         lines.append("Detail: " + f.detail[:400])
     if f.remaining:
-        lines.append("You had planned next (not run): "
-                     + json.dumps([_short(s) for s in f.remaining], ensure_ascii=False))
+        lines.append(planned + json.dumps([_short(s) for s in f.remaining], ensure_ascii=False))
     lines.append("The current UI below is the actual state. Plan again from here.")
     return "\n".join(lines)

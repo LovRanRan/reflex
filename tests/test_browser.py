@@ -116,6 +116,50 @@ def test_segment_across_pages_with_within_read_and_var(drv):
     assert r.executed[2]["step"]["post"] == [{"value_equals": ["@target", "Price: low to high"]}]
 
 
+LATE_PAGE = ("data:text/html,<title>Late</title><button onclick=\"setTimeout(() => {"
+             "document.querySelector('p').textContent = 'two items left'}, 120)\">Filter</button><p>three items</p>")
+
+
+def test_a_look_after_an_action_waits_for_its_late_effect(drv):
+    """The page was quiet long before the click and changes 120 ms after it, with no request in between
+    (TodoMVC's filter links re-render ~15 ms after the click): the snapshot and a read must not show the old
+    text. Before 2026-12-06 the skill replay of P3 handed the planner the unfiltered list every time."""
+    filt = {"role": "button", "label": "Filter"}
+    for look in ("snapshot", "read"):
+        drv.act({"action": "goto", "value": LATE_PAGE})
+        drv.page.wait_for_timeout(400)  # quiet for longer than SETTLE_QUIET_MS before the action
+        drv.act({"action": "click", "target": filt})
+        if look == "snapshot":
+            assert "paragraph: two items left" in drv.snapshot()  # (the data: URL line has both texts)
+        else:
+            assert drv.act({"action": "read", "target": {"role": "paragraph", "label": None}, "var": "x"}) \
+                == "two items left"
+
+
+def test_a_popup_that_closes_after_the_click_hands_back_the_opener(drv):
+    """The wait before a look must survive its tab closing (a popup's Save button; a popup that closes itself)."""
+    opener = drv.page.url
+    for ms in (0, 60):
+        drv.page.evaluate("ms => { const w = window.open('about:blank'); w.document.write("
+                          "`<button onclick=\"setTimeout(() => window.close(), ${ms})\">Save</button>`); }", ms)
+        drv.act({"action": "click", "target": {"role": "button", "label": "Save"}})
+        assert drv.snapshot().startswith(f"url: {opener}") and drv.page.url == opener
+    drv.page.evaluate("() => { const w = window.open('about:blank'); setTimeout(() => w.close(), 30); }")
+    drv.page.wait_for_timeout(100)
+    assert drv.snapshot().startswith(f"url: {opener}")
+
+
+def test_reads_on_a_page_that_never_goes_quiet_do_not_wait_again(drv):
+    import time
+
+    drv.act({"action": "goto", "value": "data:text/html,<p>0</p><script>setInterval(() => {"
+                                        "document.querySelector('p').textContent++}, 30)</script>"})
+    t = time.perf_counter()  # the goto itself waited SETTLE_CAP_S
+    for _ in range(3):
+        assert drv.act({"action": "read", "target": {"role": "paragraph", "label": None}, "var": "n"}).isdigit()
+    assert time.perf_counter() - t < 1
+
+
 def test_ambiguous_target_asks_for_within(drv):
     drv.act({"action": "goto", "value": drv.page.url.replace("index.html", "results.html?q=mouse")})
     r = run_segment(drv, seg({"action": "click", "target": {"role": "button", "label": "Add to cart"},

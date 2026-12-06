@@ -37,7 +37,9 @@ PREDICT_ARMS = {
     "M": {"model": SONNET, "max_steps": 8, "expectations": False},
     "B1": {"model": SONNET, "max_steps": 1, "expectations": False},
 }
-ARMS = ["B0", "B1", "M", "R", "RH", "B2"]
+# 4.⑥ (DESIGN_PREDICTIVE §6): replay a skill compiled from a successful run of the source arm, R takes over
+SKILL_ARMS = {"S": "R", "SM": "M"}  # skill arm -> arm whose run it was compiled from
+ARMS = ["B0", "B1", "M", "R", "RH", "B2", *SKILL_ARMS]
 BU_PYTHON = ROOT / ".venv-bu" / "Scripts" / "python.exe"
 
 
@@ -70,18 +72,19 @@ def run_predict(arm: str, task: str, start_url: str, run_dir: Path, client: Any,
     cfg = PREDICT_ARMS[arm]
     res = ArmResult(arm)
     t0 = time.perf_counter()
+    planner = Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"],
+                      expectations=cfg["expectations"])
     d = BrowserDriver(url=start_url, headless=headless)
     try:
-        planner = Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"],
-                          expectations=cfg["expectations"])
         r = run_task(d, task, planner, confirm=lambda s: True, max_calls=limits.max_calls,
                      budget_usd=limits.max_cost_usd, max_seconds=limits.max_seconds, run_dir=run_dir)
         res.status, res.answer, res.error = r.reason, r.answer, r.error
         res.model_s, res.model_calls, res.cost_usd = r.model_s, r.model_calls, r.cost_usd
         res.actions, res.segments, res.escalations = len(r.trace), len(r.segments), r.escalations
-        res.extra = {"steps_per_segment": [s["executed"] for s in r.segments]}
-    except Exception as e:  # noqa: BLE001 - a crash is a failed run, recorded
+        res.extra = {"steps_per_segment": [s["executed"] for s in r.segments], "start_url": start_url}
+    except Exception as e:  # noqa: BLE001 - a crash is a failed run, recorded (with what it had spent)
         res.status, res.error = "error", f"{type(e).__name__}: {e}"
+        res.model_calls, res.cost_usd = planner.calls, planner.cost_usd
     finally:
         d.close()
         res.elapsed_s = round(time.perf_counter() - t0, 3)
@@ -253,6 +256,38 @@ def run_b0(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits
     return res
 
 
+# ---------------- S / SM: skill replay, R takes over (4.⑥) ----------------
+def run_skill(arm: str, task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
+              headless: bool = True, skill: dict[str, Any] | None = None,
+              params: dict[str, str] | None = None) -> ArmResult:
+    from reflex_replay.predict.skill import replay
+
+    res = ArmResult(arm)
+    if skill is None:
+        res.status, res.error = "error", "no skill for this task"
+        return res
+    cfg = PREDICT_ARMS["R"]
+    t0 = time.perf_counter()
+    planner = Planner(client=client, model=cfg["model"], max_steps=cfg["max_steps"],
+                      expectations=cfg["expectations"])
+    d = BrowserDriver(url=start_url, headless=headless)
+    try:
+        r = replay(d, skill, params or {}, planner, confirm=lambda s: True, max_calls=limits.max_calls,
+                   budget_usd=limits.max_cost_usd, max_seconds=limits.max_seconds, run_dir=run_dir)
+        res.status, res.answer, res.error = r.reason, r.answer, r.error
+        res.model_s, res.model_calls, res.cost_usd = r.model_s, r.model_calls, r.cost_usd
+        res.actions, res.segments, res.escalations = len(r.trace), len(r.segments), r.escalations
+        res.extra = {"mode": r.mode, "replayed": r.replayed, "total": r.total, "takeover": r.takeover,
+                     "waited_s": r.waited_s, "skill": skill.get("source", "")}
+    except Exception as e:  # noqa: BLE001 - a crash is a failed run, recorded (with what it had spent)
+        res.status, res.error = "error", f"{type(e).__name__}: {e}"
+        res.model_calls, res.cost_usd = planner.calls, planner.cost_usd
+    finally:
+        d.close()
+        res.elapsed_s = round(time.perf_counter() - t0, 3)
+    return res
+
+
 # ---------------- B2: browser-use (own venv, subprocess) ----------------
 def bu_cost(model: str, usage: dict[str, int]) -> float:
     """browser-use usage {'input', 'output', 'cache_read', 'cache_write'} -> USD with our price table, for when
@@ -298,8 +333,11 @@ def run_b2(task: str, start_url: str, run_dir: Path, client: Any, limits: Limits
 
 
 def run_arm(arm: str, task: str, start_url: str, run_dir: Path, client: Any = None,
-            limits: Limits | None = None, headless: bool = True) -> ArmResult:
+            limits: Limits | None = None, headless: bool = True, skill: dict[str, Any] | None = None,
+            params: dict[str, str] | None = None) -> ArmResult:
     limits = limits or Limits()
+    if arm in SKILL_ARMS:
+        return run_skill(arm, task, start_url, run_dir, client, limits, headless, skill, params)
     if arm in PREDICT_ARMS:
         return run_predict(arm, task, start_url, run_dir, client, limits, headless)
     if arm == "B0":

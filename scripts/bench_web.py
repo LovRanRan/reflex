@@ -2,7 +2,10 @@
 
   python scripts\\bench_web.py --arms B0,B1,M,R,RH,B2 --tasks all --runs 3
   python scripts\\bench_web.py --arms R --tasks L1 --runs 1            (smoke)
-  python scripts\\bench_web.py --resume runs\\web_20261207-101500      (continue an interrupted run)
+  python scripts\\bench_web.py --resume runs\\web_20261207-101500      (continue an interrupted run: arms, tasks,
+                                                                     runs, k, skills and limits come from its
+                                                                     config.json unless given again)
+  python scripts\\bench_web.py --arms S,SM,R,B1 --k 1 --skills runs\\web_skills_x\\skills   (4.⑥ skill replay)
 
 Order interleaves arms (rotated per run and task) so time-of-day effects on public sites do not all land on one
 arm. Each row goes to <out>/results.jsonl as soon as it is judged; --resume skips rows already there.
@@ -52,7 +55,12 @@ def schedule(arm_list: list[str], tasks: list[dict[str, Any]], runs: int) -> lis
 
 def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: Path, client: Any,
               k: int = 0, limits: A.Limits | None = None, max_total_usd: float | None = None,
-              headless: bool = True, log=print, retry_wait_s: float = API_RETRY_WAIT_S) -> list[dict[str, Any]]:
+              headless: bool = True, log=print, retry_wait_s: float = API_RETRY_WAIT_S,
+              skills: Path | None = None) -> list[dict[str, Any]]:
+    """skills: directory with <skill arm>/<task>.json (scripts/learn_skills_web.py) for the S / SM arms."""
+    for arm in (x for x in arm_list if x in A.SKILL_ARMS):  # a wrong path must not write 0 s / 0 call rows
+        if skills is None or not (skills / arm).is_dir():
+            raise SystemExit(f"arm {arm} needs --skills <dir> with {arm}/<task>.json in it (got {skills})")
     out.mkdir(parents=True, exist_ok=True)
     res_file = out / "results.jsonl"
     done = set()
@@ -70,6 +78,9 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
             if max_total_usd is not None and spent >= max_total_usd:
                 log(f"stop: spent ${spent:.2f} >= --max-total-usd {max_total_usd}")
                 break
+            if arm in A.SKILL_ARMS and not (skills / arm / f"{t['id']}.json").exists():
+                log(f"[{i + 1}/{len(plan)}] {arm:<3} {t['id']} r{run}: skipped, no skill file (no row written)")
+                continue
             text = judges.task_text(t, k)
             rd = out / arm / f"{t['id']}_k{k}_r{run}"
             discarded: list[dict[str, Any]] = []
@@ -79,7 +90,13 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
                     start = srv.url(t["start"].removeprefix("local:"))
                 else:
                     start = t["start"]
-                res = A.run_arm(arm, text, start, rd, client=client, limits=limits, headless=headless)
+                sk = None
+                if arm in A.SKILL_ARMS:
+                    from reflex_replay.predict.skill import load as load_skill
+
+                    sk = load_skill(skills / arm / f"{t['id']}.json")
+                res = A.run_arm(arm, text, start, rd, client=client, limits=limits, headless=headless,
+                                skill=sk, params=t["params"][k])
                 spent += res.cost_usd or 0
                 if not api_failure(res) or attempt == API_RETRIES:
                     break
@@ -100,20 +117,43 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
     return rows
 
 
+# built-in defaults for the options a resumed run takes from its config.json
+DEFAULTS: dict[str, Any] = {"arms": ",".join(x for x in A.ARMS if x not in A.SKILL_ARMS), "tasks": "all", "runs": 3,
+                            "k": 0, "skills": None, "max_calls": 30, "max_seconds": 300.0, "max_run_usd": 1.5}
+
+
+def settle_args(a: argparse.Namespace) -> argparse.Namespace:
+    """Fill the options left out: from the resumed run's config.json, else the defaults. Without this a bare
+    --resume of a k=1 skill run would go on with k=0, no skills and the default arms."""
+    saved: dict[str, Any] = {}
+    if a.resume and (a.resume / "config.json").exists():
+        saved = json.loads((a.resume / "config.json").read_text(encoding="utf-8"))
+    for key, default in DEFAULTS.items():
+        if getattr(a, key) is None:
+            v = saved.get(key, default)
+            setattr(a, key, default if v is None else v)
+    if a.skills is not None and str(a.skills) != "None":
+        a.skills = Path(a.skills)
+    else:
+        a.skills = None
+    return a
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--arms", default=",".join(A.ARMS))
-    ap.add_argument("--tasks", default="all", help="all | local | public | comma list (L1,P2)")
-    ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--k", type=int, default=0, help="parameter set")
+    ap.add_argument("--arms", help=f"comma list of {','.join(A.ARMS)} (default {DEFAULTS['arms']})")
+    ap.add_argument("--tasks", help="all (default) | local | public | comma list (L1,P2)")
+    ap.add_argument("--runs", type=int, help="default 3")
+    ap.add_argument("--k", type=int, help="parameter set (default 0)")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--resume", type=Path, help="continue writing into this run directory")
-    ap.add_argument("--max-calls", type=int, default=30)
-    ap.add_argument("--max-seconds", type=float, default=300)
-    ap.add_argument("--max-run-usd", type=float, default=1.5)
+    ap.add_argument("--max-calls", type=int, help="default 30")
+    ap.add_argument("--max-seconds", type=float, help="default 300")
+    ap.add_argument("--max-run-usd", type=float, help="default 1.5")
     ap.add_argument("--max-total-usd", type=float)
     ap.add_argument("--headed", action="store_true")
-    a = ap.parse_args()
+    ap.add_argument("--skills", type=Path, help="skills for the S / SM arms (scripts/learn_skills_web.py)")
+    a = settle_args(ap.parse_args())
     # Piped output (| grep) is encoded with the Windows code page (gbk here), and agent.py prints model text: a '£'
     # in it ended B0 P2 r0 of full run v2 with UnicodeEncodeError. UTF-8 for the runner's own output.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -147,7 +187,7 @@ def main() -> None:
     print(f"out: {out}")
     run_bench(arm_list, sel, a.runs, out, anthropic.Anthropic(), k=a.k,
               limits=A.Limits(a.max_calls, a.max_seconds, a.max_run_usd), max_total_usd=a.max_total_usd,
-              headless=not a.headed)
+              headless=not a.headed, skills=a.skills)
     print(f"done. report: python scripts\\report_web.py {out}")
 
 

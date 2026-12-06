@@ -29,7 +29,7 @@ _TRUE = {"true", "on", "yes", "checked", "1"}
 # has stopped changing. domcontentloaded alone let the model see a list still "Loading…" and a table from before
 # the last change (full run v1, 2026-12-06: L4 shipped a third order off a stale table).
 SETTLE_CAP_S = 3.0        # give up waiting (a page that never goes quiet: polling, tickers)
-SETTLE_QUIET_MS = 150     # content unchanged this long = settled
+SETTLE_QUIET_MS = 150     # content unchanged this long = settled; also the least time from an action to a look
 STUCK_REQUEST_S = 10.0    # a request open longer than this (long poll, stream) no longer counts
 _SETTLE_TYPES = {"fetch", "xhr", "document"}
 # last time the page's text or elements changed (attribute changes = animations, ignored)
@@ -159,8 +159,10 @@ class BrowserDriver(Driver):
             self.page = self.context.new_page()
             self._new_pages: list[Any] = []
             self.context.on("page", lambda pg: self._new_pages.append(pg))  # a plain function: Playwright tags it
+            self._acted = 0.0  # time.monotonic() when the last action returned
             if url:
                 self.page.goto(url, wait_until="domcontentloaded")
+                self._acted = time.monotonic()
         except Exception:
             self._pw.stop()
             raise
@@ -207,12 +209,30 @@ class BrowserDriver(Driver):
     # ---- Driver ----
     def _sync_page(self) -> None:
         """Follow a tab the page opened (target=_blank, window.open); fall back if ours was closed."""
+        from playwright.sync_api import Error as PwError
+
         if self._new_pages:
             self.page = self._new_pages[-1]
             self._new_pages.clear()
-            self.page.wait_for_load_state("domcontentloaded")
-        elif self.page.is_closed() and self.context.pages:
+            try:
+                self.page.wait_for_load_state("domcontentloaded")
+            except PwError:
+                if not self.page.is_closed():  # a popup that closed itself is no error
+                    raise
+        if self.page.is_closed() and self.context.pages:
             self.page = self.context.pages[-1]
+
+    def _pause(self, ms: float) -> None:
+        """Let the page run for ms; if our tab closes meanwhile (a popup's Save button), go back to the last one."""
+        from playwright.sync_api import Error as PwError
+
+        try:
+            self.page.wait_for_timeout(ms)
+        except PwError:
+            if not self.page.is_closed():
+                raise
+            time.sleep(0.05)
+            self._sync_page()
 
     def _settle(self, cap_s: float = SETTLE_CAP_S, quiet_ms: float = SETTLE_QUIET_MS) -> None:
         """Wait (at most cap_s) until no fetch / XHR / document request is open and the page's content has not
@@ -234,13 +254,26 @@ class BrowserDriver(Driver):
                     pass
             if now >= end:
                 return
-            self.page.wait_for_timeout(50)
+            self._pause(50)
+
+    def _after_action(self) -> bool:
+        """Before looking at the page (snapshot, read): give the last action SETTLE_QUIET_MS to show its effect,
+        then settle; False = that time had passed already. _settle alone counts quiet time from before the action: a page that was idle and re-renders
+        15 ms after a click (TodoMVC's filter links) passed as settled, and the planner got the old list
+        (skill replay of P3, 2026-12-06: every answer call saw the completed todo still listed)."""
+        self._sync_page()
+        left = SETTLE_QUIET_MS - (time.monotonic() - self._acted) * 1000
+        if left <= 0:
+            return False
+        self._pause(left)
+        self._settle()
+        return True
 
     def snapshot(self) -> str:
         from playwright.sync_api import Error as PwError
 
-        self._sync_page()
-        self._settle()
+        if not self._after_action():  # a read skips this: on a page that never goes quiet each would cost 3 s
+            self._settle()
         for attempt in (0, 1):
             try:
                 self.page.wait_for_load_state("domcontentloaded")
@@ -249,13 +282,17 @@ class BrowserDriver(Driver):
             except PwError:  # navigating right now
                 if attempt:
                     raise
-                self.page.wait_for_timeout(300)
+                self._pause(300)
+                self._sync_page()
         raise AssertionError("unreachable")
 
     def act(self, step: dict[str, Any]) -> str | None:
+        if step["action"] == "read":
+            self._after_action()
+            return self._act(step)
         out = self._act(step)
-        if step["action"] != "read":
-            self._settle()
+        self._acted = time.monotonic()
+        self._settle()
         return out
 
     def _act(self, step: dict[str, Any]) -> str | None:

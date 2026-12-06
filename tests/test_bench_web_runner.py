@@ -222,3 +222,88 @@ def test_rejudge_answer_runs(tmp_path):
     assert len(report_web.load(tmp_path)) == 3 and (tmp_path / "results_v0.jsonl").exists()
     assert rejudge_web.rejudge(tmp_path) == []  # idempotent; results_v0 keeps the first version
     assert json.loads((tmp_path / "results_v0.jsonl").read_text().splitlines()[0])["ok"] is False
+
+
+def test_learn_skills_then_replay_arms_and_report(tmp_path, need_browser):
+    """4.⑥: learn L4 skills from R and M runs (k=0), replay them through the runner on k=0 (no calls) and k=1
+    (n changes, n is not in the steps -> R plans the task)."""
+    import data
+    import learn_skills_web
+
+    made = learn_skills_web.learn(["S", "SM"], [TASKS["L4"]], tmp_path, FakeClient({
+        "R": [{"steps": l4_steps(True), "done": True}],
+        "M": [{"steps": l4_steps(False), "done": True}, {"steps": [], "done": True}]}), log=lambda *a: None)
+    assert set(made) == {"S/L4", "SM/L4"} and made["S/L4"]["fixed_params"] == {"n": "2"}
+    assert all("post" in s for s in made["S/L4"]["steps"][2:]) and (tmp_path / "skills" / "SM" / "L4.json").exists()
+    rows = bench_web.run_bench(["S", "SM"], [TASKS["L4"]], 1, tmp_path / "k0", FakeClient({}), k=0,
+                               skills=tmp_path / "skills", log=lambda *a: None)
+    assert all(r["ok"] and r["model_calls"] == 0 and r["extra"]["mode"] == "replayed" for r in rows)
+    three = []
+    for oid in data.oldest_pending(3):
+        three += [{"action": "click", "target": {"role": "button", "label": "Mark shipped",
+                                                 "within": {"role": "row", "text": f"#{oid}"}},
+                   "expect": [{"exists": {"role": "dialog", "label": "Confirm shipment"}}]},
+                  {"action": "click", "target": {"role": "button", "label": "Confirm"},
+                   "expect": [{"text_visible": f"Order #{oid} marked as shipped"}]}]
+    rows = bench_web.run_bench(["S"], [TASKS["L4"]], 1, tmp_path / "k1", FakeClient({"R": [
+        {"steps": l4_steps(True)[:2] + three, "done": True}]}), k=1, skills=tmp_path / "skills", log=lambda *a: None)
+    assert rows[0]["ok"] and rows[0]["extra"]["mode"] == "planned" and rows[0]["model_calls"] == 1
+    text = report_web.report(tmp_path / "k0")
+    assert "## Skill replay" in text and "| S | L4 | 1 | 6.0 / 6 | replayed 1 | – | – | 0 |" in text
+    assert "## Pass line" not in text and "## Skill vs cold start" not in text  # no R / B1 rows in this run
+    by_arm = next(x for x in text.splitlines() if x.startswith("| S skill from R"))
+    assert by_arm.endswith("| 6.0 | – | – |")  # replayed steps have no planner segment to divide by
+
+
+def test_skill_arms_need_their_skills_and_a_resume_keeps_its_settings(tmp_path):
+    import argparse
+
+    with pytest.raises(SystemExit, match="needs --skills"):  # a wrong path must not write 0 s / 0 call rows
+        bench_web.run_bench(["S"], [TASKS["L4"]], 1, tmp_path / "a", FakeClient({}), skills=tmp_path / "nowhere")
+    assert not (tmp_path / "a").exists()
+    (tmp_path / "skills" / "S").mkdir(parents=True)  # the arm's folder is there, this task was not learned
+    logs: list[str] = []
+    rows = bench_web.run_bench(["S"], [TASKS["L4"]], 1, tmp_path / "b", FakeClient({}), skills=tmp_path / "skills",
+                               log=logs.append)
+    assert rows == [] and "no skill file" in logs[0] and not (tmp_path / "b" / "results.jsonl").exists()
+
+    def ns(**kw):
+        return argparse.Namespace(**{**dict.fromkeys(bench_web.DEFAULTS), "resume": None, **kw})
+
+    a = bench_web.settle_args(ns())
+    assert a.arms == "B0,B1,M,R,RH,B2" and (a.runs, a.k, a.skills, a.max_calls) == (3, 0, None, 30)
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "config.json").write_text(json.dumps({"arms": "S,SM,R,B1", "tasks": "local", "runs": 2, "k": 1,
+                                                 "skills": "runs/x/skills", "max_calls": 12}), encoding="utf-8")
+    a = bench_web.settle_args(ns(resume=run))  # a bare --resume goes on with what the run was started with
+    assert (a.arms, a.tasks, a.runs, a.k, a.skills, a.max_calls, a.max_run_usd) == (
+        "S,SM,R,B1", "local", 2, 1, Path("runs/x/skills"), 12, 1.5)
+    a = bench_web.settle_args(ns(resume=run, arms="R", k=0))  # what is given again wins
+    assert (a.arms, a.k, a.runs) == ("R", 0, 2)
+
+
+def test_report_compares_skill_arms_with_cold_R_and_counts_silent_failures(tmp_path):
+    def row(arm, task, ok=True, t=10.0, calls=4, cost=0.04, **extra):
+        return {"arm": arm, "task": task, "k": 1, "run": 0, "ok": ok, "status": "done", "detail": "0 bookings",
+                "error": "", "elapsed_s": t, "model_s": 1.0, "model_calls": calls, "cost_usd": cost, "actions": 6,
+                "segments": calls, "escalations": 0, "extra": extra}
+
+    rows = [row("R", "L4"), row("R", "L5"), row("B1", "L4", t=20.0, calls=8), row("B1", "L5", t=20.0, calls=8),
+            row("S", "L4", mode="planned", replayed=0, total=6, takeover="parameter ['n'] is fixed", waited_s=0.0),
+            row("S", "L5", t=4.0, calls=2, cost=0.02, mode="takeover", replayed=7, total=8,
+                takeover="step 8: post failed", waited_s=1.0),
+            row("SM", "L5", ok=False, t=1.0, calls=0, cost=0.0, mode="replayed", replayed=8, total=8, takeover="",
+                waited_s=0.0),
+            row("SM", "L4", t=3.0, calls=1, cost=0.01, mode="replayed", replayed=6, total=6, takeover="end check",
+                waited_s=0.0)]
+    (tmp_path / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    text = report_web.report(tmp_path)
+    assert "| S skill from R, R takes over | 2/2 (100%) | 7.0 | 1.0 | 3.0 | 0.030 | 6.0 | – | – |" in text
+    assert "## Pass line (R vs B1)" in text and "## Skill vs cold start (R)" in text
+    assert "| S | all (L4, L5) | 2/2 vs 2/2 | 3.0 vs 4.0 (0.75×) | 7.0 vs 10.0 s (0.70×) | 0.75× |" in text
+    assert "| S | takeover (L5) | 1/1 vs 1/1 | 2.0 vs 4.0 (0.50×) | 4.0 vs 10.0 s (0.40×) | 0.50× |" in text
+    assert "| S | planned (L4) | 1/1 vs 1/1 | 4.0 vs 4.0 (1.00×) | 10.0 vs 10.0 s (1.00×) | 1.00× |" in text
+    assert "| S | L5 | 1 | 7.0 / 8 | takeover 1 | step 8: post failed | 1.0 | 0 |" in text
+    assert "| SM | L5 | 1 | 8.0 / 8 | replayed 1 | – | – | 1 |" in text  # no planner, every check passed, wrong
+    assert "| SM | L4 | 1 | 6.0 / 6 | replayed 1 | end check | – | 0 |" in text

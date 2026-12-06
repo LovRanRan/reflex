@@ -42,11 +42,6 @@ def _wait(driver: Driver, preds: list[dict[str, Any]], target: Any, timeout_s: f
           rec: dict[str, Any], phase: str) -> list[dict[str, Any]]:
     t0 = time.perf_counter()
     pending = driver.wait(preds, target, timeout_s) if preds else []
-    for _ in range(escalate.RETRY_WAITS):
-        if not pending:
-            break
-        rec[f"{phase}_retried"] = True
-        pending = driver.wait(pending, target, timeout_s)
     rec[f"{phase}_s"] = round(time.perf_counter() - t0, 3)
     return pending
 

@@ -283,7 +283,7 @@ def test_L5_same_params_replay_without_the_model_new_params_hand_over_at_the_pho
                       "expect": [{"title_contains": "Booking confirmed"}]}], "done": True}
     r, p, ok = again(srv, drv, sk, "L5", 1, [fix])  # "(555) 304-9921" is refused by the form
     assert ok and r.mode == "takeover" and r.model_calls == 1 and r.replayed == 7 and "post failed" in r.takeover
-    assert r.waited_s >= 1.0  # 2 x the step's 0.5 s: what the wrong phone cost before the planner was asked
+    assert r.waited_s >= 0.5  # the step's timeout: what the wrong phone cost before the planner was asked
     seen = p.seen[0]
     assert seen["history"][0].startswith("(skill) set_value combobox 'Date' '2027-01-21'")
     assert "While replaying a learned skill" in seen["failure"] and "Booking confirmed" in seen["failure"]

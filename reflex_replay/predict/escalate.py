@@ -1,11 +1,11 @@
 """When a step does not match its plan (docs/DESIGN_PREDICTIVE.md P5).
 
 Policy (P5-A):
-  1. a pre / post expectation not met in time -> wait once more (RETRY_WAITS, a slow page is no surprise)
-  2. still not met, or the driver refused the step -> stop the segment and replan the whole rest:
-     the planner gets a fresh snapshot + the failed step + expected vs. what is there now + the
-     remaining steps it had planned
-  3. a second failure in a row also sends a screenshot (the tree alone did not explain it)
+  1. a pre / post expectation not met within the step's timeout, or the driver refused the step -> stop the
+     segment and replan the whole rest: the planner gets a fresh snapshot + the failed step + expected vs.
+     what is there now + the remaining steps it had planned. No second wait: in about 2850 waits that passed
+     it never helped once, and every mismatch paid 5 s more for it (BENCH_WEB §7.4; dropped 2026-12-06)
+  2. a second failure in a row also sends a screenshot (the tree alone did not explain it)
 An irreversible step without confirmation is not a mismatch: the task stops and asks (P8).
 """
 
@@ -15,7 +15,6 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-RETRY_WAITS = 1          # extra waits (same timeout) before a pre / post counts as a mismatch
 SCREENSHOT_AFTER = 2     # failures in a row before the planner also gets a screenshot
 
 
@@ -27,7 +26,7 @@ class Failure:
     detail: str
     pending: list[dict[str, Any]] = field(default_factory=list)  # expectations still unmet
     remaining: list[dict[str, Any]] = field(default_factory=list)  # planned steps after this one
-    waited_s: float = 0.0           # time spent waiting for the unmet expectations (first wait + retry)
+    waited_s: float = 0.0           # time spent waiting for the unmet expectations
 
 
 def needs_screenshot(failures_in_row: int) -> bool:

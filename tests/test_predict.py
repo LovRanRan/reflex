@@ -226,13 +226,12 @@ def test_segment_missing_target_is_a_pre_failure():
     assert "target never showed up" in escalate.describe(r.failure)
 
 
-def test_slow_element_gets_one_extra_wait():
-    step = {"action": "click", "target": SEARCH_BTN, "expect": [{"url_contains": "q="}], "timeout_s": 0.2}
-    d = FakeShop(late={("button", "Search"): 0.3})  # the first 0.2 s wait misses it, the retry sees it
-    r = run_segment(d, _seg(step), {})
-    assert r.ok and r.executed[0].get("pre_retried") and r.executed[0]["pre_s"] >= 0.2
-    d = FakeShop(late={("button", "Search"): 60})
-    assert run_segment(d, _seg(step), {}).failure.phase == "pre"
+def test_slow_element_is_waited_for_once_up_to_the_timeout():
+    step = {"action": "click", "target": SEARCH_BTN, "expect": [{"url_contains": "q="}], "timeout_s": 0.6}
+    r = run_segment(FakeShop(late={("button", "Search"): 0.2}), _seg(step), {})
+    assert r.ok and 0.15 <= r.executed[0]["pre_s"] < 0.6
+    f = run_segment(FakeShop(late={("button", "Search"): 60}), _seg(step), {}).failure
+    assert f.phase == "pre" and 0.6 <= f.waited_s < 1.1  # one wait, no second one
 
 
 def test_irreversible_needs_confirmation():
@@ -259,7 +258,7 @@ def test_driver_error_in_act_is_a_mismatch():
 def test_failed_wait_is_timed_and_a_check_the_driver_cannot_run_counts_as_unmet():
     step = {"action": "click", "target": SEARCH_BTN, "expect": [{"url_contains": "/search"}], "timeout_s": 0.1}
     f = run_segment(FakeShop(), _seg(step), {}).failure
-    assert f.phase == "post" and 0.2 <= f.waited_s < 2  # the first wait + the one retry
+    assert f.phase == "post" and 0.1 <= f.waited_s < 1
 
     class BadCheck(FakeShop):
         def check(self, pred, target=None):

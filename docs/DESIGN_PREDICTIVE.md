@@ -51,7 +51,7 @@
 
 ### P5 对不上时
 - **A 整段重规划**：新快照 + 失败步 + 预期 vs 实际 + 剩余计划 · B 只发差异 · C 本地先重试
-- 推荐：A，外加一次「再等一会儿」重试（超时类）；B 留作优化。
+- 推荐：A，外加一次「再等一会儿」重试（超时类）；B 留作优化。（**2026-12-06 去掉重试**，Haichuan 定：约 2850 次通过的等待里没用上一次，每次失配白等 5 s，见 BENCH_WEB §7.4）
 
 ### P6 读内容 / 变量
 - 计划允许 `read` 步把元素文本存成 `{$var}`，后续步引用（沿用 D36–D38）；需要「理解」内容才能决定的，作为段终点交回模型。
@@ -87,14 +87,14 @@
 | `predict/plan.py` | 模型回复 → 校验 → 技能格式的步骤（`Segment`） |
 | `predict/planner.py` | 提示词 + 调模型（无状态，每次一条用户消息）|
 | `predict/executor.py` | `run_segment`（本地、0 调用）· `run_task`（主循环）|
-| `predict/escalate.py` | 对不上时怎么办：多等一次 → 整段重规划；`Failure` 描述 |
+| `predict/escalate.py` | 对不上时怎么办：整段重规划；`Failure` 描述 |
 
 **实现细则（Claude 定，待 Haichuan 审）**
 1. 计划步就是技能步：`expect` → `post`；有目标的步自动加 `pre: [{"exists": "@target"}]`（等元素出现，没出现 = pre 失败 = 交回模型）。
 2. `set_value` 没写预期时默认 `value_equals(@target, value)`；其余步（`read` 除外）没预期 = 计划无效。
 3. `"done": true` 带步骤 = 这些步都对上就算完成（省一次调用）；超过 8 步截断并把 done 置为 false。
 4. 无效回复给一次纠正机会（算一次调用），再错就停（`planner_error`）。
-5. 超时重试：pre / post 都按同样超时多等一次（P5「再等一会儿」）。
+5. ~~超时重试：pre / post 都按同样超时多等一次（P5「再等一会儿」）~~ → 2026-12-06 去掉：只等一次（默认 5 s，或这一步自己写的 `timeout_s`）。
 6. 截图（P5「必要时」）：不让模型自己要，**连续 2 次失败**时自动附上截图，省一个来回。
 7. 不可逆步没有确认：不算失配，任务停下返回 `needs_confirmation` + 该步（沿用 MCP 默认）。
 8. 停止条件：`max_calls`（默认 20）、`budget_usd`、`planner_error`、`needs_confirmation`。
@@ -191,6 +191,5 @@
 35. runner / 报告：`--arms` 默认不含 S / SM；技能组必须给 `--skills`，某任务没有技能文件时跳过、不写结果行；`--resume` 默认沿用该次运行 config.json 里的 arms / tasks / runs / k / skills / 限额；技能组不算「steps / segment」；新增「Skill vs cold start (R)」表；静默做错 = 没调过模型、检查全过、判定失败。
 
 **已知、未处理（待 Haichuan 定）**
-- 每次失配交回前固定等约 10 s（5 s 超时 + P5 的多等一次）。数据（BENCH_WEB §7.4）：约 2850 次通过的等待里没有一次靠重试才通过 → **推荐去掉重试**（`RETRY_WAITS = 0`，首跑和重放都改），超时保持 5 s。
 - 「末步没有预期就让模型看一眼」目前只对编译时预期被去掉的步生效。推广到所有没有预期的末步会让 SM 每次多 1 次调用，也就不再是「无检查」对照。
 - combobox 一律当下拉（可输入的 combobox 跳过规则 ②）；规则 ② 只认 ASCII 词；动作结束 150 ms 之后才开始、又没有请求在途的变化仍会漏看。

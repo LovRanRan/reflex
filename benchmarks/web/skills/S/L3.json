@@ -1,0 +1,158 @@
+{
+  "format": 1,
+  "id": "web-L3",
+  "driver": "browser",
+  "task": "In Corp Mail, find out from {sender}'s email which room the project sync is in, then reply to the most recent email from {recipient} and tell them the room.",
+  "params": {
+    "sender": "Bob",
+    "recipient": "Alice"
+  },
+  "fixed_params": {
+    "sender": "Bob",
+    "recipient": "Alice"
+  },
+  "answer": false,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Re: Project sync"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "link",
+            "label": "Weekly deals"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Back to inbox"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "heading",
+            "label": "Re: Project sync"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Where is the sync?"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "link",
+            "label": "Reminder: Project sync"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Reply"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Reply"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Message"
+      },
+      "value": "The project sync is in room 4B-12.",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Message"
+            },
+            "The project sync is in room 4B-12."
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 4,
+      "copied": [
+        "4B-12"
+      ]
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Send"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Send"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 4
+    }
+  ],
+  "segments": 6,
+  "source": "learn/try0/R/L3_k0_r0"
+}

@@ -1,0 +1,172 @@
+{
+  "format": 1,
+  "id": "web-L4",
+  "driver": "browser",
+  "task": "In the shop admin, mark the {n} oldest pending orders as shipped. Do not change any other order.",
+  "params": {
+    "n": "2"
+  },
+  "fixed_params": {
+    "n": "2"
+  },
+  "answer": false,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Status"
+      },
+      "value": "Pending",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Status"
+            },
+            "Pending"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Sort"
+      },
+      "value": "Oldest first",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Sort"
+            },
+            "Oldest first"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Mark shipped",
+        "within": {
+          "role": "row",
+          "label": "#1031 Ann 2026-12-03 08:00 Pending $50.99 Mark shipped"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Mark shipped",
+            "within": {
+              "role": "row",
+              "label": "#1003 Cho 2026-12-03 10:00 Pending $94.99 Mark shipped"
+            }
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 1
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "dialog",
+            "label": "Confirm shipment"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 2
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Mark shipped",
+        "within": {
+          "role": "row",
+          "text": "#1003"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Confirm"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Order #1003 marked as shipped"
+        },
+        {
+          "gone": {
+            "role": "button",
+            "label": "Confirm"
+          }
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 3
+    }
+  ],
+  "segments": 4,
+  "source": "learn/try0/R/L4_k0_r0"
+}

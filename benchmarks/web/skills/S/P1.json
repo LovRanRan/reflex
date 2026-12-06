@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "id": "web-P1",
+  "driver": "browser",
+  "task": "On this site, open Dynamic Loading, then Example {example}, click Start and report the text that appears after loading.",
+  "params": {
+    "example": "2"
+  },
+  "fixed_params": {
+    "example": "2"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Dynamic Loading"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "dynamic_loading"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Example 2: Element rendered after the fact"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "dynamic_loading/2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Start"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Start"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1
+    },
+    {
+      "action": "read",
+      "target": {
+        "role": "heading",
+        "label": "Hello World!"
+      },
+      "var": "result",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Hello World!"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "timeout_ms": 15000,
+      "seg": 2
+    }
+  ],
+  "segments": 4,
+  "source": "learn/try0/R/P1_k0_r0"
+}

@@ -122,6 +122,7 @@ _PW_KEYS = {
     "backspace": "Backspace", "tab": "Tab", "delete": "Delete", "space": "Space", "page_up": "PageUp",
     "pageup": "PageUp", "page_down": "PageDown", "pagedown": "PageDown", "home": "Home", "end": "End",
     "up": "ArrowUp", "down": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "insert": "Insert",
+    "minus": "-", "plus": "+", "equal": "=", "period": ".", "comma": ",", "slash": "/",
 }
 
 
@@ -134,13 +135,61 @@ def pw_combo(combo: str) -> str:
     return "+".join(out)
 
 
+# Headless Chromium draws an open <select> in the screenshot, but mouse clicks go to the page behind the list. In a
+# normal window they choose the option, so B0 gets a list that looks the same and takes clicks and keys.
+_SELECT_JS = """(() => {
+  if (window.__rxSelect) return;
+  window.__rxSelect = true;
+  let box = null, sel = null, at = 0;
+  const close = () => { if (box) box.remove(); box = sel = null; };
+  const paint = () => [...box.children].forEach((o, i) => {
+    o.style.background = i === at ? '#1967d2' : '#fff'; o.style.color = i === at ? '#fff' : '#000';
+    if (i === at) o.scrollIntoView({block: 'nearest'}); });
+  const pick = i => { const s = sel; close();
+    if (!s.options[i] || s.options[i].disabled || s.selectedIndex === i) return;
+    s.selectedIndex = i;
+    for (const t of ['input', 'change']) s.dispatchEvent(new Event(t, {bubbles: true})); };
+  const inBox = e => box && box.contains(e.target);
+  const open = s => {
+    const r = s.getBoundingClientRect();
+    sel = s; at = s.selectedIndex; box = document.createElement('div');
+    box.style.cssText = 'position:fixed;z-index:2147483647;box-sizing:border-box;border:1px solid #767676;background:#fff;'
+      + `overflow-y:auto;font:13.33px Arial;min-width:${r.width}px;left:${r.left}px;max-height:${Math.max(innerHeight - r.bottom, r.top)}px`;
+    for (const o of s.options) { const d = document.createElement('div');
+      d.textContent = o.text; d.style.cssText = 'padding:0 4px;height:24px;line-height:24px;white-space:nowrap'; box.append(d); }
+    document.documentElement.append(box);
+    box.style.top = (r.bottom + box.offsetHeight <= innerHeight ? r.bottom : Math.max(0, r.top - box.offsetHeight)) + 'px';
+    paint(); };
+  addEventListener('mousedown', e => {
+    if (inBox(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    const s = e.target.closest && e.target.closest('select'), was = sel;
+    close();
+    if (!s || e.button || s.disabled || s.multiple || s.size > 1) return;
+    e.preventDefault(); s.focus();
+    if (s !== was) open(s); }, true);
+  addEventListener('mouseup', e => { if (inBox(e)) e.stopImmediatePropagation(); }, true);
+  addEventListener('click', e => { if (!inBox(e)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const i = [...box.children].indexOf(e.target); if (i >= 0) pick(i); }, true);
+  addEventListener('keydown', e => { if (!box) return;
+    const n = box.children.length, to = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: n - 1}[e.key];
+    if (to !== undefined) { at = Math.min(n - 1, Math.max(0, to)); paint(); }
+    else if (e.key === 'Enter') pick(at);
+    else { close(); if (e.key !== 'Escape') return; }
+    e.preventDefault(); e.stopImmediatePropagation(); }, true);
+})()"""
+_ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5]  # Chrome's steps
+
+
 class PageComputer:
     """`computer_toolset_20260801` members on a Playwright page (agent.Computer protocol). Model pixels =
-    viewport pixels. Follows new tabs through the BrowserDriver."""
+    viewport pixels. Follows new tabs through the BrowserDriver. Since v5 (BENCH_WEB §7.6) it waits for the page
+    between actions and before a picture exactly as the Reflex arms do, dropdown lists take clicks, Ctrl +/- zooms."""
 
-    def __init__(self, driver: BrowserDriver, settle_s: float = 0.3) -> None:
-        self.d, self.settle_s = driver, settle_s
-        self.pos = (0, 0)
+    def __init__(self, driver: BrowserDriver) -> None:
+        self.d, self.pos, self.zoom = driver, (0, 0), 1.0
+        driver.context.add_init_script(_SELECT_JS)
+        driver.page.evaluate(_SELECT_JS)  # the start page is open already
 
     @property
     def page(self) -> Any:
@@ -181,13 +230,28 @@ class PageComputer:
         if c in ("F5", "Control+r"):
             pg.reload()
             return
+        if c in ("Control+-", "Control++", "Control+=", "Control+0"):
+            i = _ZOOMS.index(self.zoom) + (-1 if c[-1] == "-" else 1)
+            self.zoom = 1.0 if c[-1] == "0" else _ZOOMS[min(len(_ZOOMS) - 1, max(0, i))]
+            pg.evaluate("z => { document.documentElement.style.zoom = z }", self.zoom)
+            return
         pg.keyboard.press(c)
 
     def execute(self, name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
+        if name in ("wait", "cursor_position"):
+            return self._execute(name, args)
+        if not self.d._after_action():  # the same waits as BrowserDriver.snapshot
+            self.d._settle()
+        try:
+            return self._execute(name, args)
+        finally:
+            if name not in ("screenshot", "zoom"):
+                self.d._acted = time.monotonic()
+
+    def _execute(self, name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
         ok = [{"type": "text", "text": "OK"}]
         pg = self.page
         if name == "screenshot":
-            pg.wait_for_timeout(self.settle_s * 1000)
             return [self._png()]
         if name == "zoom":
             x0, y0, x1, y1 = args["region"]

@@ -120,7 +120,7 @@ def test_page_computer_clicks_types_and_tabs(need_browser):
         srv.reset({"shop": "coupon_a"})
         d = BrowserDriver(url=srv.url("shop/cart.html"))
         try:
-            pc = A.PageComputer(d, settle_s=0)
+            pc = A.PageComputer(d)
             shot = pc.execute("screenshot", {})[0]
             assert shot["type"] == "image" and shot["source"]["media_type"] == "image/png"
             box = d.page.get_by_role("textbox", name="Coupon code").bounding_box()
@@ -139,6 +139,43 @@ def test_page_computer_clicks_types_and_tabs(need_browser):
             assert pc.execute("cursor_position", {})[0]["text"] == "X=600, Y=400"
             with pytest.raises(ValueError):
                 pc.execute("teleport", {})
+        finally:
+            d.close()
+
+
+def test_page_computer_waits_and_chooses_options(need_browser):
+    """The two things that cost B0 calls in v1-v4: a batch that ran ahead of the page, and dead dropdown lists."""
+    from reflex_replay.drivers.browser import BrowserDriver
+    from server import SiteServer
+
+    def at(pg, role, name):
+        b = pg.get_by_role(role, name=name).bounding_box()
+        return [b["x"] + b["width"] / 2, b["y"] + b["height"] / 2]
+
+    with SiteServer() as srv:
+        srv.reset({"shop": "coupon_a"})
+        d = BrowserDriver(url=srv.url("shop/cart.html"))
+        try:
+            coupon = at(d.page, "textbox", "Coupon code")
+            d.page.goto(srv.url("shop/index.html"))
+            pc = A.PageComputer(d)
+            pc.execute("left_click", {"coordinate": at(d.page, "link", "Cart")})  # one batch, no wait in between
+            pc.execute("left_click", {"coordinate": coupon})
+            pc.execute("type", {"text": "WINTER15"})
+            assert d.page.get_by_role("textbox", name="Coupon code").input_value() == "WINTER15"
+
+            d.page.goto(srv.url("booking/index.html"))
+            date, when = d.page.get_by_role("combobox", name="Date"), d.page.get_by_role("combobox", name="Time")
+            x, y = at(d.page, "combobox", "Date")
+            pc.execute("left_click", {"coordinate": [x, y]})
+            pc.execute("left_click", {"coordinate": [x, y + 10 + 24 * 3 + 12]})   # fourth row of the list
+            assert date.evaluate("e => e.selectedIndex") == 3
+            pc.execute("left_click", {"coordinate": at(d.page, "combobox", "Time")})
+            for k in ("Down", "Down", "Return"):
+                pc.execute("key", {"text": k})
+            assert when.evaluate("e => e.selectedIndex") == 2
+            pc.execute("key", {"text": "ctrl+minus", "repeat": 2})
+            assert pc.zoom == 0.8
         finally:
             d.close()
 

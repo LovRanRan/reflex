@@ -282,6 +282,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
 
+### 2026-12-06 (02:40) — 转到 Claude Code
+- **做了什么**：Haichuan 决定之后在 Claude Code 里继续做 Reflex；新增 `CLAUDE.md`（开工读什么、分工 / 进度 / 提交规则、环境、测试命令）。
+- **下一步**：不变——Haichuan 拍板 DESIGN_PREDICTIVE P1–P10。
+- **谁写的**：Claude。
+
 ### 2026-12-04 (10:10) — 预测执行设计草案 v0
 - **做了什么**：`docs/DESIGN_PREDICTIVE.md`：目标与时间模型、竞品差异（browser-use / Stagehand / UFO² / Accio / Speculative Actions）、流程、P1–P10 选项 + 推荐、验收对照组（B0 截图 / B1 文本树逐步 / B2 browser-use / R）。
 - **发现**：「一次多步 + 校验」已有 UFO² 投机多动作、browser-use 多动作；差异点只能是每步可核对的预期状态（可跨页连续执行）+ 沉淀技能 + 拆分数据。

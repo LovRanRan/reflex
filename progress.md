@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-06 · 4.③ Playwright 浏览器驱动 + 本地小商店测试站（离线 141/141，含 8 个无头浏览器测试） |
-| **Next Action** | Haichuan 审 DESIGN_PREDICTIVE §5 细则（1–19）→ 4.④ Claude 出浏览器 benchmark 任务清单 + 通过线，Haichuan 拍板；真模型冒烟需要本 shell 能拿到 API key。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · 4.④ 浏览器 benchmark 设计 v1 定稿（BENCH_WEB Q1–Q8 全部按推荐） |
+| **Next Action** | 4.④ 搭本地 4 站 + 服务器 + 判定器 → tasks.json + 运行脚本。跑 ⑤ 之前：Haichuan 充值（约 $30–40，余额约 $5）+ 让本 shell 拿到 API key；DESIGN_PREDICTIVE §5 细则 1–19 待审。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -132,7 +132,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`（v1 定稿，P1–P10 全部按推荐）✅ 2026-12-06：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
 - [x] ② 抽出共享核心（规划 / 校验 / 升级）+ 驱动接口；现有 UIA 重放作为桌面驱动 — 方案 A（不改 replay.py）；编译技能并入 ⑥（轨迹已存 raw / step）；桌面驱动只做了离线测试 ✅ 2026-12-06
 - [x] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）— `BrowserDriver` + `compress_aria`；本地小商店 `tests/web/shop`，无头 8 测试（跨页 + within + read 变量 + 新标签页 + 不可逆确认 + run_task 重规划）；真模型未跑 ✅ 2026-12-06
-- [ ] ④ 浏览器 benchmark：6–10 个没学过的任务（本地网页 + 稳定公开网站，单站 / 跨页带新变量），终态可自动判定；开放式任务只做 demo
+- [/] ④ 浏览器 benchmark：8 个没学过的任务（本地 4 站 5 个 + 公开只读 3 个），终态 / 答案自动判定；开放式任务只做 demo — 设计 `docs/BENCH_WEB.md` v1 ✅ 2026-12-06；搭站中
 - [ ] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率
 - [ ] ⑥ 闭环：成功计划自动编译成技能，第二次直接重放
 - [ ] ⑦ 泛化：桌面驱动跑 2–3 个没学过的任务
@@ -240,6 +240,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 决策 | 原因 | 文档 |
 |---|---|---|---|
+| 2026-12-06 | **浏览器 benchmark v1**（BENCH_WEB Q1–Q8）：自建 4 个本地站（shop / mail / admin / booking，服务器端状态可重置）5 个任务 + 公开只读 3 个（the-internet、books.toscrape、todomvc）；调提示词只用开发任务、测试任务先冻结；对照组 B0（Playwright 版 computer use）/ B1 文本单步 / M 多步无预期 / R / R-Haiku / B2 browser-use，同模型 Sonnet；每组每任务 3 次，预算约 $30–40；通过线沿用 DESIGN §4（对 B1），对 B2 只报数；计划格式加 `answer`；每任务 2 组参数，第二组给 ⑥ | Haichuan：全部按推荐；M 让「多步」和「预期」的贡献能拆开；服务器端状态让各组用什么浏览器都能判定；B0 无头不占桌面 | BENCH_WEB |
 | 2026-12-06 | **4.② 模块划分方案 A**：不改 `replay.py`；新增 `drivers/`（base 接口 · desktop 包装 Replayer · browser）和 `predict/`（plan / planner / executor / escalate）；计划步 = 技能步格式；网页技能重放走同一个 executor | Haichuan：「按 A 开工」；浏览器主线马上能开工，桌面 10 任务不用重跑回归；B（Replayer 改走 Driver）留到真需要时 | DESIGN_PREDICTIVE §5 |
 | 2026-12-06 | **预测执行设计 v1**（P1–P10）：分段计划 ≤8 步、写到需看结果为止；预期状态 = 受控谓词（复用技能检查 + 网页版）；元素按 role + name 语义定位；界面压成 aria 树文本、截图仅升级时按需；对不上整段重规划 + 一次超时重试；`read` 步存变量；Sonnet 规划、Haiku 对照；不可逆步标记默认暂停；浏览器 / 桌面共用驱动接口 snapshot/act/check/wait/screenshot；成功轨迹编译成技能（网页技能带起始 url） | Haichuan：全部按推荐；谓词确定、0 成本、可直接编进技能，是相对 UFO² / browser-use 的差异点；语义定位能写未来页面且与 UIA 同构 | DESIGN_PREDICTIVE §3 |
 | 2026-12-04 | **转向预测执行**：目标从「重复任务重放」扩为「没见过的任务第一次也更快」——模型一次出多步计划 + 预期状态，本地结构化校验、只在意外时调模型，成功计划编译成技能；**主攻 browser use**（Playwright），桌面 UIA 作泛化证明；**按 project 做**，不做桌面 app / 产品化；benchmark 用没学过、可自动判定的任务，对照含截图基线与 browser-use；用户版 ③ 之后搁置 | Haichuan 觉得只做重复任务「和脚本一样」，初衷是加速 computer use 本身；人快在「预判 + 只在意外时思考 + 肌肉记忆」，Reflex 只补了肌肉记忆；目标是求职，project 比的是想法和数据；Haichuan 更想做浏览器 | progress Roadmap §4 |
@@ -283,6 +284,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 (05:00) — 4.④ 浏览器 benchmark 设计 v1
+- **做了什么**：起草 `docs/BENCH_WEB.md`（8 个任务 + 判定、六个对照组、指标、预算粗估、通过线），Haichuan 拍板 Q1–Q8 全部按推荐；DESIGN_PREDICTIVE §4 指向它。
+- **决策**：见 Decisions 2026-12-06「浏览器 benchmark v1」。
+- **注意**：跑 ⑤ 要约 $30–40，余额按记账约 $5 → 需充值；本 shell 没有 `ANTHROPIC_API_KEY`。
+- **下一步**：搭本地 4 站 + 服务器 + 判定器。
+- **谁写的**：Claude 起草，Haichuan 决策。
 
 ### 2026-12-06 (04:30) — 4.③ Playwright 浏览器驱动
 - **做了什么**：Haichuan 同意后装 playwright 1.65.3 + Chromium（`.[browser]` 可选依赖）。`drivers/browser.py`：`BrowserDriver`（get_by_role 语义定位、只认可见元素、多个匹配要求 `within`、`within` 支持 `{role, text}` 定位列表行、伪角色 `text`、select / 复选框 set_value、新标签页自动跟随、7 个本地预期）+ `compress_aria`（去链接地址、长文本截断带 `…`、长列表留 15 个）。本地测试站 `tests/web/shop`（搜索 → 结果延迟 300 ms 出现 → 购物车 → 下单，localStorage 存状态）。细则 12–19 写进 DESIGN_PREDICTIVE §5，待 Haichuan 审。

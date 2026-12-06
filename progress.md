@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $41.7 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
-| **Last Activity** | 2026-12-06 · 浏览器 v4（144 次，思考都用 low）：六组都 24/24；R 14.2 s，B1 15.9 s，M 12.7 s，B0 19.3 s，browser-use 20.7 s。R 对 B1 的两条线仍没过（BENCH_WEB §7.5） |
-| **Next Action** | ⑧ 包装：Claude 先出提纲和选项（叙事、README 结构、demo），Haichuan 拍板后再写。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50，BENCH_WEB §7 / §7.1–§7.5。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · ⑧ 包装提纲草案（DESIGN_PREDICTIVE §8，K1–K5）；没有改代码、没有花 API |
+| **Next Action** | Haichuan 定 ⑧ 的 K1–K5（DESIGN_PREDICTIVE §8）→ 整理数据 → 录 GIF → README → write-up → 审。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50，BENCH_WEB §7 / §7.1–§7.5。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -136,7 +136,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率 — 六组（+ M、R-Haiku）+ `scripts/bench_web.py` + `report_web.py` 离线跑通 ✅ 2026-12-06；冒烟 L1 + P1 12/12 ✅ 2026-12-06；正式跑 v1、v2、v3 ✅ 2026-12-06（BENCH_WEB §7.2–§7.3）。v3：四个规划组全 24/24；提速来自多步计划（M 对 B1 耗时 0.74×），预期状态多花约 34% 时间（误报等待 + 回复变长），R 对 B1 耗时未过线
 - [x] ⑥ 闭环：成功计划自动编译成技能，第二次直接重放 — 设计 DESIGN_PREDICTIVE §6（S1–S6 按推荐）；`predict/skill.py` + S / SM 组 ✅ 2026-12-06。同参数 24/24、3.5 s、0.4 次调用；新参数 S 24/24、16.8 s（R 冷启动 19.1 s），只有 P2 / P3 能放完；无预期的 SM 在 L5 静默做错 3/3（BENCH_WEB §7.4）。接管成功后写回技能（S5）留到后面
 - [x] ⑦ 泛化：桌面驱动跑 2–3 个没学过的任务 — 设计 DESIGN_PREDICTIVE §7（G1–G5 按推荐）；驱动、D1–D3、`scripts/bench_desktop.py` 离线完成（2026-12-06）；正式跑 27 次：R 9/9，23.9 s，B0 22.6 s，耗时没过线（§7.2）；已修预期误报（§7.3）；第二轮 R 9/9，17.2 s，B0 23.8 s，过线（§7.4）
-- [ ] ⑧ 包装：README 新叙事（人为什么快 → AI 缺什么 → Reflex 补什么）· 并排 demo 视频 · 技术 write-up
+- [/] ⑧ 包装：README 新叙事（人为什么快 → AI 缺什么 → Reflex 补什么）· 并排 demo 视频 · 技术 write-up — 提纲草案 DESIGN_PREDICTIVE §8，K1–K5 待定（2026-12-06）
 - [ ] ⑨（有效果后）WebArena 子集正式数据
 
 ---
@@ -308,6 +308,12 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 — 4.⑧ 包装提纲草案
+- **做了什么**：看现有 README、demo 和数据，写 DESIGN_PREDICTIVE §8（K1–K5、README 结构、工作顺序）。
+- **要点**：推荐主线「第一次少想几次，第二次不用想」；demo 用 L2，它的耗时比值等于 8 个任务的平均；没成立的想法照实写。
+- **待定**：K1–K5。
+- **谁写的**：Claude。
 
 ### 2026-12-06 — 浏览器 v4 结果
 - **做了什么**：跑完 144 次（$4.54，没有 API 失败），写 BENCH_WEB §7.5。

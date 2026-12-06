@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $8.6 |
 | **Blocker** | 无 |
-| **Last Activity** | 2026-12-06 · DESIGN_PREDICTIVE v1 定稿（P1–P10 全部按推荐） |
-| **Next Action** | 4.② 抽共享核心 + 驱动接口：Claude 先出模块划分方案，Haichuan 确认后再写。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
+| **Last Activity** | 2026-12-06 · 4.② 共享核心 + 驱动接口（drivers/ + predict/，离线 134/134） |
+| **Next Action** | Haichuan 审 DESIGN_PREDICTIVE §5 实现细则 → 4.③ Playwright 驱动（需同意安装 playwright + Chromium 约 150 MB）。可顺手：PyPI 发布（需 Haichuan 账号 + token） |
 
 ---
 
@@ -130,7 +130,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 4. 预测执行 — 主攻 browser use，桌面作泛化证明（2026-12-04 开始，约 2–3 周）
 - [x] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`（v1 定稿，P1–P10 全部按推荐）✅ 2026-12-06：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
-- [ ] ② 抽出共享核心（规划 / 校验 / 升级 / 编译技能）+ 驱动接口；现有 UIA 重放作为桌面驱动
+- [x] ② 抽出共享核心（规划 / 校验 / 升级）+ 驱动接口；现有 UIA 重放作为桌面驱动 — 方案 A（不改 replay.py）；编译技能并入 ⑥（轨迹已存 raw / step）；桌面驱动只做了离线测试 ✅ 2026-12-06
 - [ ] ③ Playwright 浏览器驱动（DOM 快照、元素动作、预期状态检查）
 - [ ] ④ 浏览器 benchmark：6–10 个没学过的任务（本地网页 + 稳定公开网站，单站 / 跨页带新变量），终态可自动判定；开放式任务只做 demo
 - [ ] ⑤ 对照实验：截图基线 · DOM 文本逐步调用 · browser-use · Reflex 完整模式（多步计划 + 预测校验）；指标：耗时 / 调用次数 / 成本 / 成功率
@@ -240,6 +240,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 决策 | 原因 | 文档 |
 |---|---|---|---|
+| 2026-12-06 | **4.② 模块划分方案 A**：不改 `replay.py`；新增 `drivers/`（base 接口 · desktop 包装 Replayer · browser）和 `predict/`（plan / planner / executor / escalate）；计划步 = 技能步格式；网页技能重放走同一个 executor | Haichuan：「按 A 开工」；浏览器主线马上能开工，桌面 10 任务不用重跑回归；B（Replayer 改走 Driver）留到真需要时 | DESIGN_PREDICTIVE §5 |
 | 2026-12-06 | **预测执行设计 v1**（P1–P10）：分段计划 ≤8 步、写到需看结果为止；预期状态 = 受控谓词（复用技能检查 + 网页版）；元素按 role + name 语义定位；界面压成 aria 树文本、截图仅升级时按需；对不上整段重规划 + 一次超时重试；`read` 步存变量；Sonnet 规划、Haiku 对照；不可逆步标记默认暂停；浏览器 / 桌面共用驱动接口 snapshot/act/check/wait/screenshot；成功轨迹编译成技能（网页技能带起始 url） | Haichuan：全部按推荐；谓词确定、0 成本、可直接编进技能，是相对 UFO² / browser-use 的差异点；语义定位能写未来页面且与 UIA 同构 | DESIGN_PREDICTIVE §3 |
 | 2026-12-04 | **转向预测执行**：目标从「重复任务重放」扩为「没见过的任务第一次也更快」——模型一次出多步计划 + 预期状态，本地结构化校验、只在意外时调模型，成功计划编译成技能；**主攻 browser use**（Playwright），桌面 UIA 作泛化证明；**按 project 做**，不做桌面 app / 产品化；benchmark 用没学过、可自动判定的任务，对照含截图基线与 browser-use；用户版 ③ 之后搁置 | Haichuan 觉得只做重复任务「和脚本一样」，初衷是加速 computer use 本身；人快在「预判 + 只在意外时思考 + 肌肉记忆」，Reflex 只补了肌肉记忆；目标是求职，project 比的是想法和数据；Haichuan 更想做浏览器 | progress Roadmap §4 |
 | 2026-11-29 | 定位改为技能编译与带检查重放层 | 感知/批量层已被开源项目覆盖；Windows 桌面重放仍空缺 | V0.2 / V0.3 |
@@ -282,6 +283,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-06 (03:40) — 4.② 共享核心 + 驱动接口
+- **做了什么**：按方案 A 新增 `reflex_replay/drivers/`（`base.py` 接口 + `DriverError`；`desktop.py` 包装现有 Replayer，新增 UIA → 缩进文本快照；`browser.py` 骨架，动作 / 预期键名已定）和 `reflex_replay/predict/`（`plan.py` 回复校验 → 技能格式步骤；`planner.py` 提示词 + 调模型，无效回复纠正一次；`executor.py` `run_segment` / `run_task`；`escalate.py` 多等一次 → 整段重规划，连续 2 次失败附截图）。实现细则 11 条写进 DESIGN_PREDICTIVE §5，待 Haichuan 审。
+- **验证**：新增 `tests/test_predict.py` 28 个（假商店站点跨页执行、read 变量、post 失配描述、慢元素重试、不可逆确认、重规划 + 截图、停止条件、假 Anthropic 客户端、桌面驱动包装）；离线 134/134。顺手修 `test_sdk` 3 个用例：依赖进程里有 API key（本 shell 没有），改为测试内设假 key。
+- **没做**：真机 / 真模型都没跑；编译技能并入 ⑥。
+- **下一步**：Haichuan 审 §5 细则；4.③ Playwright 驱动（需同意安装 playwright + Chromium）。
+- **谁写的**：Haichuan 定方案 A，Claude 实现。
 
 ### 2026-12-06 (03:00) — DESIGN_PREDICTIVE v1 定稿
 - **做了什么**：Haichuan 拍板 P1–P10，全部按推荐（P1 分段 ≤8 步 · P2 受控谓词 · P3 role+name · P4 aria 树 · P5–P10 按草案）；设计文档改为 v1，Roadmap 4.① 勾选。§4 通过线仍为建议，4.④ 定任务时再确认。

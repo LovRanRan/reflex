@@ -118,6 +118,7 @@ def test_pick_best_prefers_all_params_then_fewest_steps():
 ])
 def test_learn_rejects_bad_input_before_doing_anything(kw, msg, tmp_path, monkeypatch):
     monkeypatch.setenv("REFLEX_HOME", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")  # the key check runs first; never called
     args = {"skill_id": "save_note", "task": "type {text}", "params": {"text": "x"}, **kw}
     with pytest.raises((sdk.LearnError, checks.CheckError), match=msg):
         sdk.learn(args.pop("skill_id"), args.pop("task"), **args)

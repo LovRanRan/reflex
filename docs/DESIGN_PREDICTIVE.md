@@ -75,7 +75,28 @@
 - **指标**：成功率、耗时、调模型次数、成本、每段平均执行步数、升级率
 - **通过线（建议）**：R 相对 B1 调用次数 ≤ 1/2、耗时 ≤ 0.6×，成功率不低于 B1 − 5 pp
 
-## 5. 实现位置（草）
-- `reflex_replay/drivers/`（base / browser / desktop）
-- `reflex_replay/predict/`（快照压缩、规划提示、执行器、升级）
-- `benchmarks/web/`（本地站点 + 任务 + 判定）
+## 5. 实现（4.② 方案 A，2026-12-06）
+不改 `replay.py`；新代码只通过驱动接口碰界面。`benchmarks/web/`（本地站点 + 任务 + 判定）留到 4.④。
+
+| 文件 | 内容 |
+|---|---|
+| `drivers/base.py` | `Driver`：`snapshot` / `act` / `check` / `wait`（轮询，返回没满足的预期）/ `screenshot`；`DriverError` = 计划该知道的失败（交回模型），其他异常 = 崩溃 |
+| `drivers/desktop.py` | `DesktopDriver`：包装现有 `Replayer`（`act` / `_check` 原样调用），新增 UIA 元素 → 缩进文本快照 |
+| `drivers/browser.py` | 骨架：动作 / 预期 / 目标键名已定，实现留 4.③ |
+| `predict/plan.py` | 模型回复 → 校验 → 技能格式的步骤（`Segment`） |
+| `predict/planner.py` | 提示词 + 调模型（无状态，每次一条用户消息）|
+| `predict/executor.py` | `run_segment`（本地、0 调用）· `run_task`（主循环）|
+| `predict/escalate.py` | 对不上时怎么办：多等一次 → 整段重规划；`Failure` 描述 |
+
+**实现细则（Claude 定，待 Haichuan 审）**
+1. 计划步就是技能步：`expect` → `post`；有目标的步自动加 `pre: [{"exists": "@target"}]`（等元素出现，没出现 = pre 失败 = 交回模型）。
+2. `set_value` 没写预期时默认 `value_equals(@target, value)`；其余步（`read` 除外）没预期 = 计划无效。
+3. `"done": true` 带步骤 = 这些步都对上就算完成（省一次调用）；超过 8 步截断并把 done 置为 false。
+4. 无效回复给一次纠正机会（算一次调用），再错就停（`planner_error`）。
+5. 超时重试：pre / post 都按同样超时多等一次（P5「再等一会儿」）。
+6. 截图（P5「必要时」）：不让模型自己要，**连续 2 次失败**时自动附上截图，省一个来回。
+7. 不可逆步没有确认：不算失配，任务停下返回 `needs_confirmation` + 该步（沿用 MCP 默认）。
+8. 停止条件：`max_calls`（默认 20）、`budget_usd`、`planner_error`、`needs_confirmation`。
+9. 轨迹同时存计划原样（`raw`，含 `{param}` / `{$var}`）和实际执行版（`step`），供 4.⑥ 编译技能。
+10. 结果单独记 `model_s`（等模型的时间），便于拆「调用次数 × 单次耗时 + 本地执行」。
+11. 桌面驱动动作：launch / click / set_value / type_text / key / read；预期用现有技能检查的子集。

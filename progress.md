@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $48.7 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
-| **Last Activity** | 2026-12-06 · ⑩ 完成：换参数后技能 6.7 s，第一次做 18.1 s，都是 30/30；「数据变了」6/6（旧技能 0/6）。三条通过线都过；README 和文章里的新内容 Haichuan 已确认 |
-| **Next Action** | Haichuan 定下一步（PyPI 需要账号和 token；D39 方案 B）。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50、§9.1 细则 51–58，BENCH_WEB §7 / §7.1–§7.7。 |
+| **Last Activity** | 2026-12-07 · PyPI 发布准备好：`publish.yml`、包信息；0.1.0 在全新 Python 3.11 环境里试装，离线 228/228，README 例子跑通。还没发布 |
+| **Next Action** | PyPI：Haichuan 在 PyPI 填好 trusted publisher 并同意 → 合并分支 `release-0.1.0`，发 GitHub release `v0.1.0`（自动上传）。之后：D39 方案 B。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50、§9.1 细则 51–58，BENCH_WEB §7 / §7.1–§7.7。 |
 
 ---
 
@@ -118,7 +118,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
 - [x] ① pip 包 + 稳定 SDK 接口 — D52–D81；`pip install -e .` 可用（PyPI 发布并入 ②）；验收：T7–T10 由 SDK 在 4 个新应用做成，Benchmark 10 任务热 50/50、7.0× ✅ 2026-12-04
-- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；learn_skill 经 MCP 实测 ✅（暴露 D88 / D89）；待：PyPI
+- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；learn_skill 经 MCP 实测 ✅（暴露 D88 / D89）；PyPI 发布已准备好（2026-12-07），待 Haichuan 同意发布
 - [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
 - [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
@@ -316,6 +316,13 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-07 — PyPI 发布准备
+- **做了什么**：`.github/workflows/publish.yml`（发 GitHub release 才触发；PyPI trusted publishing，不存 token；标签要和版本号一致）。`pyproject.toml` 补全信息，版本号只写在 `reflex_replay/__init__.py`。README 的图片和链接改成完整网址，PyPI 页面上才显示得出来。
+- **依赖**：`cua-driver` 锁在 0.58.x（最新 0.73.1，没测过）；`anthropic>=2.14,<3`。
+- **分支 `release-0.1.0`**：版本号 0.1.0，README 的安装说明改成 `pip install "reflex-replay[browser]"`。发布时才并入 main，免得 README 先写了却装不到。
+- **验证**：`twine check --strict` 过。全新 Python 3.11 环境装 wheel（anthropic 2.17.0），离线 228/228；README 浏览器例子跑通（5.6 s / 2 次调用，再 2.7 s / 1 次）。没验证：桌面技能没有用装好的包实跑；workflow 没在 GitHub 上跑过。
+- **谁写的**：Claude。
 
 ### 2026-12-06 — 4.⑩ README 和文章确认
 - **做了什么**：Haichuan 看过 README 和 `docs/WRITEUP.md` 里 ⑩ 的新内容，「可以」，定稿。没有改代码。

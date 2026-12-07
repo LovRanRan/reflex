@@ -13,7 +13,7 @@ think every time. Reflex gives them the second part:
 - **If the screen does not match, Reflex asks too.** Every step is checked. A failed check goes back to Claude instead of
   clicking on blindly.
 
-![The same order placed twice, side by side in real time: 14.3 seconds and 6 model calls the first time, 2.5 seconds and none the second time](docs/demo_web.gif)
+![The same order placed twice, side by side in real time: 14.3 seconds and 6 model calls the first time, 2.5 seconds and none the second time](https://raw.githubusercontent.com/LovRanRan/reflex/main/docs/demo_web.gif)
 
 *Look up a promotion code, apply it, add gift wrap, place the order. Real speed on a local test shop, including browser
 start and model time. Each side is the median of three runs, not the best one.*
@@ -32,7 +32,7 @@ One Windows 11 machine, Claude Sonnet 5.5.
 
 - **Desktop:** Notepad, Explorer, Calculator, Paint, Edge, Word and Excel, 4.6× to 11.3× per task. The first time is
   our own screenshot agent (Claude computer use) at the default thinking effort. In the browser, low
-  effort made that agent 8 % faster. Every task: [`benchmarks/REPORT.md`](benchmarks/REPORT.md).
+  effort made that agent 8 % faster. Every task: [`benchmarks/REPORT.md`](https://github.com/LovRanRan/reflex/blob/main/benchmarks/REPORT.md).
 - **Browser:** the first time is Reflex planning with Claude. Five tasks replay with no model call. Three end in a
   question about the page, and Claude writes that answer.
 - **New inputs in the browser** means another product category, customer or number of orders. When a skill is made, Claude
@@ -46,7 +46,7 @@ One Windows 11 machine, Claude Sonnet 5.5.
 
 Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
 
-![Demo: a skill runs Calculator and Notepad in the background while the user keeps typing in another window](docs/demo.gif)
+![Demo: a skill runs Calculator and Notepad in the background while the user keeps typing in another window](https://raw.githubusercontent.com/LovRanRan/reflex/main/docs/demo.gif)
 
 *A skill computes (123 + 456) × 7 in Calculator and saves the result with Notepad while a "user" types in another
 window. All 143 keystrokes arrived. Other windows are blanked out.*
@@ -84,8 +84,8 @@ screenshot agent. 8 browser tasks × 3 runs, low effort, every row 24/24:
   agent. After we fixed false alarms it was 17.2 s against 23.8 s, but we chose those fixes while looking at the same
   tasks, and the screenshot agent spent 11 s per run on waits it had written itself.
 
-The longer story, including the mistake that made Reflex look 26 % faster for a while: [`docs/WRITEUP.md`](docs/WRITEUP.md).
-Raw data: [`benchmarks/`](benchmarks).
+The longer story, including the mistake that made Reflex look 26 % faster for a while: [`docs/WRITEUP.md`](https://github.com/LovRanRan/reflex/blob/main/docs/WRITEUP.md).
+Raw data: [`benchmarks/`](https://github.com/LovRanRan/reflex/tree/main/benchmarks).
 
 ## How it works
 
@@ -250,4 +250,4 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](https://github.com/LovRanRan/reflex/blob/main/LICENSE).

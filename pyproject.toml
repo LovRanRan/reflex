@@ -1,13 +1,21 @@
 [project]
 name = "reflex-replay"
-version = "0.1.0.dev0"
-description = "Skill compilation and verified replay for computer-use agents on Windows"
+dynamic = ["version"]
+description = "Computer-use agents that think once: compile a finished run into a skill, replay it locally, check every step"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["agents", "computer-use", "browser-automation", "ui-automation", "claude", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+]
 dependencies = [
-    "anthropic>=0.40",
-    "cua-driver",
+    "anthropic>=2.14,<3",
+    "cua-driver>=0.58.1,<0.59",  # 0.x: later versions are not tested
     "pydantic>=2",
     "mss>=9",
     "pyautogui>=0.9.54",
@@ -27,8 +35,11 @@ mcp = ["mcp>=1.10"]
 browser = ["playwright>=1.51"]  # then: python -m playwright install chromium
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "reflex_replay.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["reflex_replay*"]

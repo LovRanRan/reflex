@@ -143,6 +143,18 @@ def test_login_window_left_open(home, mail, monkeypatch):  # noqa: F811
         started[0].wait()
 
 
+def test_window_closed_but_the_browser_stays(home, mail, monkeypatch):  # noqa: F811
+    """Chrome kept running without a window in the first real test (an extension)."""
+    if not logins.installed():
+        pytest.skip("no Chrome or Edge")
+    monkeypatch.setattr(logins, "ARGS", [*logins.ARGS, "--headless=new", "--remote-debugging-port=0"])  # stays
+    end = time.monotonic() + 2
+    monkeypatch.setattr(logins, "has_window", lambda pid: time.monotonic() < end)
+    monkeypatch.setattr(logins, "FLUSH_S", 1.0)
+    assert rr.log_in(mail[0], timeout_s=20, log=lambda m: None) == "127.0.0.1"
+    assert logins.saved() == ["127.0.0.1"] and not logins.in_use(home / "logins" / "127.0.0.1" / "profile")
+
+
 def test_passwords_are_never_typed_or_kept(home, mail, model):  # noqa: F811
     box = {"role": "textbox", "label": "Password"}
     model(Model([], [{"steps": [{"action": "set_value", "target": box, "value": "hunter22"}]}]))

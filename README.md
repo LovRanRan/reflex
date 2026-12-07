@@ -183,6 +183,8 @@ rr.log_out("https://github.com")      # deletes the login from this PC
   address" cannot get it there. Sending, submitting, paying and deleting still ask first. Smaller changes, like adding
   something to a cart, do not.
 - The pages a skill opens are sent to the Claude API. Reflex does not keep them, only the steps and the answer.
+- "Continue with Google" works, but leaves your Google login in that website's profile too. Skills cannot open Google's
+  pages from there. Use the site's own password to keep them apart completely.
 - Some sites refuse automated browsers or forget the login when the browser closes. Reflex does not try to get around that.
 
 ### On the desktop
@@ -277,7 +279,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 - **Unfamiliar websites often fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24.
   Some causes are fixed since. Content inside frames, like full-page ads, is still invisible to it.
 - **Logins are new.** They were tested on a small mail site of our own, with one planted instruction (ignored 5 times out of
-  5), not yet on real websites. A link on the same website that changes something when it is opened is not asked about.
+  5), and on GitHub with one read-only task. A link on the same website that changes something when it is opened is not asked about.
 - **Small benchmarks.** 10 desktop and 18 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
 - **Desktop skills repeat, they do not decide.** If the right steps depend on what is on screen, they do what the recorded
   run did. Only browser skills can ask about a choice, and only where Claude marked one.

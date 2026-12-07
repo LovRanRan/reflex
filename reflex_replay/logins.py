@@ -25,7 +25,11 @@ from urllib.parse import urlsplit
 from . import home
 
 WAIT_S = 600.0  # for the user to log in
-ARGS = ["--no-first-run", "--no-default-browser-check", "--disable-background-mode"]
+FLUSH_S = 35.0  # the browser writes new cookies to disk at least every 30 s
+# Whoever logs in with "Continue with Google" also signs in Chrome itself: in the first real test it fetched 20 of the
+# user's extensions into this profile, and one kept Chrome running after its window was closed. Hence the last three.
+ARGS = ["--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disable-extensions",
+        "--disable-sync", "--allow-browser-signin=false"]
 
 
 def site_of(url: str) -> str:
@@ -69,6 +73,25 @@ def in_use(profile: Path) -> bool:
     return (profile / "lockfile").exists()
 
 
+def has_window(pid: int) -> bool:
+    """The process shows a window (minimized counts)."""
+    import ctypes
+    from ctypes import wintypes
+
+    u32, found = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd: int, _: int) -> bool:
+        owner = wintypes.DWORD()
+        u32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(owner))
+        if owner.value == pid and u32.IsWindowVisible(wintypes.HWND(hwnd)):
+            found.append(hwnd)
+        return True
+
+    u32.EnumWindows(cb, 0)
+    return bool(found)
+
+
 def installed(only: str | None = None) -> tuple[str, str] | None:
     """(Playwright's name for it, path) of the Chrome or Edge on this PC."""
     for name, part in (("chrome", r"Google\Chrome\Application\chrome.exe"),
@@ -97,9 +120,19 @@ def log_in(url: str, *, timeout_s: float = WAIT_S, log: Callable[[str], None] = 
     profile.mkdir(parents=True, exist_ok=True)
     log(f"Log in to {site} in the window that opens (tick \"stay signed in\"), then close the window.")
     end = time.monotonic() + timeout_s
+    seen, gone = False, 0.0  # the window; since when it is gone
     p = subprocess.Popen([found[1], f"--user-data-dir={profile}", *ARGS, url], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     while p.poll() is None or in_use(profile):
+        if p.poll() is None and has_window(p.pid):
+            seen, gone = True, 0.0
+        elif seen and not gone:
+            gone = time.monotonic()
+        elif seen and time.monotonic() - gone >= FLUSH_S:  # closed, but the browser stays: everything is on disk now
+            p.kill()
+            p.wait()
+            seen = False
+            continue
         if time.monotonic() >= end:
             raise RuntimeError(f"the login window for {site} is still open after {timeout_s / 60:.0f} minutes. Close it "
                                "and log in again: what you did there is kept")

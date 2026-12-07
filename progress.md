@@ -68,11 +68,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | Field | Value |
 |---|---|
-| **Current Phase** | 简历版 ✅ · 用户版 ①② 基本完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
-| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 1/9 · 已花 API ≈ $48.7 |
+| **Current Phase** | 简历版 ✅ · 用户版 ①② 完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
+| **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 2/9 · 已花 API ≈ $48.7 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
-| **Last Activity** | 2026-12-07 · PyPI 发布准备好：`publish.yml`、包信息；0.1.0 在全新 Python 3.11 环境里试装，离线 228/228，README 例子跑通。还没发布 |
-| **Next Action** | PyPI：Haichuan 在 PyPI 填好 trusted publisher 并同意 → 合并分支 `release-0.1.0`，发 GitHub release `v0.1.0`（自动上传）。之后：D39 方案 B。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50、§9.1 细则 51–58，BENCH_WEB §7 / §7.1–§7.7。 |
+| **Last Activity** | 2026-12-07 · **0.1.0 已发布到 PyPI**：`pip install "reflex-replay[browser]"`，https://pypi.org/project/reflex-replay/ |
+| **Next Action** | Haichuan 定下一步（剩 D39 方案 B）。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50、§9.1 细则 51–58，BENCH_WEB §7 / §7.1–§7.7。 |
 
 ---
 
@@ -118,7 +118,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
 - [x] ① pip 包 + 稳定 SDK 接口 — D52–D81；`pip install -e .` 可用（PyPI 发布并入 ②）；验收：T7–T10 由 SDK 在 4 个新应用做成，Benchmark 10 任务热 50/50、7.0× ✅ 2026-12-04
-- [/] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；learn_skill 经 MCP 实测 ✅（暴露 D88 / D89）；PyPI 发布已准备好（2026-12-07），待 Haichuan 同意发布
+- [x] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；learn_skill 经 MCP 实测 ✅（暴露 D88 / D89）；0.1.0 已发布到 PyPI ✅ 2026-12-07
 - [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
 - [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
@@ -126,7 +126,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [ ] 未传参数时可选由 Claude 自动标注参数
 - [ ] 文档 + quickstart（首次跑通 ≤10 分钟）
 - [ ] 首批外部用户 + 反馈记录
-- 注：2026-12-04 转向预测执行后，③ 之后整体搁置（按 project 做、不做产品化）；② 的 PyPI 可顺手完成；现有不可逆确认够 demo 用
+- 注：2026-12-04 转向预测执行后，③ 之后整体搁置（按 project 做、不做产品化）；② 的 PyPI 已完成（2026-12-07）；现有不可逆确认够 demo 用
 
 ### 4. 预测执行 — 主攻 browser use，桌面作泛化证明（2026-12-04 开始，约 2–3 周）
 - [x] ① 设计文档 `docs/DESIGN_PREDICTIVE.md`（v1 定稿，P1–P10 全部按推荐）✅ 2026-12-06：计划格式（元素动作 + 预期状态，复用技能检查）· 本地校验与升级规则 · DOM / UIA 压缩成文本 · 驱动接口
@@ -316,6 +316,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-07 — 0.1.0 发布到 PyPI
+- **做了什么**：Haichuan 填好 trusted publisher，说「发布」。`release-0.1.0` 并入 main，发 GitHub release `v0.1.0`，workflow 一次通过，PyPI 上有 wheel 和 sdist。
+- **验证**：全新 Python 3.12 环境从 PyPI 安装，`reflex-mcp` 能启动，README 浏览器例子跑通（5.1 s / 2 次调用，再 2.8 s / 1 次）。没验证：桌面技能没有用装好的包实跑。
+- **以后发新版**：改 `reflex_replay/__init__.py` 的版本号，推送，发同名的 GitHub release（`vX.Y.Z`）。
 
 ### 2026-12-07 — PyPI 发布准备
 - **做了什么**：`.github/workflows/publish.yml`（发 GitHub release 才触发；PyPI trusted publishing，不存 token；标签要和版本号一致）。`pyproject.toml` 补全信息，版本号只写在 `reflex_replay/__init__.py`。README 的图片和链接改成完整网址，PyPI 页面上才显示得出来。

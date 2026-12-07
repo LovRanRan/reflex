@@ -146,33 +146,28 @@ $env:ANTHROPIC_API_KEY = "<your key>"
 ### In the browser
 
 ```python
-from dataclasses import asdict
+import reflex_replay as rr
 
-from reflex_replay.drivers.browser import BrowserDriver
-from reflex_replay.predict import run_task
-from reflex_replay.predict.ask import prepare, replay
-from reflex_replay.predict.planner import Planner
-from reflex_replay.predict.skill import compile_trace
-
-url, claude = "https://books.toscrape.com", Planner(effort="low")
-task = "Find the cheapest book in the {category} category and report its title and price."
-
-browser = BrowserDriver(url)                            # headless=False to watch
-first = run_task(browser, task.format(category="Travel"), claude)
-print(first.answer, first.model_calls, first.elapsed_s)
-browser.close()
-
-skill = compile_trace(asdict(first), task, {"category": "Travel"}, start_url=url)
-skill = prepare(skill, asdict(first), claude, url)      # one call: what was picked from the page?
-browser = BrowserDriver(url)
-again = replay(browser, skill, {"category": "Poetry"}, claude)
-print(again.answer, again.model_calls, again.elapsed_s)
-browser.close()
+first = rr.learn("cheapest_book", "Find the cheapest book in the {category} category and report its title and price.",
+                 params={"category": "Travel"}, url="https://books.toscrape.com")
+again = rr.run("cheapest_book", params={"category": "Poetry"})
+print(first.answer, again.answer, sep="\n")
 ```
 
-One run of this took 4.8 s and 2 model calls for Travel, then 2.5 s and 1 call for Poetry (the call writes the answer).
-Claude marks steps that submit, pay, delete or send something. They stop the run unless you pass `confirm=`, a function
-that gets the step and returns True or False.
+This is newer than 0.1.1 on PyPI. Until 0.2.0 is out, install it from here:
+
+```powershell
+pip install "reflex-replay[browser,mcp] @ git+https://github.com/LovRanRan/reflex"
+```
+
+`learn()` does the task once in a browser in the background (`show=True` to watch) and saves the skill. One run of this
+took 5.5 s and 2 model calls for Travel, plus browser start and one call to mark choices ($0.03 in total). Poetry then took
+3.2 s and 1 call, which writes the answer ($0.01).
+
+- Every run starts in an empty browser, so nothing is logged in yet.
+- Both ask before a step that cannot be undone, like placing an order. `confirm="auto"` says yes to all of them. After a
+  no, `learn()` saves nothing.
+- A run stops before the next model call once it has cost $0.25 (`max_fallback_usd=`), learning at $0.50 (`max_cost_usd=`).
 
 ### On the desktop
 
@@ -198,13 +193,20 @@ allows it, for a test account). `run()` asks before a marked step, and before su
 
 ### Use it from Claude (MCP)
 
-`reflex-mcp` exposes four tools over stdio: `list_skills`, `run_skill` (0 model calls; stops before anything that
-cannot be undone until the user confirms, then `allow_irreversible=true`; repairs one mismatched step
-for at most $0.10), `learn_skill` (a background job that drives the real mouse and keyboard for minutes)
-and `get_job`.
+`reflex-mcp` exposes four tools over stdio:
+
+- `learn_skill`: with a `url`, Claude does the task once in a browser in the background, usually in under a minute.
+  Without one, it drives the real mouse and keyboard for minutes. (`url` is newer than 0.1.1, see above.)
+- `run_skill`: replays a skill. On the desktop that takes no model calls, and repairing one mismatched step costs at most
+  $0.10. Browser skills may ask Claude on the way.
+- `list_skills`, and `get_job` for anything that takes longer than 45 seconds.
+
+`run_skill` and learning on a website stop before anything that cannot be undone. Claude then asks you, and calls again
+with `allow_irreversible=true`. Learning on the desktop does not stop: it really does the task. Reflex makes its own model
+calls, so it needs the API key.
 
 ```powershell
-pip install "reflex-replay[mcp]"
+pip install "reflex-replay[mcp,browser]"
 claude mcp add reflex -- D:\Reflex\.venv\Scripts\reflex-mcp.exe          # Claude Code
 ```
 
@@ -221,7 +223,8 @@ Microsoft Store build keeps it under `%LOCALAPPDATA%\Claude-Data\claude_*\`):
 ```
 
 Then ask in a chat: *"Use Reflex to print D:\work\page.html to D:\work\out.pdf"*. Claude picks
-`edge_print_pdf` from `list_skills` (each skill lists its task and example params) and replays it.
+`edge_print_pdf` from `list_skills` (each skill lists its task and example params) and replays it. Or: *"Teach Reflex to
+find the cheapest book in a category on books.toscrape.com, starting with Travel"*, and later *"the same for Poetry"*.
 
 ### Run the benchmarks
 
@@ -245,7 +248,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 | `reflex_replay/predict/` · `drivers/` | plan several steps, run and check them, compile and replay browser skills |
 | `reflex_replay/recorder.py` · `compiler.py` · `background.py` · `reads.py` · `cleaner.py` | desktop: record, compile, clean up |
 | `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | desktop: replay, one-step repair, versions |
-| `reflex_replay/sdk.py` · `mcp_server.py` | `learn` / `run` / `list_skills`, MCP server |
+| `reflex_replay/sdk.py` · `web.py` · `mcp_server.py` | `learn` / `run` / `list_skills`, their browser part, MCP server |
 | `reflex_replay/marks.py` | steps that cannot be undone |
 | `skills/` · `benchmarks/web/skills/` | compiled skills |
 | `benchmarks/` | tasks, test sites, raw results, reports |
@@ -256,6 +259,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
 - **Unfamiliar websites often fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24.
   Some causes are fixed since. Content inside frames, like full-page ads, is still invisible to it.
+- **No logins in the browser yet.** Every browser skill starts in an empty browser.
 - **Small benchmarks.** 10 desktop and 18 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
 - **Desktop skills repeat, they do not decide.** If the right steps depend on what is on screen, they do what the recorded
   run did. Only browser skills can ask about a choice, and only where Claude marked one.

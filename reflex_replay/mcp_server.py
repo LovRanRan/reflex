@@ -11,9 +11,11 @@ Tools:
                                         be undone (D83) and skills never checked for them, and stops
                                         before a repair or an optional step that cannot be undone (D93)
   learn_skill(skill_id, task, params)   background job (minutes): Claude does the task, Reflex compiles it
-  get_job(job_id)                       progress / result of a learn job
+  get_job(job_id)                       progress / result of a job
+With url, learn_skill does the task in a browser in the background, and run_skill replays it there
+(DESIGN_PREDICTIVE §10). Both are jobs: if one is not finished after WAIT_S, the tool returns its job_id.
 stdout carries the protocol: everything Reflex prints goes to stderr while a tool runs. Only one job
-that drives the desktop runs at a time.
+that drives the desktop runs at a time; browser jobs run next to it, one after the other.
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ from typing import Any
 
 from . import marks, sdk
 
-MAX_FALLBACK_USD = 0.10
+MAX_FALLBACK_USD = 0.10  # desktop; browser skills: web.RUN_USD
+WAIT_S = 45.0            # some clients give up on a tool call after 60 s
 
 
 class Desk:
@@ -97,11 +100,14 @@ class Jobs:
     def __init__(self) -> None:
         self.jobs: dict[str, dict[str, Any]] = {}
 
-    def start(self, desk: Desk, what: str, fn) -> dict[str, Any]:
-        desk.acquire(what)
+    def start(self, desk: Desk | None, what: str, fn) -> dict[str, Any]:
+        """desk None: a browser job. It does not touch the desktop and prints nothing, so stdout stays as it is (two jobs
+        redirecting it at once would put it back in the wrong order)."""
+        if desk:
+            desk.acquire(what)
         jid = uuid.uuid4().hex[:8]
         job = {"job_id": jid, "what": what, "status": "running", "started": time.time(), "log": [],
-               "result": None, "error": None}
+               "result": None, "error": None, "over": threading.Event()}
         self.jobs[jid] = job
 
         def log(msg: str) -> None:
@@ -110,7 +116,7 @@ class Jobs:
 
         def body() -> None:
             try:
-                with contextlib.redirect_stdout(sys.stderr):
+                with contextlib.redirect_stdout(sys.stderr) if desk else contextlib.nullcontext():
                     job["result"] = fn(log)
                 job["status"] = "done"
             except Exception as e:  # noqa: BLE001 - reported to the client
@@ -118,7 +124,9 @@ class Jobs:
                 traceback.print_exc(file=sys.stderr)
             finally:
                 job["ended"] = time.time()
-                desk.release()
+                if desk:
+                    desk.release()
+                job["over"].set()
 
         threading.Thread(target=body, daemon=True, name=f"reflex-job-{jid}").start()
         return job
@@ -138,7 +146,8 @@ def skill_facts(skill: dict[str, Any]) -> dict[str, Any]:
     irr = [{"step": i, "action": st["action"], "target": (st.get("target") or {}).get("label") or st.get("value"),
             **({"only_if_asked": True} if st.get("optional") else {})}  # e.g. "Yes" if the file exists already
            for i, st in enumerate(steps) if st.get("side_effect") == "irreversible"]
-    fg = sum(1 for st in steps if st["action"] == "type_text" or (st["action"] == "key" and not st.get("bg")))
+    fg = 0 if skill.get("driver") == "browser" else \
+        sum(1 for st in steps if st["action"] == "type_text" or (st["action"] == "key" and not st.get("bg")))
     return {"irreversible_steps": irr, "checked": bool(skill.get("marked")), "foreground_steps": fg}
 
 
@@ -176,6 +185,7 @@ class Reflex:
                  lock_path: str | Path | None = None) -> None:
         self.skills_dir, self.model = skills_dir, model
         self.desk, self.jobs = Desk(lock_path), Jobs()
+        self.browser = threading.Lock()
 
     def list_skills(self) -> list[dict[str, Any]]:
         from . import skills as store
@@ -186,8 +196,55 @@ class Reflex:
             out.append({**s, **skill_facts(sk)})
         return out
 
+    def _in_browser(self, what: str, fn) -> dict[str, Any]:
+        """Run fn(log) -> result as a browser job; its result, or after WAIT_S its job_id."""
+        def queued(log):
+            if not self.browser.acquire(blocking=False):
+                log("waiting for another browser job")
+                self.browser.acquire()
+            try:
+                return fn(log)
+            finally:
+                self.browser.release()
+
+        job = self.jobs.start(None, what, queued)
+        if not job["over"].wait(WAIT_S):
+            return {"job_id": job["job_id"], "status": "running",
+                    "note": "Still working in a browser in the background; the user can go on using the PC. "
+                            "Call get_job(job_id) in about 20 seconds."}
+        return job["result"] if job["status"] == "done" else {"ok": False, "error": job["error"]}
+
+    def _run_web(self, skill_id: str, params: dict[str, str] | None, allow: bool, fallback: bool, note: str | None,
+                 show: bool) -> dict[str, Any]:
+        def fn(log):
+            r = sdk.run(skill_id, params or {}, fallback=fallback, model=self.model, confirm="auto" if allow else "no",
+                        skills_dir=self.skills_dir, show=show)
+            out = {"ran": True, **jsonable(asdict(r)), **({"note": note} if note else {})}
+            if r.needs_ok:
+                out.update(needs_confirmation=True, message=(
+                    f"Stopped after {r.steps_done} steps, before something that cannot be undone: {r.needs_ok}. Ask the "
+                    "user, then call run_skill again with allow_irreversible=true. It starts again in a new browser."))
+            return out
+
+        return self._in_browser(f"run_skill {skill_id}", fn)
+
+    def _learn_web(self, skill_id: str, task: str, params: dict[str, str] | None, url: str, allow: bool,
+                   show: bool) -> dict[str, Any]:
+        def fn(log):
+            try:
+                r = sdk.learn(skill_id, task, params or {}, url=url, model=self.model, skills_dir=self.skills_dir,
+                              confirm="auto" if allow else "no", show=show, log=log)
+            except sdk.NeedsOK as e:
+                return {"ok": False, "needs_confirmation": True, "message": (
+                    f"Stopped before something that cannot be undone: {e.what}. No skill was saved. Ask the user; only "
+                    "after their yes call learn_skill again with allow_irreversible=true. Then it is really done.")}
+            keep = ("skill_id", "version", "answer", "steps", "needs_ok", "cost_usd", "notes", "path")
+            return {"ok": True, **{k: v for k, v in jsonable(asdict(r)).items() if k in keep}}
+
+        return self._in_browser(f"learn_skill {skill_id}", fn)
+
     def run_skill(self, skill_id: str, params: dict[str, str] | None = None, allow_irreversible: bool = False,
-                  fallback: bool = True) -> dict[str, Any]:
+                  fallback: bool = True, show: bool = False) -> dict[str, Any]:
         from . import skills as store
 
         sdir = Path(self.skills_dir) if self.skills_dir else None
@@ -201,6 +258,8 @@ class Reflex:
         note = None
         if fallback and not sdk.has_api_key():  # a mismatch would crash the repair: plain replay instead
             fallback, note = False, "fallback off: " + sdk.NO_KEY
+        if sk.get("driver") == "browser":
+            return self._run_web(skill_id, params, allow_irreversible, fallback, note, show)
         with self.desk.use(f"run_skill {skill_id}"), contextlib.redirect_stdout(sys.stderr):
             r = sdk.run(skill_id, params or {}, fallback=fallback, model=self.model,
                         confirm="auto" if allow_irreversible else "no",
@@ -215,7 +274,13 @@ class Reflex:
 
     def learn_skill(self, skill_id: str, task: str, params: dict[str, str] | None = None,
                     check: list[dict[str, Any]] | None = None, workdir: str | None = None,
-                    repeat: bool = False) -> dict[str, Any]:
+                    repeat: bool = False, url: str | None = None, allow_irreversible: bool = False,
+                    show: bool = False) -> dict[str, Any]:
+        if url:
+            if check or workdir or repeat:
+                return {"ok": False, "error": "check, workdir and repeat are for desktop tasks, not with url"}
+            return self._learn_web(skill_id, task, params, url, allow_irreversible, show)
+
         def fn(log):
             r = sdk.learn(skill_id, task, params or {}, check=check, workdir=workdir, model=self.model,
                           skills_dir=self.skills_dir, repeat=repeat, log=log)
@@ -236,42 +301,59 @@ def build_server(rx: Reflex):
     except ImportError:  # SDK v1
         from mcp.server.fastmcp import FastMCP as Server
 
+    import anyio.to_thread  # mcp brings it
+
     mcp = Server("reflex")
 
     @mcp.tool()
     def list_skills() -> list[dict[str, Any]]:
-        """List the desktop skills Reflex can replay on this Windows PC: id, params, the task each was
-        learned from, steps that cannot be undone, and steps that use the real keyboard."""
+        """List the skills Reflex can replay on this Windows PC, kind desktop or browser: id, params, the task
+        each was learned from, steps that cannot be undone, and steps that use the real keyboard."""
         return rx.list_skills()
 
     @mcp.tool()
-    def run_skill(skill_id: str, params: dict[str, str] | None = None, allow_irreversible: bool = False,
-                  fallback: bool = True) -> dict[str, Any]:
+    async def run_skill(skill_id: str, params: dict[str, str] | None = None, allow_irreversible: bool = False,
+                        fallback: bool = True, show: bool = False) -> dict[str, Any]:
         """Replay a learned skill with these params: no model calls, seconds, mostly in the background.
         If a step no longer matches the UI, Claude repairs that one step (max $0.10) unless fallback=false.
         needs_confirmation=true in the result means a step cannot be undone (it sends, pays, deletes,
         overwrites): tell the user what it is, and only after their yes call again with
-        allow_irreversible=true. ok=true only if the skill's end-state check passed."""
-        return rx.run_skill(skill_id, params, allow_irreversible, fallback)
+        allow_irreversible=true. ok=true only if the skill's end-state check passed.
+        Browser skills run in a separate browser in the background (show=true to see it). Reflex asks Claude
+        where something has to be chosen or reported (max $0.25); answer has the result. A slow run returns
+        job_id: call get_job."""
+        return await anyio.to_thread.run_sync(
+            lambda: rx.run_skill(skill_id, params, allow_irreversible, fallback, show))
 
     @mcp.tool()
-    def learn_skill(skill_id: str, task: str, params: dict[str, str] | None = None,
-                    check: list[dict[str, Any]] | None = None, workdir: str | None = None,
-                    repeat: bool = False) -> dict[str, Any]:
-        """Teach Reflex a new desktop task. task is plain English with {name} for each value that
-        changes between runs; params gives the values for this run (use values that differ from the app's
-        defaults). check: optional end-state predicates, e.g. [{"file_updated": "{path}"}]. workdir: a
-        small folder the task works in, restored before each clean-up trial (needed to clean up).
+    async def learn_skill(skill_id: str, task: str, params: dict[str, str] | None = None,
+                          url: str | None = None, allow_irreversible: bool = False, show: bool = False,
+                          check: list[dict[str, Any]] | None = None, workdir: str | None = None,
+                          repeat: bool = False) -> dict[str, Any]:
+        """Teach Reflex a new task, on a website (give url) or on the desktop (no url). task is plain English
+        with {name} for each value that changes between runs; params gives the values for this run.
+
+        WEBSITE: url is the page to start on. Claude does the task once in a separate browser in the
+        background, usually in under a minute (max $0.50), and answer has the result. The browser is not
+        logged in anywhere. Only url, allow_irreversible and show (see the browser) apply. It stops before a
+        step that cannot be undone (order, pay, send, submit, delete) with needs_confirmation=true: tell the
+        user what it is, and only after their yes call again with allow_irreversible=true. Then it is REALLY
+        done. A slow run returns job_id: call get_job.
+
+        DESKTOP: use param values that differ from the app's defaults. check: optional end-state predicates,
+        e.g. [{"file_updated": "{path}"}]. workdir: a small folder the task works in, restored before each
+        clean-up trial (needed to clean up).
         Learning REALLY does the task with these values: an email is sent, a file is deleted. With workdir
         it is done dozens of times, unless it has effects that putting the files back does not undo; then
         it is done once. repeat=true lifts that: only if the user says repeating is fine (a test account).
         Starts a background job of several minutes that drives the REAL mouse and keyboard - tell the
         user first. Returns job_id; poll get_job."""
-        return rx.learn_skill(skill_id, task, params, check, workdir, repeat)
+        return await anyio.to_thread.run_sync(
+            lambda: rx.learn_skill(skill_id, task, params, check, workdir, repeat, url, allow_irreversible, show))
 
     @mcp.tool()
     def get_job(job_id: str) -> dict[str, Any]:
-        """Status of a learn_skill job: running / done / failed, recent log lines, and the result."""
+        """Status of a learn_skill or run_skill job: running / done / failed, recent log lines, and the result."""
         return rx.get_job(job_id)
 
     return mcp

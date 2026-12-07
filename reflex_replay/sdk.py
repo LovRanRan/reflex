@@ -13,6 +13,11 @@ learn() really does the task: an email in it is sent. Steps that cannot be undon
 putting the workdir back does not undo them, the task is done once and not repeated for the clean-up. run() asks
 before a marked step.
 Skills live in ~/.reflex/skills (D54). Windows only.
+
+With url= the task is done in a browser in the background instead, once, and run() replays it there (web.py):
+    rr.learn("cheapest_book", "Find the cheapest {category} book and report its title and price",
+             params={"category": "Travel"}, url="https://books.toscrape.com")
+    rr.run("cheapest_book", {"category": "Poetry"}).answer
 """
 
 from __future__ import annotations
@@ -34,6 +39,15 @@ _ID = re.compile(r"^[a-z0-9][a-z0-9_]{0,63}$")
 
 class LearnError(Exception):
     pass
+
+
+class NeedsOK(LearnError):
+    """learn(url=...) stopped before a step that cannot be undone; nothing was saved. what: the step."""
+
+    def __init__(self, what: str) -> None:
+        super().__init__(f"stopped before something that cannot be undone: {what}. If it may really be done, learn "
+                         "again with confirm='auto'")
+        self.what = what
 
 
 NO_KEY = ("no Anthropic API key in this process's environment. Set ANTHROPIC_API_KEY for the process that "
@@ -58,6 +72,7 @@ class LearnResult:
     notes: list[str] = field(default_factory=list)
     run_dir: Path | None = None
     needs_ok: list[str] = field(default_factory=list)  # steps run() will ask about
+    answer: str | None = None  # browser: what the task asked to report
 
 
 @dataclass
@@ -75,6 +90,8 @@ class RunResult:
     error: str = ""
     needs_ok: str = ""         # stopped before this: it cannot be undone and was not allowed
     run_dir: Path | None = None
+    answer: str | None = None  # browser: what the task asked to report
+    mode: str = ""             # browser: replayed | asked | takeover | planned (by Claude from the start)
 
 
 def _sdir(skills_dir: str | Path | None) -> Path:
@@ -101,16 +118,20 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
           check: list[dict[str, Any]] | None = None, workdir: str | Path | None = None,
           setup: Callable[[], None] | None = None, runs: int | None = None,
           model: str = DEFAULT_MODEL, clean: bool = True, verify: int = 3,
-          max_cost_usd: float = 1.0, max_turns: int = 25, client: Any = None, repeat: bool = False,
+          max_cost_usd: float | None = None, max_turns: int = 25, client: Any = None, repeat: bool = False,
           skills_dir: str | Path | None = None, records: list[str | Path] | None = None,
+          url: str | None = None, confirm: Any = "ask", show: bool = False,
           log: Callable[[str], None] = print) -> LearnResult:
     """task: what to do, with {name} for each param. check: end-state predicates (see checks.KINDS);
     None = Claude proposes them once. workdir / setup: how to reset between trials (D56); without
-    either, runs defaults to 1 and no clean-up happens. max_cost_usd: per cold run.
+    either, runs defaults to 1 and no clean-up happens. max_cost_usd: per cold run (default 1.0).
     repeat: True = doing the task dozens of times is fine even if it sends, pays or deletes something
     outside the workdir (a test account). Default: one call per recording decides (D92).
     records: record.jsonl files of earlier successful runs of this task -> no cold runs, compile + clean
-    from them; needs check=."""
+    from them; needs check=.
+    url: the task starts on this page and is done in a browser, once, without a login. Only model, client,
+    max_cost_usd (default 0.5), skills_dir and log apply, and: confirm, what to do before a step that cannot be
+    undone (as in run(); 'no' raises NeedsOK), show=True to watch the browser."""
     from . import marks
     from .checks import CheckError, passes, propose, validate
     from .env import Desktop, restore, snapshot
@@ -124,6 +145,14 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
     missing = [k for k in params if "{" + k + "}" not in task]
     if missing:
         raise LearnError(f"task text does not use param(s) {missing} - write them as {{name}}")
+    if url is not None:
+        from . import web
+
+        if check or workdir or setup or records or repeat or (runs or 1) > 1:
+            raise LearnError("check, workdir, setup, runs, records and repeat are for desktop tasks, not with url=")
+        return web.learn(skill_id, task, params, url, confirm=confirm, model=model, max_cost_usd=max_cost_usd,
+                         client=client, sdir=_sdir(skills_dir), show=show, log=log)
+    max_cost_usd = 1.0 if max_cost_usd is None else max_cost_usd
     if check is not None:
         check = validate(check, params)
     wd = Path(workdir).resolve() if workdir else None
@@ -309,11 +338,14 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 # ---------------- run ----------------
 def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool = True,
         model: str = DEFAULT_MODEL, confirm: Any = "ask", client: Any = None,
-        skills_dir: str | Path | None = None, max_fallback_usd: float | None = None) -> RunResult:
+        skills_dir: str | Path | None = None, max_fallback_usd: float | None = None,
+        show: bool = False) -> RunResult:
     """Replay the current version (a newer candidate first). fallback: hand a mismatched step to Claude
     (costs model calls). confirm, for steps that cannot be undone, Claude's repairs included: 'ask' on the
     console, 'auto' = yes, 'no' = stop there, or a function that gets the step (with "why") and returns True
-    or False. A skill that was never checked for such steps is asked about once, as a whole."""
+    or False. A skill that was never checked for such steps is asked about once, as a whole.
+    Browser skills: Claude is also asked where something has to be chosen or reported; max_fallback_usd defaults to
+    0.25, and show=True shows the browser."""
     from . import marks
     from . import skills as store
     from . import timeouts as tmo
@@ -331,6 +363,11 @@ def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool =
         if not marks.allowed(confirm, {"action": "run", "skill_id": skill_id}, why):
             return RunResult(skill_id=skill_id, version=skill["version"], ok=False, elapsed_s=0.0, steps_done=0,
                              steps_total=len(skill["steps"]), error=f"not allowed: {why}", needs_ok=why)
+    if skill.get("driver") == "browser":
+        from . import web
+
+        return web.run(skill, params, fallback=fallback, model=model, confirm=confirm, client=client,
+                       max_cost_usd=max_fallback_usd, show=show)
     run_dir = home.runs_dir() / f"run_{time.strftime('%Y%m%d-%H%M%S')}_{skill_id}"
     fb = None
     if fallback:
@@ -396,7 +433,7 @@ def mark(skill_id: str, *, model: str = DEFAULT_MODEL, client: Any = None,
 
 
 def list_skills(skills_dir: str | Path | None = None) -> list[dict[str, Any]]:
-    """Current version of every skill: id, version, candidate, params, steps, task."""
+    """Current version of every skill: id, kind (desktop / browser), version, candidate, params, steps, task."""
     from . import skills as store
 
     sdir = _sdir(skills_dir)
@@ -404,7 +441,8 @@ def list_skills(skills_dir: str | Path | None = None) -> list[dict[str, Any]]:
     out = []
     for sid in ids:
         sk, path, cand = store.load(sdir, sid)
-        out.append({"id": sid, "version": sk["version"], "candidate": cand, "params": sorted(sk["params"]),
+        out.append({"id": sid, "kind": sk.get("driver", "desktop"), **({"url": sk["url"]} if "url" in sk else {}),
+                    "version": sk["version"], "candidate": cand, "params": sorted(sk["params"]),
                     "example_params": sk.get("example_params", {}), "steps": len(sk["steps"]),
                     "task": sk.get("task", ""), "path": str(path)})
     return out

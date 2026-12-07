@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from ..drivers.base import Driver, DriverError
+from ..marks import certain
 from ..reads import VAR_PREFIX
 from ..replay import substitute
 from . import escalate
@@ -49,7 +50,8 @@ def _wait(driver: Driver, preds: list[dict[str, Any]], target: Any, timeout_s: f
 def run_segment(driver: Driver, steps: list[dict[str, Any]], values: dict[str, str],
                 confirm: Confirm | None = None) -> SegmentResult:
     """Run validated steps in order; stop at the first mismatch. confirm(step) -> bool decides
-    irreversible steps; None = never run them (they stop the task, P8)."""
+    irreversible steps; None = never run them (they stop the task, P8). Irreversible = marked by the planner, or
+    surely so from its words (marks.certain: a click on "Pay now")."""
     vals = dict(values)
     executed: list[dict[str, Any]] = []
 
@@ -68,7 +70,7 @@ def run_segment(driver: Driver, steps: list[dict[str, Any]], values: dict[str, s
             pending = _wait(driver, s.get("pre", []), tgt, to, rec, "pre")
             if pending:
                 return fail(i, s, "pre", "", pending, waited=rec.get("pre_s", 0.0))
-            if s.get("side_effect") == "irreversible" and not (confirm and confirm(s)):
+            if (s.get("side_effect") == "irreversible" or certain(s)) and not (confirm and confirm(s)):
                 return fail(i, s, "confirm", "irreversible step not confirmed")
             phase = "act"
             ta = time.perf_counter()

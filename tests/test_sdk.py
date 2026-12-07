@@ -133,7 +133,7 @@ def test_list_skills_and_home(tmp_path, monkeypatch):
     (sd / "save_note.v1.json").write_text(json.dumps({**base, "version": 1}))
     (sd / "save_note.v2.candidate.json").write_text(json.dumps({**base, "version": 2, "steps": [{}]}))
     got = sdk.list_skills()
-    assert got == [{"id": "save_note", "version": 2, "candidate": True, "params": ["text"], "example_params": {},
+    assert got == [{"id": "save_note", "kind": "desktop", "version": 2, "candidate": True, "params": ["text"], "example_params": {},
                     "steps": 1, "task": "type {text}", "path": str(sd / "save_note.v2.candidate.json")}]
 
 

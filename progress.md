@@ -71,8 +71,8 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 | **Current Phase** | 简历版 ✅ · 用户版 ①② 完成 → **预测执行（主攻 browser use，2026-12-04 转向）** |
 | **Overall** | 文档 3/3 ✅ · 验证期 ✅（简历版 Go） · 简历版 9/11（⑥ 后推不计） · 用户版 2/9 · 已花 API ≈ $48.7 |
 | **Blocker** | 无（API key 从 Windows 用户环境变量读到；余额 $9.03 + 赠送额度 $96.54，**赠送额度 2026-12-13 到期**，正式跑要在这之前） |
-| **Last Activity** | 2026-12-07 · **0.1.0 已发布到 PyPI**：`pip install "reflex-replay[browser]"`，https://pypi.org/project/reflex-replay/ |
-| **Next Action** | Haichuan 定下一步（剩 D39 方案 B）。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50、§9.1 细则 51–58，BENCH_WEB §7 / §7.1–§7.7。 |
+| **Last Activity** | 2026-12-07 · 接下来的顺序定了（Roadmap §5）；⑤.① 不可逆步骤的设计草案写好（DESIGN_SKILL_REPLAY §17）。0.1.0 已在 PyPI |
+| **Next Action** | Haichuan 定 W1–W4（DESIGN_SKILL_REPLAY §17）→ 冻结考题 → 实现 → 发 0.1.1。待审：DESIGN_PREDICTIVE §5 细则 1–21、§6 细则 22–35、§7 细则 36–50、§9.1 细则 51–58，BENCH_WEB §7 / §7.1–§7.7。 |
 
 ---
 
@@ -119,7 +119,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ### 3. 用户版（+6–8 周）— 顺序 2026-12-03 重排：先能装能接，再收信号
 - [x] ① pip 包 + 稳定 SDK 接口 — D52–D81；`pip install -e .` 可用（PyPI 发布并入 ②）；验收：T7–T10 由 SDK 在 4 个新应用做成，Benchmark 10 任务热 50/50、7.0× ✅ 2026-12-04
 - [x] ② MCP server（基于 JSON 技能文件：列出技能 / 按 skill_id 调用；可接 Claude Code / Codex）— D82–D84 ✅；`reflex-mcp` 实现 + Claude 桌面 app 实测 list / run / 不可逆确认 ✅ 2026-12-04；learn_skill 经 MCP 实测 ✅（暴露 D88 / D89）；0.1.0 已发布到 PyPI ✅ 2026-12-07
-- [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）
+- [ ] ③ 副作用级别自动识别 + 安全检查（外部用户的应用无法手标，pip 发布前必须有）→ 移到 §5 ①；0.1.0 发布时还没有
 - [ ] ④ 收集试用信号：发帖（草稿见项目文档 `claude/reflex-launch-posts.md`）+ 问卷；≥2 个信号才继续 ⑤ 之后
 - [ ] ⑤ 按反馈：定位补强（AutomationId + 焦点）· SQLite 存储与匹配 · `for_each` · UIA 多选（D47 根治）
 - [ ] 后台替代规则自动化：表外快捷键编译时由 Claude 映射为元素动作，重放验证后转正（D39 方案 B，DESIGN §11.2）
@@ -139,6 +139,17 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - [x] ⑧ 包装：README 新叙事（人为什么快 → AI 缺什么 → Reflex 补什么）· 并排 demo 视频 · 技术 write-up — 提纲定稿 DESIGN_PREDICTIVE §8（K1–K5 都选 A）；原始数据已进 `benchmarks/`；B0 修好后和 R 打平（BENCH_WEB §7.6）；N2-A 以重放为主线；GIF、README、write-up 已写；Haichuan 审过，GitHub 简介已更新 ✅ 2026-12-06
 - [~] ⑨（有效果后）WebArena 子集正式数据（第一次做没有更快，先不做，2026-12-06）
 - [x] ⑩ 会问的技能：换参数或页面变了也能放完，只在挑东西的那一步问一次模型 — DESIGN_PREDICTIVE §9（V1–V4 都选 A）；考题已冻结，实现完成（§9.1），正式跑三条线都过（§9.2）（2026-12-06）
+
+### 5. 给别人用（2026-12-07 定的顺序）
+- [/] ① 补安全缺口：学桌面技能时标出不可逆步骤，重放前先问；发 0.1.1 — 草案 DESIGN_SKILL_REPLAY §17，待定 W1–W4
+- [ ] ② 在没用过的网站上测「会问的技能」（赠送额度 2026-12-13 到期前）
+- [ ] ③ 浏览器技能接进 MCP：保存、列出、重放
+- [ ] ④ 浏览器支持登录状态
+- [ ] ⑤ 上手流程：自带例子，10 分钟跑通；和 ③④ 一起发 0.2.0
+- [ ] ⑥ 找 3–5 个人试用，再发帖
+- 等反馈再定：D39 方案 B（见 §3）· 桌面多步计划编译成技能 · 浏览器技能修复写回 · 升级 cua-driver（锁在 0.58，最新 0.73）
+- 搁置：WebArena · SQLite · `for_each`
+- Haichuan 随时可做：设计文档口头检查（3 题）· 审细则 1–58 和 BENCH_WEB §7
 
 ---
 
@@ -257,6 +268,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 
 | 日期 | 决策 | 原因 | 文档 |
 |---|---|---|---|
+| 2026-12-07 | **接下来：安全缺口 → 新网站测试 → 浏览器技能进 MCP → 登录状态 → 上手流程 → 找人试用** | Haichuan：「按这个顺序」；包已公开，安全先补；赠送额度 12-13 到期 | Roadmap §5 |
 | 2026-12-06 | **⑩ V1–V4 都选 A；项目内的小决定交给 Claude** | Haichuan：「都按照推荐……我把决定权给你」 | DESIGN_PREDICTIVE §9 |
 | 2026-12-06 | **⑧ 之后做「换参数也能重放完」（⑩）**，先出设计 | Haichuan 选 A；换参数后只有 2/8 能放完，是重放最大的短板 | DESIGN_PREDICTIVE §9 |
 | 2026-12-06 | **N2-A：README 以「第二次不用想」为主线**，第一次照实写和截图 agent 打平；GIF 改两格 | Haichuan 选 A；v5 显示第一次没有更快 | DESIGN_PREDICTIVE §8 |
@@ -316,6 +328,11 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 ## 📝 Logs
 
 > 倒序。格式：做了什么 / 验证 / 决策 / 下一步 / 谁写的。
+
+### 2026-12-07 — 定顺序；不可逆步骤的设计草案
+- **做了什么**：新增 Roadmap §5。读代码确认了三个缺口：`learn()` 从不标记不可逆步骤；学习时会把任务真的重复很多次；MCP 里 Claude 修复时不问。写了 DESIGN_SKILL_REPLAY §17（W1–W4）。
+- **更正**：仓库 10 个技能里只有 2 个手标过，不是全部。
+- **下一步**：Haichuan 定 W1–W4。
 
 ### 2026-12-07 — 0.1.0 发布到 PyPI
 - **做了什么**：Haichuan 填好 trusted publisher，说「发布」。`release-0.1.0` 并入 main，发 GitHub release `v0.1.0`，workflow 一次通过，PyPI 上有 wheel 和 sdist。

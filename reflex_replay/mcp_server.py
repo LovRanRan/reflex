@@ -1,6 +1,6 @@
 """Reflex as an MCP server (DESIGN §16, D82-D84): Claude Code / Codex list, run and learn skills.
 
-    pip install -e ".[mcp]"
+    pip install "reflex-replay[mcp]"
     claude mcp add reflex -- <venv>\\Scripts\\reflex-mcp.exe          # optional: --skills-dir <dir>
 
 Tools:

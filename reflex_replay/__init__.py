@@ -5,7 +5,7 @@
     rr.run(...)     # replay with zero model calls; only a mismatched step goes back to Claude
 """
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 from .sdk import LearnError, LearnResult, RunResult, learn, list_skills, run  # noqa: E402
 

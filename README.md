@@ -128,11 +128,9 @@ Built on [Cua Driver](https://github.com/trycua/cua) (UI Automation, background 
 ## Try it (Windows 11)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # checks, .venv, dependencies
-.\.venv\Scripts\Activate.ps1
-$env:ANTHROPIC_API_KEY = "<your key>"
-pip install -e ".[browser]"                    # not on PyPI yet
+pip install "reflex-replay[browser]"          # Python 3.11 or newer
 python -m playwright install chromium
+$env:ANTHROPIC_API_KEY = "<your key>"
 ```
 
 ### In the browser
@@ -190,9 +188,12 @@ for at most $0.10), `learn_skill` (a background job that drives the real mouse a
 and `get_job`.
 
 ```powershell
-pip install -e ".[mcp]"
+pip install "reflex-replay[mcp]"
 claude mcp add reflex -- D:\Reflex\.venv\Scripts\reflex-mcp.exe          # Claude Code
 ```
+
+Replace `D:\Reflex\.venv` with your Python environment. `--skills-dir` below points to the example skills in a clone of
+this repository; without it, your own skills in `~/.reflex/skills` are used.
 
 Claude desktop app: add this to `claude_desktop_config.json` while the app is closed, then start it
 (Settings → Desktop app → Extensions → Local MCP servers → *Edit config* opens the right file; the
@@ -209,6 +210,12 @@ Then ask in a chat: *"Use Reflex to print D:\work\page.html to D:\work\out.pdf"*
 ### Run the benchmarks
 
 ```powershell
+git clone https://github.com/LovRanRan/reflex.git
+cd reflex
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1        # checks, .venv, dependencies
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[browser]"
+python -m playwright install chromium
 python scripts\replay.py --tasks T1,T7 --trials 5                # desktop replay; close Notepad and Paint first
 python scripts\bench_web.py --arms B0,R --tasks local --runs 1   # browser, headless
 python scripts\bench_web.py --arms S --tasks local --runs 1 --skills benchmarks\web\skills   # browser replay
@@ -243,7 +250,6 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 ## Roadmap
 
-- PyPI release.
 - Let Claude map unknown shortcuts once at compile time, verified by replay.
 - Compile desktop plans into skills, and write repairs back into browser skills.
 - Automatic marking of steps that cannot be undone in recorded desktop runs.

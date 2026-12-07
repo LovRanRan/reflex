@@ -91,6 +91,15 @@ def test_without_model_calls_a_skill_that_must_answer_says_so(home, site, model)
         rr.run("cheapest", {})
 
 
+def test_an_answer_nobody_asked_for_costs_no_call_per_replay(home, site, model):  # noqa: F811
+    done = [{**buy()[0], "answer": "Ordered one mouse."}]
+    for reports, calls in ((False, 0), (True, 1)):
+        model(Model([NO_MARKS, {"reports": reports}], done), Model([], [{"steps": [], "done": True, "answer": "Ordered."}]))
+        rr.learn("order", "Order one {item}", {"item": "mouse"}, url=site + "/index.html", confirm="auto", log=lambda m: None)
+        got = rr.run("order", {"item": "mouse"}, confirm="auto")
+        assert got.ok and got.model_calls == calls
+
+
 def test_works_inside_an_event_loop(home, site, model):  # noqa: F811
     async def cell():
         return learn(site, model)

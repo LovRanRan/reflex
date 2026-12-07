@@ -25,6 +25,7 @@ dependencies = [
 
 [project.scripts]
 reflex-mcp = "reflex_replay.mcp_server:main"
+reflex-demo = "reflex_replay.demo:main"
 
 [project.urls]
 Repository = "https://github.com/LovRanRan/reflex"
@@ -32,7 +33,7 @@ Repository = "https://github.com/LovRanRan/reflex"
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6"]
 mcp = ["mcp>=1.10"]
-browser = ["playwright>=1.51"]  # then: python -m playwright install chromium
+browser = ["playwright>=1.51"]  # runs in Chrome or Edge if Playwright's own Chromium is not installed
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -43,6 +44,9 @@ version = {attr = "reflex_replay.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["reflex_replay*"]
+
+[tool.setuptools.package-data]
+"reflex_replay.demo" = ["order.json", "shop/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

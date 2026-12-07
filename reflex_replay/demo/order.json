@@ -1,0 +1,244 @@
+{
+ "format": 1,
+ "id": "demo_order",
+ "driver": "browser",
+ "task": "Search the shop for {item}, put the cheapest one in the cart, choose gift wrap, apply the coupon {coupon} and place the order.",
+ "params": {
+  "item": "mouse",
+  "coupon": "SAVE10"
+ },
+ "fixed_params": {
+  "item": "mouse"
+ },
+ "answer": false,
+ "steps": [
+  {
+   "action": "set_value",
+   "target": {
+    "role": "textbox",
+    "label": "Search"
+   },
+   "value": "{item}",
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "value_equals": [
+      {
+       "role": "textbox",
+       "label": "Search"
+      },
+      "{item}"
+     ]
+    }
+   ],
+   "side_effect": "none",
+   "seg": 0,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "click",
+   "target": {
+    "role": "button",
+    "label": "Search"
+   },
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "url_contains": "{item}"
+    }
+   ],
+   "side_effect": "none",
+   "seg": 0,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "click",
+   "target": {
+    "role": "button",
+    "label": "Add to cart",
+    "within": {
+     "role": "listitem",
+     "text": "Travel Mouse"
+    }
+   },
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "text_visible": "Cart (1)"
+    }
+   ],
+   "side_effect": "none",
+   "seg": 1,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "click",
+   "target": {
+    "role": "link",
+    "label": "Cart (1)"
+   },
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "url_contains": "cart"
+    }
+   ],
+   "side_effect": "none",
+   "seg": 1,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "set_value",
+   "target": {
+    "role": "checkbox",
+    "label": "Gift wrap"
+   },
+   "value": "true",
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "value_equals": [
+      {
+       "role": "checkbox",
+       "label": "Gift wrap"
+      },
+      "true"
+     ]
+    }
+   ],
+   "side_effect": "none",
+   "seg": 2,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "set_value",
+   "target": {
+    "role": "textbox",
+    "label": "Coupon Apply"
+   },
+   "value": "{coupon}",
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "value_equals": [
+      {
+       "role": "textbox",
+       "label": "Coupon Apply"
+      },
+      "{coupon}"
+     ]
+    }
+   ],
+   "side_effect": "none",
+   "seg": 2,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "click",
+   "target": {
+    "role": "button",
+    "label": "Apply"
+   },
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "exists": {
+      "role": "button",
+      "label": "Place order"
+     }
+    }
+   ],
+   "side_effect": "none",
+   "seg": 2,
+   "timeout_ms": 2000
+  },
+  {
+   "action": "click",
+   "target": {
+    "role": "button",
+    "label": "Place order"
+   },
+   "pre": [
+    {
+     "exists": "@target"
+    }
+   ],
+   "post": [
+    {
+     "gone": "@target"
+    }
+   ],
+   "side_effect": "irreversible",
+   "seg": 3,
+   "timeout_ms": 2000
+  }
+ ],
+ "segments": 5,
+ "source": "learn_20261207-152615_demo_order",
+ "data": {
+  "Travel Mouse": {
+   "why": "Product with the lowest price among search results for the item",
+   "params": [
+    "item"
+   ]
+  },
+  "Cart (1)": {
+   "why": "Cart count label after adding one product; depends on number of items added",
+   "params": [
+    "item"
+   ]
+  }
+ },
+ "look": [],
+ "uncovered": [],
+ "info": [
+  1
+ ],
+ "pages": [
+  "3f115a36b71b826e",
+  "dc588cf91579dd75",
+  "17b2aa52f632191a",
+  "1f516811f119519b",
+  "b93d4967ab931f8b"
+ ],
+ "skill_id": "demo_order",
+ "version": 1,
+ "url": "http://127.0.0.1:8205/index.html",
+ "example_params": {
+  "item": "mouse",
+  "coupon": "SAVE10"
+ },
+ "marked": true,
+ "first": {
+  "seconds": 15.4,
+  "calls": 5
+ }
+}

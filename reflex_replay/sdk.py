@@ -58,8 +58,8 @@ class NeedsLogin(LearnError):
         super().__init__(f"{why}. Log in with rr.log_in({self.url!r}), then try again")
 
 
-NO_KEY = ("no Anthropic API key in this process's environment. Set ANTHROPIC_API_KEY for the process that "
-          "runs Reflex - for the Claude desktop app (MCP) a user environment variable, then restart the app")
+NO_KEY = ("no Anthropic API key in this process's environment. In PowerShell: setx ANTHROPIC_API_KEY \"<your key>\", then "
+          "open a new terminal (for MCP, restart Claude). Keys: https://platform.claude.com/settings/keys")
 
 
 def has_api_key() -> bool:

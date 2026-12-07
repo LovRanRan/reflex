@@ -437,7 +437,10 @@ def main() -> None:
     loaded = load_user_env()
     if loaded:
         print(f"reflex-mcp: took {loaded} from the user's persisted environment", file=sys.stderr)
-    mcp = build_server(Reflex(a.skills_dir, a.model))
+    try:
+        mcp = build_server(Reflex(a.skills_dir, a.model))
+    except ImportError as e:
+        raise SystemExit(f'reflex-mcp: pip install "reflex-replay[mcp,browser]" first ({e})') from e
     mcp.run(transport="stdio")
 
 

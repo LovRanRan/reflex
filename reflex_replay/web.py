@@ -53,27 +53,33 @@ def _apart(fn: Callable[[], Any]) -> Any:
 
 def open_browser(url: str, show: bool = False, login: dict[str, Any] | None = None) -> Any:
     """login: from logins.find. A window (show) is the PC's own Chrome or Edge: Playwright's does not start when it was
-    installed from inside the Claude desktop app (Windows keeps a packaged app's files somewhere else)."""
+    installed from inside the Claude desktop app (Windows keeps a packaged app's files somewhere else). In the background
+    it is Playwright's own, or the PC's if that was never installed."""
     try:
         from playwright.sync_api import Error as PwError
 
         from .drivers.browser import BrowserDriver
     except ImportError as e:
-        raise RuntimeError('browser skills need Playwright: pip install "reflex-replay[browser]", then '
-                           "python -m playwright install chromium") from e
+        raise RuntimeError('browser skills need Playwright: pip install "reflex-replay[browser]"') from e
     how: dict[str, Any] = {"headless": not show, "passwords": False}
     if login:
         if logins.in_use(login["profile"]):
             raise RuntimeError(f"the browser for {login['site']} is open: close the login window (or wait for the other "
                                "run), then try again")
         how.update(channel=login["browser"], profile=login["profile"], stay_on=login["site"])
-    elif show and (found := logins.installed()):
+    found = logins.installed()
+    if show and not login and found:
         how["channel"] = found[0]
     try:
-        return BrowserDriver(url, **how)
+        try:
+            return BrowserDriver(url, **how)
+        except PwError as e:
+            if "Executable doesn't exist" not in str(e) and "playwright install" not in str(e):
+                raise
+            if "channel" in how or not found:
+                raise RuntimeError("no browser found: install Chrome, or run python -m playwright install chromium") from e
+            return BrowserDriver(url, **how, channel=found[0])
     except PwError as e:
-        if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
-            raise RuntimeError("the browser is not installed: python -m playwright install chromium") from e
         raise RuntimeError(f"could not open {url}: {str(e).splitlines()[0][:200]}") from e
 
 
@@ -124,6 +130,23 @@ def _without_pages(run_dir: Path) -> None:
 
 def _says(step: dict[str, Any], url: str) -> str:
     return f"{marks.says(step)} (on {urlsplit(url).netloc})"
+
+
+REPORTS = """You get a task for a browser agent. "reports": true if the user wants to be told something at the end (a question, a
+report, a value read back); false if they only want something done, even if something has to be looked up for it."""
+
+
+def _wants_answer(planner: Any, task: str) -> bool:
+    """Claude often adds an answer nobody asked for, and a skill with an answer needs a model call in every replay. A call
+    of its own: as one more question in ask.MARK, fewer texts were marked (2026-12-07, L3: 7 of 8 times)."""
+    schema = {"type": "object", "properties": {"reports": {"type": "boolean"}}, "required": ["reports"],
+              "additionalProperties": False}
+    try:
+        text = planner._call(REPORTS, [{"role": "user", "content": f"Task: {task}"}],
+                             {"format": {"type": "json_schema", "schema": schema}, "effort": "low"})
+        return json.loads(text)["reports"] is not False
+    except Exception:  # noqa: BLE001 - not worth losing the skill: an answer too many only costs a call
+        return True
 
 
 def _why(r: Any, limit_usd: float) -> str:
@@ -180,6 +203,7 @@ def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, login: 
             if attempt:
                 raise sdk.LearnError(f"the task was done (answer: {r.answer!r}), but no skill was saved: "
                                      f"{type(e).__name__}: {str(e)[:200]}") from e
+    skill["answer"] = skill["answer"] and _wants_answer(planner, task)
     for s in skill["steps"]:
         if marks.certain(s):
             s["side_effect"] = "irreversible"

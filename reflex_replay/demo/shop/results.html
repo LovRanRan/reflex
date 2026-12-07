@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Results - Demo Shop</title><link rel="stylesheet" href="style.css"><script src="shop.js"></script></head>
+<body><nav aria-label="Main"><a href="index.html">Home</a> <a id="cartlink" href="cart.html">Cart (0)</a></nav>
+<main><h1>Results</h1><p id="status" role="status"></p><ul id="list"></ul></main>
+<script>
+const q = (new URLSearchParams(location.search).get("q") || "").toLowerCase();
+const items = PRODUCTS.filter(([n]) => n.toLowerCase().includes(q));
+document.querySelector("h1").textContent = `${items.length} results`;
+for (const [n, p] of items) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span>${n}</span> <span>${money(p)}</span> <button>Add to cart</button>`;
+  li.querySelector("button").onclick = () => { save([...cart(), n]); cartLink();
+    document.getElementById("status").textContent = `${n} added to the cart`; };
+  document.getElementById("list").append(li);
+}
+cartLink();
+</script></body></html>

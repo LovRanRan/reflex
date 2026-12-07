@@ -51,11 +51,11 @@ One Windows 11 machine, Claude Sonnet 5.5.
   60 %, and three wrong answers reported as success (a price filter that both ways of working missed). First-time runs
   passed 13 of 24. One task could not be learned at all, so it has no replay. The main reason is that Reflex could not
   operate parts of these pages: buttons with an icon in their name, hidden checkboxes, rows of identical buttons, long
-  texts cut off before the price. Those four are fixed now (not in 0.1.1).
+  texts cut off before the price. Version 0.2.0 fixes the first three and most of the fourth.
 - **Eight more new websites, after the fixes**, with the same rules and the same pass marks, run once. Two of three marks
   passed: all 21 replays were right and none reported a wrong answer. **The time mark failed again: 92 % instead of
-  60 %.** First-time runs passed 21 of 24. In two of those, Claude could not read the page and said it answered from memory. One task could not be learned: its coffee cups are clickable areas without a
-  name, and Reflex does not see those.
+  60 %.** First-time runs passed 21 of 24. In two of those a text was cut off, and Claude said it answered from memory.
+  One task could not be learned: its coffee cups are clickable areas without a name, and Reflex does not see those.
 - **What this means:** a skill saves time when the steps stay the same and only the values change. Searching an
   earthquake catalog for other dates took 8.9 s instead of 27.9 s. When the work is reading a page and picking something,
   Claude still has to do that, and a skill saves little or nothing. Every task:
@@ -144,11 +144,41 @@ Built on [Cua Driver](https://github.com/trycua/cua) (UI Automation, background 
 
 ## Try it (Windows 11)
 
+**1. Install it and watch it work.** No API key needed yet:
+
 ```powershell
-pip install "reflex-replay[browser]"          # Python 3.11 or newer
-python -m playwright install chromium
-$env:ANTHROPIC_API_KEY = "<your key>"
+pip install "reflex-replay[browser,mcp]"      # Python 3.11 or newer; runs in your Chrome or Edge
+reflex-demo
 ```
+
+> 0.2.0 is not on PyPI yet. Until then: `pip install "reflex-replay[browser,mcp] @ git+https://github.com/LovRanRan/reflex"`
+
+`reflex-demo` replays an order in a small shop that only exists on your computer. With a key, Claude works the order out
+first, and then Reflex repeats it and buys another product. One run:
+
+```text
+First time, Claude works it out:    15.4 s, 5 model calls ($0.05)
+Second time, Reflex replays it:      2.1 s, no model calls, browser start included
+Another product (keyboard):          4.3 s, 1 model call, browser start included
+```
+
+**2. Set your API key** ([get one](https://platform.claude.com/settings/keys)), then open a new terminal:
+
+```powershell
+setx ANTHROPIC_API_KEY "<your key>"
+```
+
+**3. Connect it to Claude Code** and teach it something, or use it from Python (next section):
+
+```powershell
+claude mcp add --scope user reflex (Get-Command reflex-mcp).Source
+```
+
+*"Teach Reflex to find the cheapest book in a category on books.toscrape.com, starting with Travel."* Later: *"The same for
+Poetry."*
+
+If PowerShell does not find `reflex-demo`, Python's Scripts folder is not on your PATH. Install into a virtual environment
+and activate it, or run `python -m reflex_replay.demo`.
 
 ### In the browser
 
@@ -159,12 +189,6 @@ first = rr.learn("cheapest_book", "Find the cheapest book in the {category} cate
                  params={"category": "Travel"}, url="https://books.toscrape.com")
 again = rr.run("cheapest_book", params={"category": "Poetry"})
 print(first.answer, again.answer, sep="\n")
-```
-
-This is newer than 0.1.1 on PyPI. Until 0.2.0 is out, install it from here:
-
-```powershell
-pip install "reflex-replay[browser,mcp] @ git+https://github.com/LovRanRan/reflex"
 ```
 
 `learn()` does the task once in a browser in the background (`show=True` to watch) and saves the skill. One run of this
@@ -221,7 +245,7 @@ allows it, for a test account). `run()` asks before a marked step, and before su
 `reflex-mcp` exposes five tools over stdio:
 
 - `learn_skill`: with a `url`, Claude does the task once in a browser in the background, usually in under a minute.
-  Without one, it drives the real mouse and keyboard for minutes. (`url` is newer than 0.1.1, see above.)
+  Without one, it drives the real mouse and keyboard for minutes.
 - `log_in`: opens a window where you log in to a website, for skills that need your account (`login=true`).
 - `run_skill`: replays a skill. On the desktop that takes no model calls, and repairing one mismatched step costs at most
   $0.10. Browser skills may ask Claude on the way.
@@ -231,15 +255,10 @@ allows it, for a test account). `run()` asks before a marked step, and before su
 with `allow_irreversible=true`. Learning on the desktop does not stop: it really does the task. Reflex makes its own model
 calls, so it needs the API key.
 
-```powershell
-pip install "reflex-replay[mcp,browser]"
-claude mcp add reflex -- D:\Reflex\.venv\Scripts\reflex-mcp.exe          # Claude Code
-```
+Claude Code: step 3 above. Your skills are in `~/.reflex/skills`. `--skills-dir` below points to the example skills in a clone
+of this repository instead. Leave `args` out to use your own.
 
-Replace `D:\Reflex\.venv` with your Python environment. `--skills-dir` below points to the example skills in a clone of
-this repository; without it, your own skills in `~/.reflex/skills` are used.
-
-Claude desktop app: add this to `claude_desktop_config.json` while the app is closed, then start it
+Claude desktop app: put the path that `(Get-Command reflex-mcp).Source` prints into this, and add it to `claude_desktop_config.json` while the app is closed, then start it
 (Settings → Desktop app → Extensions → Local MCP servers → *Edit config* opens the right file; the
 Microsoft Store build keeps it under `%LOCALAPPDATA%\Claude-Data\claude_*\`):
 
@@ -249,8 +268,7 @@ Microsoft Store build keeps it under `%LOCALAPPDATA%\Claude-Data\claude_*\`):
 ```
 
 Then ask in a chat: *"Use Reflex to print D:\work\page.html to D:\work\out.pdf"*. Claude picks
-`edge_print_pdf` from `list_skills` (each skill lists its task and example params) and replays it. Or: *"Teach Reflex to
-find the cheapest book in a category on books.toscrape.com, starting with Travel"*, and later *"the same for Poetry"*.
+`edge_print_pdf` from `list_skills` (each skill lists its task and example params) and replays it.
 
 ### Run the benchmarks
 
@@ -276,6 +294,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 | `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | desktop: replay, one-step repair, versions |
 | `reflex_replay/sdk.py` · `web.py` · `mcp_server.py` | `learn` / `run` / `list_skills`, their browser part, MCP server |
 | `reflex_replay/marks.py` · `logins.py` | steps that cannot be undone; logins for browser skills |
+| `reflex_replay/demo/` | `reflex-demo` and its shop |
 | `skills/` · `benchmarks/web/skills/` | compiled skills |
 | `benchmarks/` | tasks, test sites, raw results, reports |
 | `docs/DESIGN_PREDICTIVE.md` · `docs/BENCH_WEB.md` · `docs/DESIGN_SKILL_REPLAY.md` · `progress.md` | designs, decisions and every experiment, including failed ones (Chinese) |
@@ -285,7 +304,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
 - **Unfamiliar websites can fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24. After
   fixes, they passed 21 of 24 on eight others. Clickable areas without a name or role, and content inside frames like
-  full-page ads, are still invisible to it.
+  full-page ads, are still invisible to it. Very long texts are shortened, and the part that matters can be missing.
 - **Skills save little on tasks that are mostly reading and choosing.** On those new sites a replay took about 90 % of the
   first-time run.
 - **Logins are new.** They were tested on a small mail site of our own, with one planted instruction (ignored 5 times out of

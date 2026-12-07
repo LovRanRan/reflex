@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart - Demo Shop</title><link rel="stylesheet" href="style.css"><script src="shop.js"></script></head>
+<body><nav aria-label="Main"><a href="index.html">Home</a> <a id="cartlink" href="cart.html">Cart (0)</a></nav>
+<main><h1>Your cart</h1><ul id="list"></ul><p id="total" role="status"></p>
+<label><input type="checkbox" id="gift"> Gift wrap</label>
+<label>Coupon <input id="coupon"> <button id="apply">Apply</button></label>
+<button id="order">Place order</button></main>
+<script>
+const items = cart();
+let off = 0;
+const total = () => items.reduce((s, n) => s + PRODUCTS.find((p) => p[0] === n)[1], 0) * (1 - off);
+const show = () => { document.getElementById("total").textContent = `Total: ${money(total())}` + (off ? " (10% off)" : ""); };
+document.getElementById("list").innerHTML = items.map((n) => `<li><span>${n}</span></li>`).join("");
+document.getElementById("apply").onclick = () => { off = document.getElementById("coupon").value === "SAVE10" ? 0.1 : 0; show(); };
+document.getElementById("order").onclick = () => {
+  const gift = document.getElementById("gift").checked ? ", gift-wrapped" : "";
+  sessionStorage.setItem("order", `${items.join(", ")}${gift}, ${money(total())}`); save([]); location.href = "done.html"; };
+show(); cartLink();
+</script></body></html>

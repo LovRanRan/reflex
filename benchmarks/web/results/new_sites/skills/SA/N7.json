@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "web-N7",
+  "driver": "browser",
+  "task": "Who finished {place} in the final of the men's javelin throw at the {year} Summer Olympics, and what distance did he throw? Also tell me the year he was born. Do not use the site search.",
+  "params": {
+    "place": "fifth",
+    "year": "1968"
+  },
+  "fixed_params": {
+    "place": "fifth"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "details",
+        "within": {
+          "role": "row",
+          "text": "Mexico City details Jānis Lūsis Soviet Union Jorma Kinnunen Finland Gergely Kulcsár Hungary"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "{year}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Manfred Stolle",
+        "within": {
+          "role": "region",
+          "label": "Finals"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "Manfred_Stolle"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 7,
+  "source": "learn/try0/R/N7_k0_r0",
+  "data": {
+    "Mexico City details Jānis Lūsis Soviet Union Jorma Kinnunen Finland Gergely Kulcsár Hungary": {
+      "why": "Row label of the men's javelin 1968 row, identified by the year; the winners named in it change with the year",
+      "params": [
+        "year"
+      ]
+    },
+    "Manfred Stolle": {
+      "why": "Athlete link in the Finals table whose row is at the requested place (fifth); a different athlete for a different place or year",
+      "params": [
+        "place",
+        "year"
+      ]
+    },
+    "Manfred_Stolle": {
+      "why": "URL fragment of the chosen athlete's page, determined by who finished in the requested place",
+      "params": [
+        "place",
+        "year"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "pages": [
+    "8724ee4b91886c2d",
+    "8724ee4b91886c2d",
+    "8724ee4b91886c2d",
+    "9b234acdafd43d19",
+    "9b234acdafd43d19",
+    "9b234acdafd43d19",
+    "d598f4d020d3c0ba"
+  ]
+}

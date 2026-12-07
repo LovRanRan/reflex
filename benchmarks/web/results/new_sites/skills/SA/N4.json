@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "id": "web-N4",
+  "driver": "browser",
+  "task": "According to this table, in which year did the {team} win the most games, and how many goals did they score that year?",
+  "params": {
+    "team": "Buffalo Sabres"
+  },
+  "fixed_params": {},
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Search for Teams:"
+      },
+      "value": "{team}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Search for Teams:"
+            },
+            "{team}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Search"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "q=Buffalo"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 2,
+  "source": "learn/try0/R/N4_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [],
+  "info": [],
+  "pages": [
+    "0962ab09ec72e51c",
+    "4b5e5f631897e80a"
+  ]
+}

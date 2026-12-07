@@ -1,0 +1,222 @@
+{
+  "format": 1,
+  "id": "web-N2",
+  "driver": "browser",
+  "task": "Put the most expensive item from the {category_1} category and the cheapest item from the {category_2} category in the cart, then tell me the cart total.",
+  "params": {
+    "category_1": "Laptops",
+    "category_2": "Phones"
+  },
+  "fixed_params": {},
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "{category_2}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Samsung galaxy s6"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Sony xperia z5"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "prod.html"
+        },
+        {
+          "exists": {
+            "role": "link",
+            "label": "Add to cart"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Add to cart"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "prod.html"
+        }
+      ],
+      "side_effect": "irreversible",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/index.html",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "link",
+            "label": "{category_1}"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "{category_1}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "link",
+            "label": "{category_1}"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "MacBook Pro"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "prod.html"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Add to cart"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "link",
+            "label": "Add to cart"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Cart"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "cart.html"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 4,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 6,
+  "source": "learn/try0/R/N2_k0_r0",
+  "data": {
+    "Samsung galaxy s6": {
+      "why": "first phone heading shown on the Phones list page; depends on the site's product order in the category",
+      "params": [
+        "category_2"
+      ]
+    },
+    "Sony xperia z5": {
+      "why": "cheapest phone in the Phones category, chosen by comparing prices",
+      "params": [
+        "category_2"
+      ]
+    },
+    "MacBook Pro": {
+      "why": "most expensive laptop in the Laptops category, chosen by comparing prices",
+      "params": [
+        "category_1"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1,
+    3
+  ],
+  "pages": [
+    "165357fd5028a710",
+    "9e3c8f4663a3778d",
+    "1830072e21e08fcc",
+    "d826201356ac41e7",
+    "1e9bf92aedb15d40",
+    "8ea07fe906842a57"
+  ]
+}

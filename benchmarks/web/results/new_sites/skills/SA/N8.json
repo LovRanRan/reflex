@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "web-N8",
+  "driver": "browser",
+  "task": "I have a petrol car that was first registered in {year} and has {detail}. How much is a single 6 month payment of vehicle tax for it if I don't pay by Direct Debit? Do not use the site search.",
+  "params": {
+    "year": "2010",
+    "detail": "CO2 emissions of 168 g/km"
+  },
+  "fixed_params": {
+    "year": "2010",
+    "detail": "CO2 emissions of 168 g/km"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "goto",
+      "value": "{origin}/vehicle-tax-rate-tables",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "vehicle-tax-rate-tables"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Cars registered between 1 March 2001 and 31 March 2017"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 1,
+      "timeout_ms": 5000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/N8_k0_r0",
+  "data": {
+    "Cars registered between 1 March 2001 and 31 March 2017": {
+      "why": "Chose the rates page whose registration date range contains the car's first registration year (2010)",
+      "params": [
+        "year"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [
+    "detail"
+  ],
+  "info": [
+    1
+  ],
+  "pages": [
+    "3dda47d4abfb9e4c",
+    "2131d1969b549046",
+    "fed96f0062eb320b"
+  ]
+}

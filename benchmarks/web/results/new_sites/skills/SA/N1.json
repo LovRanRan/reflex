@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "id": "web-N1",
+  "driver": "browser",
+  "task": "In the {category} category of this tool shop, find the most expensive product made by {brand}. Tell me its name and the weight given in its specifications.",
+  "params": {
+    "category": "Hand Tools",
+    "brand": "ForgeFlex Tools"
+  },
+  "fixed_params": {},
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "checkbox",
+        "label": "{category}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "checkbox",
+            "label": "{category}"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "checkbox",
+        "label": "{brand}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "checkbox",
+            "label": "{brand}"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "sort"
+      },
+      "value": "Price (High - Low)",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "sort"
+            },
+            "Price (High - Low)"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Wood Carving Chisels Compare Wood Carving Chisels CO₂: A B C D E $45.23"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/product/"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/N1_k0_r0",
+  "data": {
+    "Wood Carving Chisels Compare Wood Carving Chisels CO₂: A B C D E $45.23": {
+      "why": "Top product link after filtering by category and brand and sorting by price high to low; it is the most expensive item",
+      "params": [
+        "category",
+        "brand"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    1
+  ],
+  "pages": [
+    "5ef2cf9fad867193",
+    "2f6f63ce7a3c3928",
+    "161154a36cbe212f"
+  ]
+}

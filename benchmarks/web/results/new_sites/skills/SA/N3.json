@@ -1,0 +1,467 @@
+{
+  "format": 1,
+  "id": "web-N3",
+  "driver": "browser",
+  "task": "In the apparel category, find the product with the highest price below ${limit} in the product list. Tell me its name and the date of its most recent customer review, as shown on its page.",
+  "params": {
+    "limit": "70"
+  },
+  "fixed_params": {
+    "limit": "70"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "apparel"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null
+      },
+      "value": "descending",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": null
+            },
+            "descending"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Cat-Ear Beanie"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/product/"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "category=apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null
+      },
+      "value": "descending",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": null
+            },
+            "descending"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "3"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "page=3"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Women's High Heel Sandals"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/product/"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 4,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "category=apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Hiking Boots for Outdoor Adventures"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/product/"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 6,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "category=apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 7,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Running Shoes for Men"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "product"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 8,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "category=apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 9,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Kids' Light-Up Sneakers"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "product"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "category=apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 11,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Classic Leather Sneakers"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "product"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel&page=2",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "page=2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 13,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel&page=3",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "page=3"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 14,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "goto",
+      "value": "{origin}/products?category=apparel",
+      "pre": [],
+      "post": [
+        {
+          "url_contains": "category=apparel"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 15,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Women's High Heel Sandals"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/product/"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 15,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Load More"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "product/8"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 16,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 18,
+  "source": "learn/try0/R/N3_k0_r0",
+  "data": {
+    "Cat-Ear Beanie": {
+      "why": "Opened as top item of the list to check its price; depends on the sort order and category",
+      "params": [
+        "limit"
+      ]
+    },
+    "Women's High Heel Sandals": {
+      "why": "Product with the highest price below the limit, chosen by comparing prices of apparel products",
+      "params": [
+        "limit"
+      ]
+    },
+    "Hiking Boots for Outdoor Adventures": {
+      "why": "Opened to check its price; one of the apparel products in the list",
+      "params": [
+        "limit"
+      ]
+    },
+    "Running Shoes for Men": {
+      "why": "Opened to check its price; one of the apparel products in the list",
+      "params": [
+        "limit"
+      ]
+    },
+    "Kids' Light-Up Sneakers": {
+      "why": "Opened to check its price; one of the apparel products in the list",
+      "params": [
+        "limit"
+      ]
+    },
+    "Classic Leather Sneakers": {
+      "why": "Opened to check its price; one of the apparel products in the list",
+      "params": [
+        "limit"
+      ]
+    },
+    "3": {
+      "why": "Last page number of the apparel list, depends on how many products there are",
+      "params": []
+    }
+  },
+  "look": [
+    3,
+    4,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+  ],
+  "uncovered": [],
+  "info": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10,
+    11,
+    12,
+    14
+  ],
+  "pages": [
+    "666479f25664c1c2",
+    "c689521a23ed79ef",
+    "435c31d933895343",
+    "258795b261d0570f",
+    "e49b6fd72b63b8f5",
+    "3390b3d8c79c51ae",
+    "258795b261d0570f",
+    "6b52963c29243ebe",
+    "258795b261d0570f",
+    "a5ba582710cf8284",
+    "258795b261d0570f",
+    "ac8d6ae7c159a640",
+    "258795b261d0570f",
+    "bbfbd413b3c25c45",
+    "ae78da5212691e98",
+    "3df316cb4840ec79",
+    "b0358e52cbd94793",
+    "f97d846d12eb4ae1"
+  ]
+}

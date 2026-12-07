@@ -1,0 +1,305 @@
+{
+  "format": 1,
+  "id": "web-N5",
+  "driver": "browser",
+  "task": "I wear size {size}. Put {quantity} of the cheapest item that comes in my size and one of the most expensive item that comes in my size in the cart, then tell me the subtotal.",
+  "params": {
+    "size": "ML",
+    "quantity": "3"
+  },
+  "fixed_params": {
+    "quantity": "3"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "text",
+        "label": "{size}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "text",
+            "label": "16 Product(s) found"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "text",
+        "label": "Basic Cactus White T-shirt"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Add to cart"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 23,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Add to cart"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 23,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 23,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "key",
+      "value": "Shift+Tab",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Add to cart"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 24,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 24,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "-"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Quantity: 1"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 25,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "text",
+        "label": "2 Product(s) found"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "2 Product(s) found"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 27,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Basic Cactus White T-shirt"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 27,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "SUBTOTAL"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 27,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Quantity: 2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 28,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Quantity: 3"
+        },
+        {
+          "text_visible": "69.20"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 28,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 29,
+  "source": "learn/try1/R/N5_k0_r0",
+  "data": {
+    "Basic Cactus White T-shirt": {
+      "why": "Cheapest item available in the chosen size; picked by comparing prices among products filtered by size",
+      "params": [
+        "size"
+      ]
+    },
+    "16 Product(s) found": {
+      "why": "Product count shown before the size filter was applied; depends on the site's catalog",
+      "params": []
+    },
+    "2 Product(s) found": {
+      "why": "Product count after filtering by size; depends on how many products come in that size",
+      "params": [
+        "size"
+      ]
+    },
+    "Quantity: 3": {
+      "why": "Quantity of the cheapest item in the cart, equal to the requested quantity",
+      "params": [
+        "quantity"
+      ]
+    },
+    "69.20": {
+      "why": "Subtotal read off the cart after adding the items; depends on the prices and quantity",
+      "params": [
+        "size",
+        "quantity"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27
+  ],
+  "pages": [
+    "e1e5daafdc6dcf93",
+    "e1e5daafdc6dcf93",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "cb3324177967065b",
+    "9f724c24b5149f0d",
+    "e7d10cc052c4b12e",
+    "9f724c24b5149f0d",
+    "9f724c24b5149f0d",
+    "d76bec25672f635a"
+  ]
+}

@@ -66,6 +66,29 @@ Some caution is due. We wrote the test ourselves, on the same sites we developed
 unseen inputs left. If Claude misses a mark, the skill will still repeat an old choice. Desktop skills cannot ask
 about a choice yet.
 
+### Then we left home
+
+So we asked a Claude that had not read our code to write one task for each of eight public websites Reflex had never
+seen. We fixed the pass marks, ran it once, and changed nothing afterwards.
+
+| 7 tasks on new websites, new inputs, 3 runs each | Seconds | Model calls | Correct |
+|---|---|---|---|
+| First time (Reflex planning) | 60.7 | 10.2 | 13/21 |
+| Skill that asks | 53.8 | 8.8 | 15/21 |
+
+That is 89 % of the time, not 37 %. The eighth task could not be learned in three tries.
+
+The skills were not the main problem. Reflex could not operate parts of these pages. One shop puts an icon in front of
+"Add to cart". The icon is a character in the button's name. Claude left it out, and Reflex wanted an exact match.
+Another hides its checkboxes behind styled labels. A third puts the description and the price in one long text, and we
+cut texts at 160 characters, so Claude never saw a price and opened the products one by one.
+
+Three times a skill reported a wrong answer as a success. The shop's filter hides everything above 100 dollars unless
+you move a slider, and the right answer cost 172.52. First-time runs fell for it as well, three out of three.
+
+Our own test sites have tidy lists and plainly named buttons, because we built them. We had measured how well Reflex
+works on pages that suit it.
+
 ## Habit two: think less often the first time
 
 This was the idea we were most excited about. Let Claude plan up to eight steps in one call and say what should appear
@@ -143,8 +166,8 @@ passed all its tasks, so nobody looked at how. **A baseline that succeeds slowly
 
 ## What is missing
 
-These are small numbers: 20 tasks with replays, three to five runs each, one Windows machine, and seven of the ten
-browser tasks run on sites we built. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
+These are small numbers: 27 tasks with replays, three to five runs each, one Windows machine, and seven of the 17
+browser tasks run on sites we built. The page problems from the eight new websites are not fixed yet. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
 outside the project has used Reflex for real work.
 
 The code, the raw results and the log of every experiment are in [this repository](../README.md).

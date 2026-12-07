@@ -689,4 +689,4 @@ replay(skill, params, confirm):
 - **可选步骤**（「文件已存在 → 是」）：MCP 不会一上来就拒绝，真的弹出来才停。
 - **仓库的 11 个技能**逐个看过：10 个不用问，`notepad_save` 和 `calc_to_notepad` 的手标去掉（存新文件）。`excel_add_row` 手标一步：它固定写 A4，表更长时会盖掉原来的一行。
 - **没解决**：W4 停下后从头重来，可能要先关掉留下的对话框；写草稿这类任务会重复做，留下很多份草稿。
-- 真机检查脚本：`scripts/check_marks_live.py`，还没跑。
+- 真机检查（`scripts/check_marks_live.py`）：4/4，2026-12-07。0.1.1 已发布。

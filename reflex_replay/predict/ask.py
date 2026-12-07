@@ -20,7 +20,8 @@ Against replays that pass and are wrong:
   - a used step that holds a data text needs a pick for it, even if it stays the same: every choice is made again
   - a check that still holds an old data text says nothing about today and is dropped
   - a run whose last step has no check left is looked at once before it counts as done
-  - a parameter the steps do not follow and no data text depends on: not replayed at all (as before)
+  - a parameter the steps do not follow and no data text depends on: nothing runs before the model has seen the old steps
+    and the new value (until 2026-12-07 it did the whole task anew; N8 in BENCH_WEB §8.2)
 A step that fails is put to the model the same way; after two failures in a row, or MAX_ASKS questions, the R
 planner takes over the rest of the task.
 """
@@ -38,7 +39,7 @@ from typing import Any
 
 from ..reads import VAR_PREFIX
 from . import escalate
-from .executor import Confirm, _history_line, _note_line, run_segment, run_task
+from .executor import Confirm, _answer, _history_line, _note_line, run_segment, run_task
 from .plan import PlanError, parse_reply, validate
 from .planner import MAX_SNAPSHOT_CHARS, _block
 from .schema import STR, _obj, segment_schema
@@ -81,7 +82,8 @@ Leave out old steps that are not needed.
 The old steps show what the later pages look like, so plan as far as you can, to the end of the task if possible. Stop
 only where you need data you have not seen yet; you are asked again there.
 If the task asks to report something, end on the page that shows it with "done": true: you are asked for the answer
-there, no read step is needed.
+there, no read step is needed. If the current UI already shows it and nothing has to run, reply "run": [], "done": true
+and "answer": what the task asks to report.
 
 New steps: {{"action": ..., "target": ..., "value": ..., "expect": [...]}}
 Actions:
@@ -214,7 +216,8 @@ def _ask_schema(driver: Any) -> dict[str, Any]:
     use = _obj({"use": {"type": "integer"}, "to": {"type": "integer"}, "change": change}, ["use"])
     new = _obj({"step": seg["properties"]["steps"]["items"]}, ["step"])
     return {**_obj({"note": STR, "picked": change, "run": {"type": "array", "items": {"anyOf": [use, new]}},
-                    "done": {"type": "boolean"}}, ["note", "picked", "run", "done"]), "$defs": seg["$defs"]}
+                    "done": {"type": "boolean"}, "answer": STR}, ["note", "picked", "run", "done"]),
+            "$defs": seg["$defs"]}
 
 
 def _fill(obj: Any, values: dict[str, str]) -> Any:
@@ -285,8 +288,9 @@ def expand(obj: dict[str, Any], steps: list[dict[str, Any]], data: dict[str, Any
 
 def ask(planner: Any, driver: Any, skill: dict[str, Any], steps: list[dict[str, Any]], task: str, snapshot: str,
         history: list[str], known_vars: set[str], failure: str | None,
-        passed: list[str] | None = None) -> tuple[list[dict[str, Any]], bool, str]:
-    """passed: pages seen this time before the current one. -> (steps to run, done, note)"""
+        passed: list[str] | None = None) -> tuple[list[dict[str, Any]], bool, str, str | None]:
+    """passed: pages seen this time before the current one. -> (steps to run, done, note, answer). An answer only counts
+    when nothing is left to run: otherwise the model has not seen the page it is about."""
     tk = "".join(f"\nOptional target key \"{k}\": {v}" for k, v in driver.TARGET_KEYS.items())
     system = ASK.format(kind=driver.kind or "computer", actions=_block(driver.ACTIONS), target_keys=tk,
                         predicates=_block(driver.PREDICATES)) + getattr(planner, "extra", "")
@@ -312,7 +316,8 @@ def ask(planner: Any, driver: Any, skill: dict[str, Any], steps: list[dict[str, 
         planner.log.append(entry)
         try:
             obj = parse_reply(text)
-            return expand(obj, steps, skill["data"], driver, known_vars), bool(obj.get("done")), str(obj.get("note", ""))
+            todo, done = expand(obj, steps, skill["data"], driver, known_vars), bool(obj.get("done"))
+            return todo, done, str(obj.get("note", "")), (obj.get("answer") or None) if done and not todo else None
         except PlanError as e:
             entry["error"] = str(e)
             if attempt:
@@ -362,15 +367,18 @@ def replay(driver: Any, skill: dict[str, Any], params: dict[str, str], planner: 
 
     try:
         changed = [k for k in skill.get("uncovered", []) if params.get(k) != skill["params"].get(k)]
+        r.mode, done = "replayed", False
         if changed:
-            r.mode, r.takeover = "planned", f"parameter {changed} is fixed in this skill: its steps do not follow it"
+            r.takeover = f"parameter {changed}: the steps do not follow it"
+            now = ", ".join(f"{k} ({skill['params'].get(k)!r} last time, {params.get(k)!r} now)" for k in changed)
+            failure = (f"Nothing has run yet. No old step depends on {now}: use only the old steps that are right for the "
+                       "new value.")
         else:
             choice = [i + 1 in skill.get("look", []) or
                       any(has(t, x) for t in texts for x in _strings(_does(_clean(s))))
                       for i, s in enumerate(skill["steps"])]
             last_choice = max((i for i, c in enumerate(choice) if c), default=-1)
             same, at, stop = params == skill["params"], 0, False
-            r.mode = "replayed"
             for group in _groups(skill["steps"]):
                 seg = group[0]["seg"]
                 if at <= last_choice and (same or seg in skill["info"]):
@@ -390,43 +398,45 @@ def replay(driver: Any, skill: dict[str, Any], params: dict[str, str], planner: 
                     fails, stop = int(not res.ok), True
                     break
             done = not stop
-            while not done and not r.reason and asks < MAX_ASKS and fails < 2:
-                if (max_seconds is not None and time.perf_counter() - t0 >= max_seconds) or \
-                        planner.calls - calls0 >= max_calls or \
-                        (budget_usd is not None and planner.cost_usd - cost0 >= budget_usd):
-                    break  # run_task below stops with the right reason
-                asks, r.mode = asks + 1, "asked"
-                snap, tm = driver.snapshot(), time.perf_counter()
-                try:
-                    todo, fin, note = ask(planner, driver, skill, steps, task, snap, history,
-                                          {k[len(VAR_PREFIX):] for k in values if k.startswith(VAR_PREFIX)}, failure,
-                                          passed)
-                except PlanError as e:
-                    failure = f"The old steps could not be adapted: {e}"
-                    break
-                finally:
-                    r.model_s += time.perf_counter() - tm
-                failure, passed = None, []
-                if note:
-                    history.append(_note_line(note))
-                res = run(todo, "")
-                fails = 0 if res.ok else fails + 1
-                r.escalations += int(not res.ok)
-                done = res.ok and fin
-                if done and not todo:
-                    last = {"post": ["seen by the model"]}  # it looked at the page and called the task complete
-            if done and not r.reason:
-                if skill.get("answer"):
-                    failure = ("The steps in 'Done so far' ran and every check passed. If the current UI completes the "
-                               "task, reply done with the answer.")
-                elif last is not None and not last.get("post"):
-                    failure = ("The steps in 'Done so far' ran, but nothing checked the last one. If the current UI "
-                               "shows the task is complete, reply done; otherwise plan the rest of the task.")
-                    r.takeover = (r.takeover + "; " if r.takeover else "") + "end check"
-                else:
-                    r.ok, r.reason = True, "done"
-            elif not r.reason:
-                r.mode = "takeover"
+        while not done and not r.reason and asks < MAX_ASKS and fails < 2:
+            if (max_seconds is not None and time.perf_counter() - t0 >= max_seconds) or \
+                    planner.calls - calls0 >= max_calls or \
+                    (budget_usd is not None and planner.cost_usd - cost0 >= budget_usd):
+                break  # run_task below stops with the right reason
+            asks, r.mode = asks + 1, "asked"
+            snap, tm = driver.snapshot(), time.perf_counter()
+            try:
+                todo, fin, note, answer = ask(planner, driver, skill, steps, task, snap, history,
+                                      {k[len(VAR_PREFIX):] for k in values if k.startswith(VAR_PREFIX)}, failure,
+                                      passed)
+            except PlanError as e:
+                failure = f"The old steps could not be adapted: {e}"
+                break
+            finally:
+                r.model_s += time.perf_counter() - tm
+            failure, passed = None, []
+            if note:
+                history.append(_note_line(note))
+            res = run(todo, "")
+            fails = 0 if res.ok else fails + 1
+            r.escalations += int(not res.ok)
+            done = res.ok and fin
+            if done and not todo:
+                last = {"post": ["seen by the model"]}  # it looked at the page and called the task complete
+                if answer and skill.get("answer"):
+                    r.ok, r.reason, r.answer = True, "done", _answer(answer, values)
+        if done and not r.reason:
+            if skill.get("answer"):
+                failure = ("The steps in 'Done so far' ran and every check passed. If the current UI completes the "
+                           "task, reply done with the answer.")
+            elif last is not None and not last.get("post"):
+                failure = ("The steps in 'Done so far' ran, but nothing checked the last one. If the current UI "
+                           "shows the task is complete, reply done; otherwise plan the rest of the task.")
+                r.takeover = (r.takeover + "; " if r.takeover else "") + "end check"
+            else:
+                r.ok, r.reason = True, "done"
+        elif not r.reason:
+            r.mode = "takeover"
         if not r.reason:
             left = None if max_seconds is None else max(0.0, max_seconds - (time.perf_counter() - t0))
             sub = run_task(driver, task, planner, confirm=confirm,

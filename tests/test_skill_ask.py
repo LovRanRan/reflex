@@ -134,7 +134,7 @@ def test_prepare_keeps_real_marks_and_adds_what_code_knows():
     assert out["data"]["#1031"]["params"] == ["n"] and out["data"]["TRAVEL"]["params"] == ["topic"]
     assert out["steps"][0]["target"]["within"] == {"role": "row", "text": "#1031"}  # the date is on two rows
     assert [s["timeout_ms"] for s in out["steps"]] == [2000, 3000, 5000]
-    assert out["uncovered"] == ["who"]  # no step and no choice follows it: another value is not replayed
+    assert out["uncovered"] == ["who"]  # no step and no choice follows it: another value is asked about first
     assert out["pages"] == [Q.page_hash(snap + " http://h:2/a", "http://h:2")]  # another port, same page
     assert "reason given then: Ann is oldest" in m.prompts[0] and "within" in sk["steps"][0]["target"]
 
@@ -197,9 +197,12 @@ def test_L4_a_step_repeated_more_often_and_two_failures_hand_over(srv, drv):  # 
     r, m, ok = again(srv, drv, sk, "L4", 1, [gone, gone], [plan])
     assert ok and r.mode == "takeover" and m.calls == 3 and r.escalations == 2
     assert "A step failed" in m.prompts[1] and "A step failed" in m.seen[0]["failure"]
+    # no step follows n: the model sees the old steps and the new value before anything runs
     sk["uncovered"] = ["n"]
-    r, m, ok = again(srv, drv, sk, "L4", 1, [], [{"steps": [], "done": True}])
-    assert r.mode == "planned" and m.calls == 1 and m.prompts == []
+    r, m, ok = again(srv, drv, sk, "L4", 1, [{"note": "", "run": [{"use": 1, "to": 2}, *three], "done": True}])
+    assert ok and r.mode == "asked" and m.calls == 1 and r.replayed == 0 and "n ('2' last time, '3' now)" in m.prompts[0]
+    r, m, ok = again(srv, drv, sk, "L4", 0, [])  # the same value: as always
+    assert r.mode != "planned" and m.prompts == []
 
 
 def test_L5_no_choices_runs_locally_a_refused_value_is_asked_about(srv, drv):  # noqa: F811

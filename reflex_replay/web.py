@@ -194,7 +194,7 @@ def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, login: 
                                  "cost_usd": round(r.cost_usd, 4)}],
                           needs_ok=[marks.says(s) for s in skill["steps"] if s.get("side_effect") == "irreversible"])
     if skill["uncovered"]:
-        res.notes.append(f"no step depends on {skill['uncovered']}: with another value Claude does the task from the start")
+        res.notes.append(f"no step depends on {skill['uncovered']}: with another value Claude looks at the steps first")
     log(f"[learn {skill_id}] saved: {path} ({res.steps} steps, ${res.cost_usd:.3f})")
     return res
 

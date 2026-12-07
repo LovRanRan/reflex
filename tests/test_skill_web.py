@@ -45,6 +45,14 @@ def rec(raw: dict[str, Any], seg: int = 0, **kw: Any) -> dict[str, Any]:
     return {"raw": raw, "step": raw, "seg": seg, **kw}
 
 
+def test_compile_drops_url_checks_with_one_word_of_a_parameter():
+    post = [{"url_contains": "q=Buffalo"}, {"url_contains": "forms"}, {"text_visible": "Buffalo wins"}]
+    result = {"ok": True, "answer": "x", "segments": [{"snapshot": ""}],
+              "trace": [rec({"action": "key", "value": "Enter", "post": post})]}
+    sk = S.compile_trace(result, "best year of {team}", {"team": "Buffalo Sabres"})
+    assert sk["steps"][0]["post"] == post[1:]
+
+
 def test_compile_params_unmet_origin_fixed_and_copied():
     post_wrong = [{"url_contains": "product"}, {"exists": B("Add to cart")}]
     result = {"ok": True, "answer": None, "segments": [{"snapshot": "inbox"}, {"snapshot": "Use code WINTER15 today"}],

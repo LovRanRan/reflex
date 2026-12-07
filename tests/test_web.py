@@ -215,3 +215,15 @@ def test_mcp_server_offers_its_tools(home):
     schema = getattr(by["learn_skill"], "input_schema", None) or by["learn_skill"].inputSchema
     assert {"url", "login", "allow_irreversible", "show", "workdir"} <= set(schema["properties"])
     assert schema["required"] == ["skill_id", "task"]
+
+
+def test_asked_model_answers_at_once_if_the_page_shows_it(home, site, model):  # noqa: F811
+    """No step follows {n}: the model sees the old steps first. An answer with steps still to run is not taken."""
+    model(Model([NO_MARKS], LOOK))
+    rr.learn("top", "Report the {n} cheapest mouse", {"n": "first"}, url=site + "/index.html", log=lambda m: None)
+    m = Model([{"note": "", "picked": [], "run": [{"use": 1, "to": 2}], "done": False, "answer": "too early"},
+               {"note": "", "picked": [], "run": [], "done": True, "answer": "Travel Mouse"}])
+    model(m)
+    got = rr.run("top", {"n": "second"})
+    assert got.ok and got.answer == "Travel Mouse" and got.mode == "asked" and got.model_calls == 2
+    assert "No old step depends on n ('first' last time, 'second' now)" in m.prompts[0]

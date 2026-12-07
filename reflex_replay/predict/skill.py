@@ -20,8 +20,8 @@ Rules against replays that pass every check and still do the wrong thing (S2-B):
      promotion code, a room number read from an email) is "copied": at replay those words must be on a page seen
      (or in a text read) during the replay before that step, otherwise the replay stops there and the planner
      takes over.
-  3. An expectation that spells a parameter another way (url_contains "travel" for "Travel") cannot follow the
-     parameter and is dropped. A step that lost every expectation it had (this rule, or S1's wrong expectation)
+  3. An expectation that spells a parameter another way (url_contains "travel" for "Travel"), or a url_contains with
+     one word of it ("q=Buffalo" for "Buffalo Sabres"), cannot follow the parameter and is dropped. A step that lost every expectation it had (this rule, or S1's wrong expectation)
      is "unchecked"; when the last step is unchecked the planner looks at the final page once instead of the
      replay reporting done.
 Answer tasks (S4): after the last step the planner gets the page once to give the answer.
@@ -129,6 +129,12 @@ def respelled(text: str, value: str) -> bool:
     return any(have[i:i + n] in forms for i in range(len(have) - n + 1)) or "".join(want) in have
 
 
+def word_in_url(pred: dict[str, Any], value: str) -> bool:
+    """A url_contains with one word of the value (4 letters or more)."""
+    want = {w for w in _words(value) if len(w) >= 4}
+    return bool(want & set(_words(PLACEHOLDER.sub(" ", str(pred.get("url_contains", ""))))))
+
+
 def _origin(url: str) -> str:
     u = urlsplit(url or "")
     return f"{u.scheme}://{u.netloc}" if u.scheme and u.netloc else ""
@@ -179,7 +185,8 @@ def compile_trace(result: dict[str, Any], task: str, params: dict[str, str], *, 
         for key in ("pre", "post"):  # rule 3
             if key in s:
                 s[key] = [p for p in s[key]
-                          if not any(respelled(x, v) for x in _strings(p) for v in params.values())]
+                          if not any(respelled(x, v) for x in _strings(p) for v in params.values())
+                          and not any(word_in_url(p, v) for v in params.values())]
         if had_post and not s.get("post"):
             s["unchecked"] = True
         for x in _strings({k: v for k, v in s.items() if k not in ("pre", "post")}):

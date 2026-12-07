@@ -209,7 +209,7 @@
       "pre": [],
       "post": [],
       "timeout_ms": 3000,
-      "side_effect": "reversible"
+      "side_effect": "irreversible"
     },
     {
       "action": "key",
@@ -283,5 +283,6 @@
     "date": "2026-12-03",
     "customer": "Contoso",
     "amount": "1234.5"
-  }
+  },
+  "marked": true
 }

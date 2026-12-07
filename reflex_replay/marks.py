@@ -24,12 +24,12 @@ TEXT_ACTIONS = {"set_value", "type_text", "read", "keypad"}
 
 # Only labels that mean one thing. "Replace" or "OK" is Claude's call ("Replace all" edits text).
 _GONE = re.compile(r"(send(?! to\b)|submit|pay|buy|purchase|place (your |the )?order|publish|post|uninstall|"
-                   r"empty recycle bin)\b|发送(?!到)|提交|付款|支付|购买|发布|发表|卸载|清空回收站", re.I)
-_DELETE = re.compile(r"(permanently )?delete\b|(永久)?删除(?!线)", re.I)
+                   r"empty recycle bin)\b|发送(?!到)|提交|付款|支付|购买|发布|发表|卸载|清空回收站", re.IGNORECASE)
+_DELETE = re.compile(r"(permanently )?delete\b|(永久)?删除(?!线)", re.IGNORECASE)
 # The question Windows asks before it overwrites or deletes: anything but a way out goes ahead
 _WARNING = re.compile(r"confirm save as|replace or skip files|delete (file|folder|multiple items)|"
-                      r"确认另存为|替换或跳过文件|删除文件夹?|删除多个项目", re.I)
-_WAY_OUT = re.compile(r"(no|cancel|close|skip|compare|more details|fewer details)\b|否|取消|关闭|跳过|比较|详细信息|简略信息", re.I)
+                      r"确认另存为|替换或跳过文件|删除文件夹?|删除多个项目", re.IGNORECASE)
+_WAY_OUT = re.compile(r"(no|cancel|close|skip|compare|more details|fewer details)\b|否|取消|关闭|跳过|比较|详细信息|简略信息", re.IGNORECASE)
 
 PROMPT = """A Windows task was done once and recorded as steps. The steps will be replayed later, with other values
 and without anyone watching. Find the steps that need the user's OK first because they cannot be undone.

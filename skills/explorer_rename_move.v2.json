@@ -812,5 +812,6 @@
     "new1": "invoice_01.pdf",
     "new2": "invoice_02.pdf",
     "new3": "invoice_03.pdf"
-  }
+  },
+  "marked": true
 }

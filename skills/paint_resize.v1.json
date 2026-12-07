@@ -395,5 +395,6 @@
   "example_params": {
     "src": "D:\\Reflex\\sandbox\\t7\\photo.png",
     "dst": "D:\\Reflex\\sandbox\\t7\\photo_small.png"
-  }
+  },
+  "marked": true
 }

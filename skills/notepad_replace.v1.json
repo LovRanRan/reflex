@@ -372,5 +372,6 @@
     "path": "D:\\Reflex\\sandbox\\t4\\report.txt",
     "old": "pending",
     "new": "approved"
-  }
+  },
+  "marked": true
 }

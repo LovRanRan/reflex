@@ -243,7 +243,7 @@
         }
       ],
       "timeout_ms": 3000,
-      "side_effect": "irreversible"
+      "side_effect": "none"
     }
   ],
   "stats": {
@@ -260,5 +260,6 @@
   "example_params": {
     "text": "Reflex benchmark T1\nThe quick brown fox jumps over the lazy dog.\nLine three: 2026",
     "path": "D:\\Reflex\\sandbox\\note.txt"
-  }
+  },
+  "marked": true
 }

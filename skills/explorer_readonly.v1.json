@@ -292,5 +292,6 @@
   "example_params": {
     "dir": "D:\\Reflex\\sandbox\\t6",
     "file": "contract.txt"
-  }
+  },
+  "marked": true
 }

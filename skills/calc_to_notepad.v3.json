@@ -535,7 +535,7 @@
         }
       ],
       "timeout_ms": 3000,
-      "side_effect": "irreversible"
+      "side_effect": "none"
     }
   ],
   "stats": {
@@ -554,5 +554,6 @@
     "a": "123",
     "b": "456",
     "c": "7"
-  }
+  },
+  "marked": true
 }

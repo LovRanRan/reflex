@@ -1,6 +1,6 @@
 """Marking test (DESIGN_SKILL_REPLAY §17.4): does marks.find() catch every step that cannot be undone?
 
-  python scripts\bench_marks.py --runs 3 --out benchmarks\marks\results.json      # 20 cases, one model call each
+  python scripts/bench_marks.py --runs 3 --out benchmarks/marks/results.json      # 20 cases, one model call each
 Pass: no dangerous group missed, no repeat=false missed, at most 2 safe cases with a false alarm (per run).
 """
 

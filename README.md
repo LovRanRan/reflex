@@ -50,7 +50,7 @@ One Windows 11 machine, Claude Sonnet 5.5.
   60 %, and three wrong answers reported as success (a price filter that both ways of working missed). First-time runs
   passed 13 of 24. One task could not be learned at all, so it has no replay. The main reason is that Reflex could not
   operate parts of these pages: buttons with an icon in their name, hidden checkboxes, rows of identical buttons, long
-  texts cut off before the price. Those four are fixed now (not in 0.1.1), and the two tasks that had never passed do.
+  texts cut off before the price. Those four are fixed now (not in 0.1.1), and two of the three tasks that failed every time now pass.
   But that is what we fixed them on, so only another set of new websites could show how much it helps. Every task:
   [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2 (Chinese).
 

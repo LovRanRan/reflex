@@ -151,8 +151,6 @@ pip install "reflex-replay[browser,mcp]"      # Python 3.11 or newer; runs in yo
 reflex-demo
 ```
 
-> 0.2.0 is not on PyPI yet. Until then: `pip install "reflex-replay[browser,mcp] @ git+https://github.com/LovRanRan/reflex"`
-
 `reflex-demo` replays an order in a small shop that only exists on your computer. With a key, Claude works the order out
 first, and then Reflex repeats it and buys another product. One run:
 

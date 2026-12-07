@@ -50,7 +50,8 @@ One Windows 11 machine, Claude Sonnet 5.5.
   60 %, and three wrong answers reported as success (a price filter that both ways of working missed). First-time runs
   passed 13 of 24. One task could not be learned at all, so it has no replay. The main reason is that Reflex could not
   operate parts of these pages: buttons with an icon in their name, hidden checkboxes, rows of identical buttons, long
-  texts cut off before the price. None of this is fixed yet. Every task:
+  texts cut off before the price. Those four are fixed now (not in 0.1.1), and the two tasks that had never passed do.
+  But that is what we fixed them on, so only another set of new websites could show how much it helps. Every task:
   [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2 (Chinese).
 
 Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
@@ -254,6 +255,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
 - **Unfamiliar websites often fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24.
+  Some causes are fixed since. Content inside frames, like full-page ads, is still invisible to it.
 - **Small benchmarks.** 10 desktop and 18 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
 - **Desktop skills repeat, they do not decide.** If the right steps depend on what is on screen, they do what the recorded
   run did. Only browser skills can ask about a choice, and only where Claude marked one.

@@ -89,6 +89,10 @@ you move a slider, and the right answer cost 172.52. First-time runs fell for it
 Our own test sites have tidy lists and plainly named buttons, because we built them. We had measured how well Reflex
 works on pages that suit it.
 
+We have since fixed the icons, the checkboxes, the cut texts and rows of identical buttons. Two tasks that had never
+passed with these inputs now take 20 and 57 seconds. That proves little, because we fixed them while looking at those
+very pages.
+
 ## Habit two: think less often the first time
 
 This was the idea we were most excited about. Let Claude plan up to eight steps in one call and say what should appear
@@ -167,7 +171,8 @@ passed all its tasks, so nobody looked at how. **A baseline that succeeds slowly
 ## What is missing
 
 These are small numbers: 27 tasks with replays, three to five runs each, one Windows machine, and seven of the 17
-browser tasks run on sites we built. The page problems from the eight new websites are not fixed yet. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
+browser tasks run on sites we built. The fixes for unfamiliar websites have not been
+tested on new ones. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
 outside the project has used Reflex for real work.
 
 The code, the raw results and the log of every experiment are in [this repository](../README.md).

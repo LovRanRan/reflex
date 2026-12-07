@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Odd shop</title>
+<!-- What eight unknown websites did to Reflex (BENCH_WEB §8.2), in one page -->
+<style>
+  .grid { display: flex; gap: 8px } .size { position: relative; display: inline-block; width: 40px; height: 30px }
+  .size input { position: absolute; opacity: 0; width: 40px; height: 30px; margin: 0 }
+  .size span { position: absolute; inset: 0; background: #ddd; text-align: center }
+  .off input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #cover { position: fixed; inset: 0; background: #0008; display: none }
+</style>
+<div id="root">
+  <div class="filters"><h4>Sizes</h4>
+    <label class="size"><input type="checkbox" value="ML"><span>ML</span></label>
+    <label class="size"><input type="checkbox" value="L"><span>L</span></label>
+    <label class="off"><input type="checkbox" value="gift">Gift wrap</label>
+    <label><input type="checkbox" value="plain">Large only</label>
+    <p id="sizes">none</p>
+  </div>
+  <div class="grid">
+    <div class="card"><img alt=""><p>Blue T-Shirt</p><p><small>$</small><b>9</b><span>.00</span></p><button>Add to cart</button></div>
+    <div class="card"><img alt=""><p>Light Blue T-Shirt</p><p><small>$</small><b>12</b><span>.50</span></p><button>Add to cart</button></div>
+    <div class="card"><img alt=""><p>Wine T-Shirt</p><p><small>$</small><b>134</b><span>.90</span></p><button>Add to cart</button></div>
+    <div class="card gone"><img alt=""><p>Black Hat</p><p>Sold out</p></div>
+  </div>
+  <div class="grid">
+    <div class="deal"><p>Red Scarf</p><button>Reserve</button></div>
+    <div class="deal"><p>Green Scarf</p><p>Reserved</p></div>
+  </div>
+  <div class="row"><div class="col">Newsletter</div><div class="col"><button>Join</button></div></div>
+  <div class="item">
+    <div>These boots are made for every kind of trail. They have a waterproof upper, a rugged outsole and a cushioned
+      insole, and they come in mixed colours that go with everything you already own and more.</div><div>89.99</div>
+  </div>
+  <button id="icon">&#xf07a; Put in basket</button> <a href="#saved">Saved &#xf0004; (2)</a> <button id="find">&#xf002;</button>
+  <table><tr><td>1956 Melbourne<br><small><a href="#1956">details</a></small></td><td>Egil Danielsen</td></tr>
+    <tr><td>1960 Rome<br><small><a href="#1960">details</a></small></td><td>Viktor Tsybulenko</td></tr></table>
+  <p id="log">-</p>
+  <footer><p>Green Scarf is back soon</p><button>Subscribe</button></footer>
+</div>
+<div id="cover"></div>
+<script>
+  const log = t => document.getElementById("log").textContent = t;
+  document.querySelectorAll(".card button, .deal button").forEach(b => b.onclick = () =>
+    log("clicked " + b.parentElement.querySelector("p").textContent));
+  document.getElementById("icon").onclick = () => log("clicked icon");
+  document.getElementById("find").onclick = () => log("clicked find");
+  document.querySelectorAll("input").forEach(i => i.onchange = () => document.getElementById("sizes").textContent =
+    [...document.querySelectorAll("input:checked")].map(x => x.value).join("+") || "none");
+</script>

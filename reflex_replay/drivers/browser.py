@@ -1,9 +1,10 @@
 """Browser driver: Playwright Chromium behind the Driver interface (docs/DESIGN_PREDICTIVE.md, Roadmap 4.③).
 
-  P3 targets  -> page.get_by_role(role, name=label, exact) [inside `within`]; label null = any label;
-                 a label ending in "…" (cut in the snapshot) matches by prefix; role "text" = visible text
+  P3 targets  -> page.get_by_role(role, name=label) [inside `within`], the whole name, icon-font characters
+                 ignored; label null = any label; "…" in a label (cut in the snapshot) stands for anything;
+                 role "text" = visible text; within role "card" = the smallest box with a text and the target
   P4 snapshot -> url + title + aria_snapshot of the page, compressed (compress_aria): link URLs dropped,
-                 long texts cut, runs of more than MAX_ITEMS same-role siblings cut
+                 long texts cut in the middle, runs of more than MAX_ITEMS same-role siblings cut
   P2 checks   -> PREDICATES, evaluated locally against the live page (no model)
 
 A target must match exactly one VISIBLE element to be acted on ("绝不盲点", like D2 on the desktop);
@@ -36,6 +37,66 @@ _SETTLE_TYPES = {"fetch", "xhr", "document"}
 _MUTATION_JS = """window.__rxMut = performance.now();
 new MutationObserver(() => { window.__rxMut = performance.now(); })
   .observe(document, {subtree: true, childList: true, characterData: true});"""
+
+# ---------------- names and texts ----------------
+# Icon fonts draw private-use characters, and those are part of a button's name ("\uf07a Add to cart"). The model leaves
+# them out, so the snapshot does too, and they match like a space (BENCH_WEB §8.2: a shop where no button could be clicked).
+_ICONS = re.compile("[\ue000-\uf8ff\u200b\ufeff\U000f0000-\U0010fffd]+")
+# one space or icon, for the browser's regex engine: above U+FFFF two code units
+_GAP = r"(?:[\s\ue000-\uf8ff\u200b\ufeff]|[\udb80-\udbff][\udc00-\udfff])"
+
+
+def _clean(s: str) -> str:
+    return " ".join(_ICONS.sub(" ", s).split())
+
+
+def _pattern(s: str, gap: str) -> str:
+    """s as a regex: gap between its words, "…" = anything. ASCII signs go as \\xNN: none can end Playwright's selector."""
+    word = lambda w: "".join(c if c.isalnum() or ord(c) > 127 else f"\\x{ord(c):02x}" for c in w)
+    return r"[\s\S]*".join(gap.join(map(word, _clean(p).split())) for p in s.split("…"))
+
+
+# Which of the elements share a box with the text (within role "card"). For each one: its nearest ancestor that holds the
+# text (spaces do not count); the innermost of these boxes win. Two in one box, or two such boxes, are both returned, and
+# the driver refuses. No guessing when the text's own card has no such button: a box that reaches across cards does not count.
+_CARD_JS = r"""(els, want) => {
+  const squash = s => (s ?? '').replace(/[\s\ue000-\uf8ff\u200b\ufeff]|[\udb80-\udbff][\udc00-\udfff]/g, '').toLowerCase();
+  const memo = new Map(), w = squash(want);
+  const text = e => memo.get(e) ?? (memo.set(e, squash(e.innerText)), memo.get(e));
+  const alike = (a, b) => a.tagName === b.tagName &&
+    ([...a.classList].some(c => b.classList.contains(c)) || (!a.classList.length && !b.classList.length));
+  if (!w) return [];
+  const box = els.map(e => { while (e && !text(e).includes(w)) e = e.parentElement; return e; });
+  const PAGE = 'body, html, main, [role=main]', PART = 'main, nav, aside, footer, dialog, [role=main], [role=dialog]';
+  return els.map((_, i) => i).filter(i => {
+    const e = els[i], b = box[i];
+    if (!b || box.some(o => o && o !== b && b.contains(o))) return false;
+    if (b === e) return true;
+    if (b.matches(PAGE) || b.querySelector('main, [role=main]') || text(b).length > MAX) return false;
+    let c = e;                                    // the box's child that holds the element
+    for (; c.parentElement !== b; c = c.parentElement) if (c.matches(PART)) return false;
+    if (c.matches(PART)) return false;
+    const kids = [...b.children], t = kids.find(k => text(k).includes(w));
+    if (!t) return true;
+    if (alike(t, c) && text(c) !== text(e)) return false;                       // another card of the same list
+    const [lo, hi] = [kids.indexOf(t), kids.indexOf(c)].sort((x, y) => x - y);  // a list without cards: the next heading
+    return !(t.matches('h1, h2, h3, h4, h5, h6, dt') && kids.slice(lo + 1, hi).some(k => k.tagName === t.tagName));
+  });
+}""".replace("MAX", "2000")
+
+# A checkbox / radio that is not what a click there would hit (drawn over by its own label, or hidden next to it): the
+# point of its label to click instead, as a person would. null = click it as usual, also when something else covers both.
+_TOGGLE_JS = """e => {
+  const labels = [...(e.labels ?? [])];
+  if (!labels.length) return null;
+  labels[0].scrollIntoView({block: 'nearest', behavior: 'instant'});
+  const hit = r => { const x = r.x + r.width / 2, y = r.y + r.height / 2; return [x, y, document.elementFromPoint(x, y)]; };
+  const me = hit(e.getBoundingClientRect());
+  if (me[2] === e) return null;
+  const at = [me, ...labels.flatMap(l => [l, ...l.querySelectorAll('*')].flatMap(x => [...x.getClientRects()].map(hit)))]
+    .find(([, , t]) => t && labels.some(l => l.contains(t)) && !t.closest('a, button'));
+  return at ? at.slice(0, 2) : null;
+}"""
 
 
 # ---------------- snapshot compression (pure, unit-tested) ----------------
@@ -76,16 +137,17 @@ _LINE = re.compile(r'(-\s+[^\s":]+)(\s+"((?:[^"\\]|\\.)*)")?(.*)$')
 
 
 def _cut(line: str, n: int) -> str:
-    """Cut a long name or trailing text; a cut name ends in … (the driver matches it by prefix)."""
+    """Cut a long name or trailing text in the middle: a price often comes last. Icon characters go."""
+    mid = lambda s: s if len(s) <= n else s[: n - 1 - n // 3] + "…" + s[-(n // 3):]
     m = _LINE.match(line)
     if not m:
         return line
     head, name, rest = m.group(1), m.group(3), m.group(4)
-    if name is not None and len(name) > n:
-        name = name[: n - 1] + "…"
+    if name is not None:
+        name = mid(_clean(name))
     i = rest.find(": ")
-    if i >= 0 and len(rest) - i - 2 > n:
-        rest = rest[: i + 2 + n - 1] + "…"
+    if i >= 0:
+        rest = rest[: i + 2] + mid(_clean(rest[i + 2:]) if _ICONS.search(rest) else rest[i + 2:])
     return head + (f' "{name}"' if name is not None else "") + rest
 
 
@@ -136,7 +198,9 @@ class BrowserDriver(Driver):
     }
     TARGET_KEYS: ClassVar[dict[str, str]] = {
         "within": "a container to look inside when the same role + label appears more than once: "
-                  "{\"role\": ..., \"label\": ...} or {\"role\": \"listitem\", \"text\": \"text it contains\"}",
+                  "{\"role\": ..., \"label\": ...} or {\"role\": \"listitem\", \"text\": \"text it contains\"}. "
+                  "If the tree shows no container around them (product cards are often plain boxes): "
+                  "{\"role\": \"card\", \"text\": \"Blue Shirt\"} = the smallest box that holds this text and the target",
     }
     DEFAULT_TIMEOUT_S = 5.0
 
@@ -174,8 +238,8 @@ class BrowserDriver(Driver):
         if not isinstance(within, dict) or not isinstance(within.get("role"), str):
             raise DriverError(f"within must be {{role, label}} or {{role, text}}, got {within!r}")
         loc = self._by_role(self.page, within["role"], within.get("label"))
-        if within.get("text"):
-            loc = loc.filter(has_text=within["text"])
+        if within.get("text"):  # the tree puts spaces where the page has none ("1960 Rome" + "details"): they do not count
+            loc = loc.filter(has_text=re.compile(_pattern(within["text"], _GAP + "*"), re.IGNORECASE))
         return loc
 
     @staticmethod
@@ -183,28 +247,40 @@ class BrowserDriver(Driver):
         if role == "text":
             if not label:
                 raise DriverError('role "text" needs a label (the text to find)')
-            return scope.get_by_text(label.rstrip("…"))
+            label = label.rstrip("…")
+            return scope.get_by_text(re.compile(_pattern(label, _GAP + "+"), re.IGNORECASE) if "…" in label else label)
         if label is None:
             return scope.get_by_role(role)
-        if label.endswith("…"):
-            return scope.get_by_role(role, name=re.compile("^" + re.escape(label[:-1])))
-        return scope.get_by_role(role, name=label, exact=True)
+        return scope.get_by_role(role, name=re.compile(f"^{_GAP}*{_pattern(label, _GAP + '+')}{_GAP}*$"))
 
     def _locator(self, target: dict[str, Any]) -> Any:
         if not isinstance(target, dict) or not isinstance(target.get("role"), str):
             raise DriverError(f"bad target {target!r}")
-        return self._by_role(self._scope(target.get("within")), target["role"], target.get("label")) \
-            .filter(visible=True)
+        within = target.get("within")
+        if not isinstance(within, dict) or within.get("role") != "card":
+            return self._by_role(self._scope(within), target["role"], target.get("label")).filter(visible=True)
+        if not (within.get("text") or "").strip():
+            raise DriverError('within role "card" needs a text')
+        hits = self._by_role(self.page, target["role"], target.get("label")).filter(visible=True)
+        loc = None
+        for i in hits.evaluate_all(_CARD_JS, within["text"]):
+            loc = hits.nth(i) if loc is None else loc.or_(hits.nth(i))
+        return loc or hits.filter(has_text=re.compile("(?!)"))  # none
 
     def _one(self, target: dict[str, Any]) -> Any:
         loc = self._locator(target)
         n = loc.count()
-        if n == 1:
-            return loc
+        if n > 1 and target["role"] == "text" and target.get("label") and not target.get("within"):
+            exact = self.page.get_by_text(target["label"], exact=True).filter(visible=True)
+            if exact.count() == 1:  # "L" is also in "XL" and "Blue"
+                return exact
+        if n == 1:  # a card's button was found by position: hold on to the element itself
+            return loc.element_handle() if (target.get("within") or {}).get("role") == "card" else loc
         what = f"{target['role']} {target.get('label')!r}"
         if n == 0:
             raise DriverError(f"no visible {what}")
-        raise DriverError(f"{n} visible matches for {what}; add \"within\" to say which one")
+        raise DriverError(f"{n} visible matches for {what}; " + (
+            'give "within" more text of the right one' if target.get("within") else 'add "within" to say which one'))
 
     # ---- Driver ----
     def _sync_page(self) -> None:
@@ -309,7 +385,8 @@ class BrowserDriver(Driver):
                 return None
             loc = self._one(step["target"])
             if a == "click":
-                loc.click()
+                if not self._click_label(loc, step["target"]["role"]):
+                    loc.click()
                 return None
             if a == "set_value":
                 self._set(loc, step["target"]["role"], step["value"])
@@ -322,9 +399,22 @@ class BrowserDriver(Driver):
             raise DriverError(str(e).splitlines()[0][:300]) from e
         raise DriverError(f"unsupported action {a!r}")
 
+    def _click_label(self, loc: Any, role: str) -> bool:
+        """Click a hidden checkbox / radio by its label; False = not such a case, nothing clicked."""
+        at = loc.evaluate(_TOGGLE_JS) if role in _TOGGLES else None
+        if at:
+            self.page.mouse.click(*at)
+        return bool(at)
+
     def _set(self, loc: Any, role: str, value: str) -> None:
         if role in _TOGGLES:
-            loc.set_checked(value.strip().lower() in _TRUE)
+            want = value.strip().lower() in _TRUE
+            if loc.is_checked() == want:
+                return
+            if not self._click_label(loc, role):
+                loc.set_checked(want)
+            elif loc.is_checked() != want:  # no second click: the page may only be slow
+                raise DriverError("clicked the label, but the box did not change")
         elif loc.evaluate("e => e.tagName") == "SELECT":
             try:
                 loc.select_option(label=value)

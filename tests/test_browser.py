@@ -37,13 +37,13 @@ def test_compress_drops_urls_cuts_texts_and_long_runs():
     assert '- link "Home":' in [x.strip() for x in out] and not any("/url" in x for x in out)
     assert sum("listitem" in x and "more" not in x for x in out) == 5 and "  - … 15 more listitem" in out
     para = next(x for x in out if x.startswith("- paragraph"))
-    assert para.endswith("…") and len(para) < 60
+    assert "x…x" in para and len(para) < 60
     assert '  - /placeholder: "type here"' in out
 
 
 def test_compress_cuts_long_names_with_marker():
     out = compress_aria('- link "' + "A very long product title " * 10 + '"', max_text=30)
-    assert out.startswith('- link "A very long product title A v…"') and out.endswith('…"')
+    assert out == '- link "A very long product…duct title"'
 
 
 # ---------------- live browser ----------------
@@ -224,3 +224,109 @@ def test_run_task_two_segments_with_a_replan(drv):
 def test_compress_unquotes_yaml_lines():
     out = compress_aria("- main:\n  - 'link \"Example 2: Element rendered\"':\n  - 'paragraph: It''s: x'")
     assert out.splitlines() == ["- main:", '  - link "Example 2: Element rendered":', "  - paragraph: It's: x"]
+
+
+# ---------------- what unknown websites do (BENCH_WEB §8.2; tests/web/shop/odd.html) ----------------
+CARD = lambda text: {"role": "card", "text": text}  # noqa: E731
+
+
+@pytest.fixture
+def odd(drv, site):
+    drv.page.goto(site + "/odd.html")
+    return drv
+
+
+def _log(d):
+    return d.page.inner_text("#log")
+
+
+def test_icon_characters_in_names_do_not_matter(odd):
+    s = odd.snapshot()
+    assert 'button "Put in basket"' in s and 'link "Saved (2)"' in s and "\uf07a" not in s
+    odd.act({"action": "click", "target": {"role": "button", "label": "Put in basket"}})
+    assert _log(odd) == "clicked icon"
+    for label in ("\uf07a Put in basket", " Put in basket"):  # an older skill, a model that kept the space
+        assert odd.check({"exists": {"role": "button", "label": label}})
+    assert odd.check({"exists": {"role": "link", "label": "Saved (2)"}})
+    assert not odd.check({"exists": {"role": "button", "label": "Put in"}})  # still the whole name
+    odd.act({"action": "click", "target": {"role": "button", "label": ""}})  # nothing but an icon
+    assert _log(odd) == "clicked find"
+
+
+def test_names_with_regex_and_selector_characters(odd):
+    odd.page.evaluate("""() => { for (const t of ['A/B "x" (1+1) >> [y]', "It's 50% off\\\\now", 'a.b']) {
+        const b = document.createElement('button'); b.textContent = t; document.body.append(b); } }""")
+    for label in ('A/B "x" (1+1) >> [y]', "It's 50% off\\now", "a.b", 'A/B "x"…[y]'):
+        assert odd.check({"count": [{"role": "button", "label": label}, 1]}), label
+    assert not odd.check({"exists": {"role": "button", "label": "axb"}})
+
+
+def test_a_checkbox_behind_its_styled_label(odd):
+    for act in ({"action": "click", "target": {"role": "checkbox", "label": "L"}},
+                {"action": "set_value", "target": {"role": "checkbox", "label": "ML"}, "value": "true"},
+                {"action": "set_value", "target": {"role": "checkbox", "label": "Gift wrap"}, "value": "true"},
+                {"action": "set_value", "target": {"role": "checkbox", "label": "ML"}, "value": "true"}):  # stays on
+        odd.act(act)
+    assert odd.page.inner_text("#sizes") == "ML+L+gift"
+    odd.act({"action": "set_value", "target": {"role": "checkbox", "label": "L"}, "value": "false"})
+    assert odd.page.inner_text("#sizes") == "ML+gift"
+
+
+def test_a_hidden_checkbox_that_reverts_is_clicked_once(odd):
+    odd.page.evaluate("""() => { window.n = 0; const i = document.querySelector('input[value=L]');
+        i.onclick = e => { window.n++; e.preventDefault(); }; }""")
+    with pytest.raises(DriverError, match="did not change"):
+        odd.act({"action": "set_value", "target": {"role": "checkbox", "label": "L"}, "value": "true"})
+    assert odd.page.evaluate("window.n") == 1
+
+
+def test_a_checkbox_under_a_real_overlay_is_not_clicked(odd):
+    odd.context.set_default_timeout(500)
+    try:
+        odd.page.evaluate("document.getElementById('cover').style.display = 'block'")
+        for label in ("L", "Gift wrap", "Large only"):
+            with pytest.raises(DriverError):
+                odd.act({"action": "set_value", "target": {"role": "checkbox", "label": label}, "value": "true"})
+        assert odd.page.inner_text("#sizes") == "none"
+    finally:
+        odd.context.set_default_timeout(5000)
+
+
+def test_text_target_prefers_the_exact_text(odd):
+    odd.act({"action": "click", "target": {"role": "text", "label": "L"}})  # also in ML, Light Blue, Large only ...
+    assert odd.page.inner_text("#sizes") == "L"
+
+
+def test_card_picks_one_of_several_identical_buttons(odd):
+    add = {"role": "button", "label": "Add to cart"}
+    with pytest.raises(DriverError, match="3 visible matches"):
+        odd.act({"action": "click", "target": add})
+    for text, got in (("Wine T-Shirt", "Wine T-Shirt"), ("Light Blue T-Shirt", "Light Blue T-Shirt"),
+                      ("Blue T-Shirt $9.00", "Blue T-Shirt")):  # spaces do not count: the page has them in pieces
+        odd.act({"action": "click", "target": {**add, "within": CARD(text)}})
+        assert _log(odd) == "clicked " + got
+    assert odd.check({"exists": {"role": "button", "label": "Join", "within": CARD("Newsletter")}})
+
+
+def test_card_does_not_guess(odd):
+    add = {"role": "button", "label": "Add to cart"}
+    for target in ({**add, "within": CARD("Blue T-Shirt")},                                    # two cards have it
+                   {**add, "within": CARD("Black Hat")},                                       # sold out, no button
+                   {"role": "button", "label": "Reserve", "within": CARD("Green Scarf")},      # the only one: other card
+                   {"role": "button", "label": "Subscribe", "within": CARD("Wine T-Shirt")},   # footer
+                   {**add, "within": CARD("No such thing")}, {**add, "within": CARD(" ")}):
+        with pytest.raises(DriverError):
+            odd.act({"action": "click", "target": target})
+    assert _log(odd) == "-"
+    assert odd.check({"gone": {"role": "button", "label": "Reserve", "within": CARD("Green Scarf")}})
+
+
+def test_a_long_text_keeps_its_end(odd):
+    line = next(x for x in odd.snapshot().splitlines() if "These boots" in x)
+    assert "…" in line and "89.99" in line and len(line) < 190
+
+
+def test_row_text_as_the_tree_shows_it(odd):
+    row = {"role": "row", "text": "1960 Rome details Viktor Tsybulenko"}  # the page has no space before "details"
+    odd.act({"action": "click", "target": {"role": "link", "label": "details", "within": row}})
+    assert odd.page.url.endswith("#1960")

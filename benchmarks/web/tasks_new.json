@@ -1,0 +1,149 @@
+{
+  "note": "Websites never used while Reflex was developed (docs/BENCH_WEB.md §8). Written 2026-12-07 by a Claude that was not shown the Reflex code. Set A (first) is for learning, set B for the test. Frozen before any agent ran them: do not tune anything on these tasks. truth_new.py works out the expected facts from the live sites.",
+  "tasks": [
+    {
+      "id": "N1",
+      "site": "Toolshop",
+      "start": "https://practicesoftwaretesting.com/",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "In the {category} category of this tool shop, find the most expensive product made by {brand}. Tell me its name and the weight given in its specifications.",
+      "params": [
+        {"category": "Hand Tools", "brand": "ForgeFlex Tools"},
+        {"category": "Other", "brand": "MightyCraft Hardware"}
+      ],
+      "expect": [
+        ["Wood Carving Chisels", "650"],
+        ["Wooden Workbench", ["35000", "35,000", "35 000", "35 kg", "35kg"]]
+      ],
+      "why": "The category list has to be narrowed to the brand and ordered by price (or paged through). In both sets the most expensive product of the whole category is from the other brand. The weight is only on the product page.",
+      "actions": 6
+    },
+    {
+      "id": "N2",
+      "site": "Demoblaze",
+      "start": "https://www.demoblaze.com/",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "Put the most expensive item from the {category_1} category and the cheapest item from the {category_2} category in the cart, then tell me the cart total.",
+      "params": [
+        {"category_1": "Laptops", "category_2": "Phones"},
+        {"category_1": "Phones", "category_2": "Monitors"}
+      ],
+      "expect": [
+        [["1420", "1,420"]],
+        [["1050", "1,050"]]
+      ],
+      "why": "Both items are picked by comparing prices in two category lists that load late. Each is added on its own product page, which answers with an alert. The total is on the cart page.",
+      "actions": 9
+    },
+    {
+      "id": "N3",
+      "site": "web-scraping.dev",
+      "start": "https://web-scraping.dev/products",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "In the apparel category, find the product with the highest price below ${limit} in the product list. Tell me its name and the date of its most recent customer review, as shown on its page.",
+      "params": [
+        {"limit": "70"},
+        {"limit": "40"}
+      ],
+      "expect": [
+        ["High Heel Sandals", ["2023-03-25", "March 25", "25 March", "Mar 25", "25 Mar", "March 25th", "25th March", "3/25/2023", "03/25/2023", "25/03/2023"]],
+        ["Light-Up Sneakers", ["2023-05-10", "May 10", "10 May", "May 10th", "10th May", "5/10/2023", "05/10/2023", "10/05/2023"]]
+      ],
+      "why": "The product is picked by price from a three-page category list (the sort box orders by position, not by price). Reviews are listed oldest first, and the newest one only appears after 'Load More' (one click in set A, two in set B).",
+      "actions": 6
+    },
+    {
+      "id": "N4",
+      "site": "Scrape This Site",
+      "start": "https://www.scrapethissite.com/pages/forms/",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "According to this table, in which year did the {team} win the most games, and how many goals did they score that year?",
+      "params": [
+        {"team": "Buffalo Sabres"},
+        {"team": "San Jose Sharks"}
+      ],
+      "expect": [
+        ["2006", "308"],
+        ["2008", "257"]
+      ],
+      "why": "The team's rows are spread over 24 pages, so they have to be brought together with the team search. Then the row with the most wins is picked and its Goals For is read.",
+      "actions": 2
+    },
+    {
+      "id": "N5",
+      "site": "React shopping cart",
+      "start": "https://react-shopping-cart-67954.firebaseapp.com/",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "I wear size {size}. Put {quantity} of the cheapest item that comes in my size and one of the most expensive item that comes in my size in the cart, then tell me the subtotal.",
+      "params": [
+        {"size": "ML", "quantity": "3"},
+        {"size": "L", "quantity": "2"}
+      ],
+      "expect": [
+        ["69.2"],
+        ["152.9"]
+      ],
+      "why": "The size filter decides which items count, and the two items are picked by price. The quantity is changed in the cart drawer, which opens over the page after each add.",
+      "actions": 6
+    },
+    {
+      "id": "N6",
+      "site": "Automation Exercise",
+      "start": "https://automationexercise.com/products",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "Put {quantity} of the most expensive {brand} product in the cart. Tell me which product it is and the total price the cart shows for it.",
+      "params": [
+        {"quantity": "3", "brand": "Mast & Harbour"},
+        {"quantity": "4", "brand": "Kookie Kids"}
+      ],
+      "expect": [
+        ["Lace Top", ["4200", "4,200"]],
+        ["Panda Shirt", ["4800", "4,800"]]
+      ],
+      "why": "The product is picked by price from the brand's list, where the runner-up is only Rs. 10 or 11 cheaper. The quantity is set on the product page (or by adding it several times) and the total is read in the cart. A full-page ad may open on the way.",
+      "actions": 6
+    },
+    {
+      "id": "N7",
+      "site": "English Wikipedia",
+      "start": "https://en.wikipedia.org/wiki/Javelin_throw_at_the_Olympics",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "Who finished {place} in the final of the men's javelin throw at the {year} Summer Olympics, and what distance did he throw? Also tell me the year he was born. Do not use the site search.",
+      "params": [
+        {"place": "fifth", "year": "1968"},
+        {"place": "fourth", "year": "1960"}
+      ],
+      "expect": [
+        ["Stolle", "84.42", "1937"],
+        ["Kuisma", "78.4", "1934"]
+      ],
+      "why": "The start page only lists medallists. The athlete and distance come from the final's table on that year's event page (which also has a qualifying table), and the birth year from the athlete's own article.",
+      "actions": 3
+    },
+    {
+      "id": "N8",
+      "site": "GOV.UK",
+      "start": "https://www.gov.uk/browse/driving",
+      "kind": "answer",
+      "judge": "answer_all",
+      "task": "I have a petrol car that was first registered in {year} and has {detail}. How much is a single 6 month payment of vehicle tax for it if I don't pay by Direct Debit? Do not use the site search.",
+      "params": [
+        {"year": "2010", "detail": "CO2 emissions of 168 g/km"},
+        {"year": "1999", "detail": "a 1600 cc engine"}
+      ],
+      "expect": [
+        ["178.75"],
+        ["206.25"]
+      ],
+      "why": "The vehicle tax rates guide has a separate page for each registration period, so the year decides which page to open. The row is then picked by CO2 band (set A) or engine size (set B), and the right one of five payment columns is read.",
+      "actions": 3
+    }
+  ]
+}

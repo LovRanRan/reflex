@@ -93,6 +93,25 @@ We have since fixed the icons, the checkboxes, the cut texts and rows of identic
 passed with these inputs now take 20 and 57 seconds. That proves little, because we fixed them while looking at those
 very pages.
 
+So we did it again: eight other websites, again chosen and written by a Claude that had not read our code, the same pass
+marks, one run.
+
+| 7 tasks on eight other websites, new inputs, 3 runs each | Seconds | Model calls | Correct |
+|---|---|---|---|
+| First time (Reflex planning) | 20.6 | 4.7 | 21/21 |
+| Skill that asks | 18.9 | 4.3 | 21/21 |
+
+Every answer was right this time. Two of them should not count for much: a text was cut off again, and in two first-time
+runs Claude wrote that it was giving the number from memory. The eighth task failed every time: you order
+a coffee by clicking a drawing of a cup, and the cup has no name Reflex could show to Claude.
+
+But the skills were hardly faster: 92 % of the time, and the mark was 60 %. This time we cannot blame the pages. Only one
+task was the kind a skill is good at, the same search form with other dates, and it went from 27.9 to 8.9 seconds. In the
+others the work was to read a page and pick something. Claude has to do that every time, and two of them needed only two
+calls to begin with in most runs.
+
+A skill remembers how to get somewhere. It cannot remember what you will find there.
+
 ## Habit two: think less often the first time
 
 This was the idea we were most excited about. Let Claude plan up to eight steps in one call and say what should appear

@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "id": "web-M5",
+  "driver": "browser",
+  "task": "Of the paintings by {artist} in the National Gallery's collection, which one was painted {order}, and in which year did the gallery acquire it?",
+  "params": {
+    "artist": "Pieter de Hooch",
+    "order": "last"
+  },
+  "fixed_params": {
+    "order": "last"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Accept all cookies"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": "@target"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Search by keyword"
+      },
+      "value": "{artist}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Search by keyword"
+            },
+            "{artist}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Enter",
+      "pre": [],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "'A Musical Party in a Courtyard', {artist}, 1677"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "nationalgallery.org.uk/paintings/"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/M5_k0_r0",
+  "data": {
+    "A Musical Party in a Courtyard": {
+      "why": "Painting chosen as the one dated latest among the artist's listed works (order=last); title depends on the artist and order",
+      "params": [
+        "artist",
+        "order"
+      ]
+    },
+    "1677": {
+      "why": "Painting date read from the link label, used to pick the latest work; depends on the artist and order",
+      "params": [
+        "artist",
+        "order"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    1
+  ],
+  "pages": [
+    "99bdc88cb9aa59c2",
+    "83e8d06c6a3ff2c5",
+    "fc7fd30bbb47c371"
+  ]
+}

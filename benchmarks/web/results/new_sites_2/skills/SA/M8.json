@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "id": "web-M8",
+  "driver": "browser",
+  "task": "When is the longest {kind} solar eclipse between {from_year} and {to_year}, and how long does it last at its peak?",
+  "params": {
+    "kind": "total",
+    "from_year": "2041",
+    "to_year": "2050"
+  },
+  "fixed_params": {
+    "kind": "total"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "{from_year} - {to_year}",
+        "within": {
+          "role": "listitem",
+          "text": "Decade Solar Eclipse Tables:"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "eclipse"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 2,
+  "source": "learn/try0/R/M8_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [
+    "kind"
+  ],
+  "info": [],
+  "pages": [
+    "80aa7b18ef0d4c26",
+    "ee0884e80e1e95e8"
+  ]
+}

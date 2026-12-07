@@ -1,0 +1,164 @@
+{
+  "format": 1,
+  "id": "web-M6",
+  "driver": "browser",
+  "task": "What was the strongest earthquake anywhere in the world between {start} and {end}? Tell me where it was and how deep it was.",
+  "params": {
+    "start": "15 June 2008",
+    "end": "15 July 2008"
+  },
+  "fixed_params": {
+    "start": "15 June 2008",
+    "end": "15 July 2008"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Date & Time Start (UTC)"
+      },
+      "value": "2008-06-15 00:00:00",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Date & Time Start (UTC)"
+            },
+            "2008-06-15 00:00:00"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "copied": [
+        "00:00:00"
+      ],
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Date & Time End (UTC)"
+      },
+      "value": "2008-07-15 23:59:59",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Date & Time End (UTC)"
+            },
+            "2008-07-15 23:59:59"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "copied": [
+        "23:59:59"
+      ],
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Magnitude Minimum"
+      },
+      "value": "6",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Magnitude Minimum"
+            },
+            "6"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "copied": [
+        "6"
+      ],
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Search",
+        "within": {
+          "role": "search",
+          "label": null,
+          "text": "Basic Options"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "search"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 5,
+  "source": "learn/try0/R/M6_k0_r0",
+  "data": {
+    "00:00:00": {
+      "why": "copied from a page",
+      "params": []
+    },
+    "23:59:59": {
+      "why": "copied from a page",
+      "params": []
+    },
+    "6": {
+      "why": "copied from a page",
+      "params": []
+    }
+  },
+  "look": [],
+  "uncovered": [
+    "end",
+    "start"
+  ],
+  "info": [
+    0,
+    1
+  ],
+  "pages": [
+    "a8d4ca630aef4934",
+    "a8d4ca630aef4934",
+    "b9ab4cde5564302a",
+    "b9ab4cde5564302a",
+    "4804e11056ad0151"
+  ]
+}

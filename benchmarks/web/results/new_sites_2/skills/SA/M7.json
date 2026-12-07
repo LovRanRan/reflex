@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "id": "web-M7",
+  "driver": "browser",
+  "task": "Of the seats the {party} won at the {year} UK general election, which one did they win by the fewest votes, and who came second there?",
+  "params": {
+    "party": "Liberal Democrats",
+    "year": "2015"
+  },
+  "fixed_params": {
+    "party": "Liberal Democrats"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Elections"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/elections"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "{year} - 7 May"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 1,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "8",
+        "within": {
+          "role": "row",
+          "label": "Liberal Democrat 631 2,415,916 7.9% 8"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "/general-elections/2"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Orkney and Shetland"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 3,
+      "timeout_ms": 5000
+    }
+  ],
+  "segments": 5,
+  "source": "learn/try0/R/M7_k0_r0",
+  "data": {
+    "8": {
+      "why": "Number of seats the party won, read from the party's row in the results table; depends on party and year",
+      "params": [
+        "party",
+        "year"
+      ]
+    },
+    "Liberal Democrat 631 2,415,916 7.9% 8": {
+      "why": "Results table row for the party, chosen by matching the party name; its figures change with the election data",
+      "params": [
+        "party",
+        "year"
+      ]
+    },
+    "Orkney and Shetland": {
+      "why": "Constituency with the smallest majority among the party's won seats, picked by comparing majorities",
+      "params": [
+        "party",
+        "year"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    2,
+    3
+  ],
+  "pages": [
+    "f76249bc4b16f009",
+    "fe4e76931e2e2f38",
+    "5cfd30124d02517b",
+    "902936a1d4f42187",
+    "c1c3475214208817"
+  ]
+}

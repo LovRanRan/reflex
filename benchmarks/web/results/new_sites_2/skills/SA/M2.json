@@ -1,0 +1,125 @@
+{
+  "format": 1,
+  "id": "web-M2",
+  "driver": "browser",
+  "task": "Which of the books from {publisher} in this book store has the {extreme} pages, and how many pages does it have?",
+  "params": {
+    "publisher": "No Starch Press",
+    "extreme": "fewest"
+  },
+  "fixed_params": {
+    "publisher": "No Starch Press",
+    "extreme": "fewest"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Eloquent JavaScript, Second Edition"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 0,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "read",
+      "target": {
+        "role": "text",
+        "label": "Pages"
+      },
+      "var": "pages1",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Pages"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "read",
+      "target": {
+        "role": "text",
+        "label": "Total Pages"
+      },
+      "var": "pages1",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "read",
+      "target": {
+        "role": "text",
+        "label": "ISBN: 9781593275846"
+      },
+      "var": "details",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "9781593275846"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 5,
+  "source": "learn/try0/R/M2_k0_r0",
+  "data": {
+    "Eloquent JavaScript, Second Edition": {
+      "why": "One of the two books by the publisher; opened first to compare page counts, so the choice depends on the publisher listing",
+      "params": [
+        "publisher"
+      ]
+    },
+    "ISBN: 9781593275846": {
+      "why": "ISBN read from the opened book's detail page; it changes with the book opened",
+      "params": [
+        "publisher",
+        "extreme"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "info": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "pages": [
+    "ced26ec96bf8ef79",
+    "821ae791bd709004",
+    "821ae791bd709004",
+    "821ae791bd709004",
+    "821ae791bd709004"
+  ]
+}

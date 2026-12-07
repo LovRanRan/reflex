@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "web-M4",
+  "driver": "browser",
+  "task": "Which is the {extreme} {product} in this shop, and what does it cost in {currency}?",
+  "params": {
+    "extreme": "cheapest",
+    "product": "phone",
+    "currency": "euros"
+  },
+  "fixed_params": {
+    "extreme": "cheapest",
+    "product": "phone",
+    "currency": "euros"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Phones & PDAs"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "route=product/category"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "$ Currency"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 0,
+      "timeout_ms": 5000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "€Euro"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "€"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/M4_k0_r0",
+  "data": {
+    "Phones & PDAs": {
+      "why": "Category link chosen to match the product type in the task",
+      "params": [
+        "product"
+      ]
+    },
+    "€Euro": {
+      "why": "Currency option chosen to match the requested currency",
+      "params": [
+        "currency"
+      ]
+    },
+    "$ Currency": {
+      "why": "Button label shows the site's current currency, which may differ next time",
+      "params": []
+    }
+  },
+  "look": [],
+  "uncovered": [
+    "extreme"
+  ],
+  "info": [
+    0,
+    1
+  ],
+  "pages": [
+    "8df733ce56d04b07",
+    "54581229ecb2e376",
+    "13083e097a184f70"
+  ]
+}

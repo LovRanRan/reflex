@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "id": "web-M3",
+  "driver": "browser",
+  "task": "In this staff list, who is the {extreme} person in the {office} office, and what is their job?",
+  "params": {
+    "extreme": "youngest",
+    "office": "London"
+  },
+  "fixed_params": {
+    "extreme": "youngest"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "searchbox",
+        "label": "Search:"
+      },
+      "value": "{office}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "searchbox",
+              "label": "Search:"
+            },
+            "{office}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 2,
+  "source": "learn/try0/R/M3_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [
+    "extreme"
+  ],
+  "info": [],
+  "pages": [
+    "09073ac295ffd83f",
+    "bf8963464b59f5aa"
+  ]
+}

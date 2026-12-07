@@ -16,8 +16,8 @@ import data  # noqa: E402
 TASKS_FILE = Path(__file__).resolve().parent / "tasks.json"
 
 
-def load_tasks() -> list[dict[str, Any]]:
-    return json.loads(TASKS_FILE.read_text(encoding="utf-8"))["tasks"]
+def load_tasks(file: Path | str | None = None) -> list[dict[str, Any]]:
+    return json.loads(Path(file or TASKS_FILE).read_text(encoding="utf-8"))["tasks"]
 
 
 def task_text(task: dict[str, Any], k: int) -> str:
@@ -120,7 +120,8 @@ def booking(task, k, state, answer):
 
 def answer_all(task, k, state, answer):
     want = task["expect"][k]
-    miss = [w for w in want if _norm(w) not in _norm(answer)]
+    miss = [w for w in want  # a list inside = accepted alternatives
+            if not any(_norm(x) in _norm(answer) for x in (w if isinstance(w, list) else [w]))]
     return (not miss, f"answer {answer!r}" + (f" lacks {miss}" if miss else ""))
 
 

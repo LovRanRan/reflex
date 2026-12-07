@@ -43,7 +43,7 @@ def _row(d: Path, arm: str, tid: str) -> dict[str, Any] | None:
 
 def learn(skill_arms: list[str], tasks: list[dict[str, Any]], out: Path, client: Any, tries: int = 2,
           limits: A.Limits | None = None, headless: bool = True, log=print,
-          first_try: int = 0, effort: str | None = None) -> dict[str, dict[str, Any]]:
+          first_try: int = 0, effort: str | None = None, pause_s: float = 0.0) -> dict[str, dict[str, Any]]:
     """first_try: start at learn/try<first_try> (learn a skill again without touching the earlier runs)."""
     made: dict[str, dict[str, Any]] = {}
     for sa in skill_arms:
@@ -52,7 +52,8 @@ def learn(skill_arms: list[str], tasks: list[dict[str, Any]], out: Path, client:
             for n in range(first_try, first_try + tries):
                 d = out / "learn" / f"try{n}"
                 if _row(d, src, t["id"]) is None:
-                    run_bench([src], [t], 1, d, client, k=0, limits=limits, headless=headless, log=log, effort=effort)
+                    run_bench([src], [t], 1, d, client, k=0, limits=limits, headless=headless, log=log, effort=effort,
+                              pause_s=pause_s)
                 row = _row(d, src, t["id"])
                 if not (row and row["ok"]):
                     continue
@@ -85,13 +86,15 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--arms", default=",".join(A.SKILL_ARMS), help="skill arms (S, SA = from R, SM = from M)")
     ap.add_argument("--tasks", default="all", help="all | comma list")
+    ap.add_argument("--task-file", help="other task list than benchmarks/web/tasks.json")
+    ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait before each run on a public site")
     ap.add_argument("--tries", type=int, default=2)
     ap.add_argument("--first-try", type=int, default=0, help="start at learn/try<n>: learn again, keep earlier runs")
     ap.add_argument("--effort", default="low", help="thinking in the learning runs (the marking call uses medium)")
     ap.add_argument("--headed", action="store_true")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    all_tasks = judges.load_tasks()
+    all_tasks = judges.load_tasks(a.task_file)
     tasks = all_tasks if a.tasks == "all" else [t for t in all_tasks if t["id"] in a.tasks.split(",")]
     from reflex_replay.mcp_server import load_user_env
 
@@ -99,7 +102,7 @@ def main() -> None:
     import anthropic
 
     made = learn(a.arms.split(","), tasks, a.out, anthropic.Anthropic(), tries=a.tries, headless=not a.headed,
-                 first_try=a.first_try, effort=a.effort)
+                 first_try=a.first_try, effort=a.effort, pause_s=a.pause)
     print(f"{len(made)} skills in {a.out / 'skills'}")
 
 

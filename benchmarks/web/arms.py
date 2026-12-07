@@ -70,6 +70,15 @@ class ArmResult:
     error: str = ""
 
 
+def may_do(start_url: str) -> Any:
+    """confirm= for a run: everything on the local sites; on other people's sites nothing called order, pay, send ..."""
+    from reflex_replay.marks import certain
+
+    if start_url.startswith(("http://127.0.0.1", "http://localhost")):
+        return lambda s: True
+    return lambda s: not certain({"action": s["action"], "target": s.get("target") or {}})
+
+
 # ---------------- R / RH / M / B1 ----------------
 def run_predict(arm: str, task: str, start_url: str, run_dir: Path, client: Any, limits: Limits,
                 headless: bool = True, make_driver: Any = None, effort: str | None = None) -> ArmResult:
@@ -81,7 +90,7 @@ def run_predict(arm: str, task: str, start_url: str, run_dir: Path, client: Any,
                       expectations=cfg["expectations"], effort=effort)
     d = make_driver() if make_driver else BrowserDriver(url=start_url, headless=headless)
     try:
-        r = run_task(d, task, planner, confirm=lambda s: True, max_calls=limits.max_calls,
+        r = run_task(d, task, planner, confirm=may_do(start_url), max_calls=limits.max_calls,
                      budget_usd=limits.max_cost_usd, max_seconds=limits.max_seconds, run_dir=run_dir)
         res.status, res.answer, res.error = r.reason, r.answer, r.error
         res.model_s, res.model_calls, res.cost_usd = r.model_s, r.model_calls, r.cost_usd
@@ -367,7 +376,7 @@ def run_skill(arm: str, task: str, start_url: str, run_dir: Path, client: Any, l
                       expectations=cfg["expectations"], effort=effort)
     d = BrowserDriver(url=start_url, headless=headless)
     try:
-        r = replay(d, skill, params or {}, planner, confirm=lambda s: True, max_calls=limits.max_calls,
+        r = replay(d, skill, params or {}, planner, confirm=may_do(start_url), max_calls=limits.max_calls,
                    budget_usd=limits.max_cost_usd, max_seconds=limits.max_seconds, run_dir=run_dir)
         res.status, res.answer, res.error = r.reason, r.answer, r.error
         res.model_s, res.model_calls, res.cost_usd = r.model_s, r.model_calls, r.cost_usd

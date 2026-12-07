@@ -302,3 +302,13 @@ def test_set_2_and_changed_data_are_solvable_and_old_answers_fail(srv):
         assert judged(srv, "L7", k)[0]
     for t in TASKS.values():
         assert len(t["params"]) == len(t.get("seeds") or t["params"]) and len(t["params"]) >= 3
+
+
+def test_answer_alternatives_and_what_may_be_confirmed_on_public_sites():
+    t = {"judge": "answer_all", "expect": [["road", ["$12.50", "12.5 usd"]]]}
+    assert judges.judge(t, 0, None, "The Road, 12.5 USD")[0] and not judges.judge(t, 0, None, "The Road, 13")[0]
+    from arms import may_do
+
+    step = {"action": "click", "target": {"role": "button", "label": "Place Order"}}
+    assert may_do("http://127.0.0.1:80/shop")(step) and not may_do("https://x.example/")(step)
+    assert may_do("https://x.example/")({"action": "click", "target": {"role": "button", "label": "Add to cart"}})

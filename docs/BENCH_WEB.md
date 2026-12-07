@@ -290,12 +290,12 @@ v4 的 24 次记录逐步看过：
 - SA 没有一次要 R 接管。有 2 次回复被退回重写（L4、L6：把已经换过的新文字当旧文字改），1 次重复发同一单被检查拦下（L4），3 次以上调用都在 L3（没看房间号就离开了邮件）。跑完没有再改。
 - 风险：编译时漏标的地方，技能仍会照旧重复，检查也可能全过。
 
-## 8. 没用过的网站上测「会问的技能」（Roadmap §5 ②，X1–X4，草案，待 Haichuan 拍板，2026-12-07）
+## 8. 没用过的网站上测「会问的技能」（Roadmap §5 ②；X1–X4 都选 A，2026-12-07）
 
 **要回答的问题**：⑩ 的成绩（6.7 s 对 18.1 s，30/30）来自开发时用的网站，题也是写代码的人出的。换成没见过的网站，还成立吗？
 
 **X1 用哪些网站？**（2026-12-07 用无头浏览器都打开过，或者是公开只读网站）
-- **A（推荐）**：6 个给人练自动化的网站 + 2 个真实网站，每个 1 题。练习网站：Toolshop（practicesoftwaretesting.com）、demoblaze.com、web-scraping.dev、scrapethissite.com、react-shopping-cart（firebase）、automationexercise.com。真实网站：英文 Wikipedia、Open Library，只读，还没试过能不能用。
+- **A（推荐）**：6 个给人练自动化的网站 + 2 个真实网站，每个 1 题。练习网站：Toolshop（practicesoftwaretesting.com）、demoblaze.com、web-scraping.dev、scrapethissite.com、react-shopping-cart（firebase）、automationexercise.com。真实网站：英文 Wikipedia、Open Library，只读（都能打开）。两个站的 robots.txt 不让爬搜索页，所以题目不用站内搜索。
 - B：只用练习网站。稳定，但说服力弱一些。
 
 **X2 谁出题？**

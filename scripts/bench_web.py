@@ -56,8 +56,9 @@ def schedule(arm_list: list[str], tasks: list[dict[str, Any]], runs: int) -> lis
 def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: Path, client: Any,
               k: int = 0, limits: A.Limits | None = None, max_total_usd: float | None = None,
               headless: bool = True, log=print, retry_wait_s: float = API_RETRY_WAIT_S,
-              skills: Path | None = None, effort: str | None = None) -> list[dict[str, Any]]:
-    """skills: directory with <skill arm>/<task>.json (scripts/learn_skills_web.py) for the S / SM arms."""
+              skills: Path | None = None, effort: str | None = None, pause_s: float = 0.0) -> list[dict[str, Any]]:
+    """pause_s: wait before a run on a public site (other people's servers; not timed).
+    skills: directory with <skill arm>/<task>.json (scripts/learn_skills_web.py) for the S / SM arms."""
     for arm in (x for x in arm_list if x in A.SKILL_ARMS):  # a wrong path must not write 0 s / 0 call rows
         if skills is None or not (skills / arm).is_dir():
             raise SystemExit(f"arm {arm} needs --skills <dir> with {arm}/<task>.json in it (got {skills})")
@@ -90,6 +91,7 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
                     start = srv.url(t["start"].removeprefix("local:"))
                 else:
                     start = t["start"]
+                    time.sleep(pause_s)
                 sk = None
                 if arm in A.SKILL_ARMS:
                     from reflex_replay.predict.skill import load as load_skill
@@ -118,7 +120,7 @@ def run_bench(arm_list: list[str], tasks: list[dict[str, Any]], runs: int, out: 
 
 
 # built-in defaults for the options a resumed run takes from its config.json
-DEFAULTS: dict[str, Any] = {"arms": ",".join(x for x in A.ARMS if x not in A.SKILL_ARMS), "tasks": "all", "runs": 3,
+DEFAULTS: dict[str, Any] = {"task_file": None, "pause": 0.0, "arms": ",".join(x for x in A.ARMS if x not in A.SKILL_ARMS), "tasks": "all", "runs": 3,
                             "k": 0, "skills": None, "effort": "low", "max_calls": 30, "max_seconds": 300.0, "max_run_usd": 1.5}
 
 
@@ -143,6 +145,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--arms", help=f"comma list of {','.join(A.ARMS)} (default {DEFAULTS['arms']})")
     ap.add_argument("--tasks", help="all (default) | local | public | comma list (L1,P2)")
+    ap.add_argument("--task-file", help="other task list than benchmarks/web/tasks.json (tasks_new.json: BENCH_WEB 8)")
+    ap.add_argument("--pause", type=float, help="seconds to wait before each run on a public site (default 0)")
     ap.add_argument("--runs", type=int, help="default 3")
     ap.add_argument("--k", type=int, help="parameter set (default 0)")
     ap.add_argument("--out", type=Path)
@@ -160,7 +164,7 @@ def main() -> None:
     # in it ended B0 P2 r0 of full run v2 with UnicodeEncodeError. UTF-8 for the runner's own output.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    all_tasks = judges.load_tasks()
+    all_tasks = judges.load_tasks(a.task_file)
     v1 = [t for t in all_tasks if "added" not in t]  # the eight tasks of v1-v5; L6 and L7 only by name
     sel = {"all": v1, "local": [t for t in v1 if t["kind"] == "state"],
            "public": [t for t in v1 if t["kind"] == "answer"]}.get(a.tasks)
@@ -192,7 +196,7 @@ def main() -> None:
     print(f"schema warm-up, s: {A.warm_up(arm_list, client, A.BrowserDriver, effort)}")
     run_bench(arm_list, sel, a.runs, out, client, k=a.k, effort=effort,
               limits=A.Limits(a.max_calls, a.max_seconds, a.max_run_usd), max_total_usd=a.max_total_usd,
-              headless=not a.headed, skills=a.skills)
+              headless=not a.headed, skills=a.skills, pause_s=a.pause)
     print(f"done. report: python scripts\\report_web.py {out}")
 
 

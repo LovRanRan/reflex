@@ -16,6 +16,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from . import marks
+
 _NAME = re.compile(r"^(?P<id>.+)\.v(?P<v>\d+)(?P<cand>\.candidate)?\.json$")
 
 
@@ -52,6 +54,9 @@ def write_candidate(skill: dict[str, Any], steps: list[dict[str, Any]], repaired
                     skills_dir: Path) -> Path:
     """Write the repaired steps as version n+1 candidate (n = highest version on disk)."""
     n = max([v for v, _, _ in _versions(skills_dir, skill["skill_id"])] + [skill["version"]])
+    for s in steps:
+        if marks.certain(s):  # a repair may have moved a step onto "Delete"
+            s["side_effect"] = "irreversible"
     new = {**skill, "version": n + 1, "candidate": True, "steps": steps,
            "repaired_from": {"version": skill["version"], **repaired},
            "stats": {"runs": 0, "success": 0, "last_verified": None}}

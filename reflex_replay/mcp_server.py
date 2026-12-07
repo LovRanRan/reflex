@@ -6,8 +6,10 @@
 Tools:
   list_skills()                         what is there, its params, irreversible / foreground steps
   run_skill(skill_id, params, ...)      verified replay, 0 model calls; one mismatched step -> Claude
-                                        (fallback, max $0.10 per run, D84); refuses skills with
-                                        irreversible steps unless allow_irreversible=true (D83)
+                                        (fallback, max $0.10 per run, D84); without
+                                        allow_irreversible=true it refuses skills with steps that cannot
+                                        be undone (D83) and skills never checked for them, and stops
+                                        before a repair or an optional step that cannot be undone (D93)
   learn_skill(skill_id, task, params)   background job (minutes): Claude does the task, Reflex compiles it
   get_job(job_id)                       progress / result of a learn job
 stdout carries the protocol: everything Reflex prints goes to stderr while a tool runs. Only one job
@@ -28,7 +30,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from . import sdk
+from . import marks, sdk
 
 MAX_FALLBACK_USD = 0.10
 
@@ -133,16 +135,24 @@ class Jobs:
 
 def skill_facts(skill: dict[str, Any]) -> dict[str, Any]:
     steps = skill.get("steps", [])
-    irr = [{"step": i, "action": st["action"], "target": (st.get("target") or {}).get("label") or st.get("value")}
+    irr = [{"step": i, "action": st["action"], "target": (st.get("target") or {}).get("label") or st.get("value"),
+            **({"only_if_asked": True} if st.get("optional") else {})}  # e.g. "Yes" if the file exists already
            for i, st in enumerate(steps) if st.get("side_effect") == "irreversible"]
     fg = sum(1 for st in steps if st["action"] == "type_text" or (st["action"] == "key" and not st.get("bg")))
-    return {"irreversible_steps": irr, "foreground_steps": fg}
+    return {"irreversible_steps": irr, "checked": bool(skill.get("marked")), "foreground_steps": fg}
 
 
 def gate(skill: dict[str, Any], allow_irreversible: bool) -> dict[str, Any] | None:
     """D83: None = go; else the refusal to return instead of running."""
-    irr = skill_facts(skill)["irreversible_steps"]
-    if irr and not allow_irreversible:
+    if allow_irreversible:
+        return None
+    irr = [s for s in skill_facts(skill)["irreversible_steps"] if not s.get("only_if_asked")]
+    if not skill.get("marked"):
+        return {"ok": False, "ran": False, "needs_confirmation": True, "irreversible_steps": irr,
+                "steps": marks.describe(skill.get("steps", [])),
+                "message": "This skill was never checked for steps that cannot be undone. Show the user what it "
+                           "does, ask, then call run_skill again with allow_irreversible=true."}
+    if irr:
         return {"ok": False, "ran": False, "needs_confirmation": True, "irreversible_steps": irr,
                 "message": "This skill has steps that cannot be undone (listed). Ask the user to confirm, "
                            "then call run_skill again with allow_irreversible=true."}
@@ -192,15 +202,23 @@ class Reflex:
         if fallback and not sdk.has_api_key():  # a mismatch would crash the repair: plain replay instead
             fallback, note = False, "fallback off: " + sdk.NO_KEY
         with self.desk.use(f"run_skill {skill_id}"), contextlib.redirect_stdout(sys.stderr):
-            r = sdk.run(skill_id, params or {}, fallback=fallback, model=self.model, confirm="auto",
+            r = sdk.run(skill_id, params or {}, fallback=fallback, model=self.model,
+                        confirm="auto" if allow_irreversible else "no",
                         skills_dir=self.skills_dir, max_fallback_usd=MAX_FALLBACK_USD)
-        return {"ran": True, **jsonable(asdict(r)), **({"note": note} if note else {})}
+        out = {"ran": True, **jsonable(asdict(r)), **({"note": note} if note else {})}
+        if r.needs_ok:
+            out.update(needs_confirmation=True, message=(
+                f"Stopped after {r.steps_done} of {r.steps_total} steps, before something that cannot be undone: "
+                f"{r.needs_ok}. Ask the user. allow_irreversible=true starts again from the first step, so what was "
+                "done so far is done again; an open dialog may have to be closed first."))
+        return out
 
     def learn_skill(self, skill_id: str, task: str, params: dict[str, str] | None = None,
-                    check: list[dict[str, Any]] | None = None, workdir: str | None = None) -> dict[str, Any]:
+                    check: list[dict[str, Any]] | None = None, workdir: str | None = None,
+                    repeat: bool = False) -> dict[str, Any]:
         def fn(log):
             r = sdk.learn(skill_id, task, params or {}, check=check, workdir=workdir, model=self.model,
-                          skills_dir=self.skills_dir, log=log)
+                          skills_dir=self.skills_dir, repeat=repeat, log=log)
             return jsonable(asdict(r))
 
         job = self.jobs.start(self.desk, f"learn_skill {skill_id}", fn)
@@ -231,20 +249,25 @@ def build_server(rx: Reflex):
                   fallback: bool = True) -> dict[str, Any]:
         """Replay a learned skill with these params: no model calls, seconds, mostly in the background.
         If a step no longer matches the UI, Claude repairs that one step (max $0.10) unless fallback=false.
-        Skills with irreversible steps are refused until the user confirms: then call again with
+        needs_confirmation=true in the result means a step cannot be undone (it sends, pays, deletes,
+        overwrites): tell the user what it is, and only after their yes call again with
         allow_irreversible=true. ok=true only if the skill's end-state check passed."""
         return rx.run_skill(skill_id, params, allow_irreversible, fallback)
 
     @mcp.tool()
     def learn_skill(skill_id: str, task: str, params: dict[str, str] | None = None,
-                    check: list[dict[str, Any]] | None = None, workdir: str | None = None) -> dict[str, Any]:
+                    check: list[dict[str, Any]] | None = None, workdir: str | None = None,
+                    repeat: bool = False) -> dict[str, Any]:
         """Teach Reflex a new desktop task. task is plain English with {name} for each value that
         changes between runs; params gives the values for this run (use values that differ from the app's
         defaults). check: optional end-state predicates, e.g. [{"file_updated": "{path}"}]. workdir: a
         small folder the task works in, restored before each clean-up trial (needed to clean up).
+        Learning REALLY does the task with these values: an email is sent, a file is deleted. With workdir
+        it is done dozens of times, unless it has effects that putting the files back does not undo; then
+        it is done once. repeat=true lifts that: only if the user says repeating is fine (a test account).
         Starts a background job of several minutes that drives the REAL mouse and keyboard - tell the
         user first. Returns job_id; poll get_job."""
-        return rx.learn_skill(skill_id, task, params, check, workdir)
+        return rx.learn_skill(skill_id, task, params, check, workdir, repeat)
 
     @mcp.tool()
     def get_job(job_id: str) -> dict[str, Any]:

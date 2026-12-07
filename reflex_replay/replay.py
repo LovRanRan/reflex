@@ -28,7 +28,7 @@ from typing import Any
 
 import sys
 
-from . import reads
+from . import marks, reads
 
 if sys.platform == "win32":  # element frames are physical pixels; match them for real clicks
     try:
@@ -73,6 +73,7 @@ class ReplayResult:
     model_calls: int = 0
     cost_usd: float = 0.0
     repaired_steps: list[dict[str, Any]] | None = None  # raw steps to write as candidate (D24)
+    needs_ok: str = ""  # stopped here: this cannot be undone and was not allowed (§17)
     done_at: int | None = None  # probe mode: first step after which on_step said "task done"
 
 
@@ -726,9 +727,10 @@ class Replayer:
 
     # ---------------- main loop ----------------
     def replay(self, skill: dict[str, Any], params: dict[str, str], run_dir: Path,
-               confirm: str = "ask", fallback: Any = None, on_step: Any = None,
+               confirm: Any = "ask", fallback: Any = None, on_step: Any = None,
                learned: dict[int, tuple[float | None, float | None]] | None = None) -> ReplayResult:
-        """fallback: a reflex_replay.fallback.Fallback, or None for pure replay (stop at first mismatch).
+        """confirm: "ask" | "auto" | "no" | a function, for steps that cannot be undone (marks.allowed).
+        fallback: a reflex_replay.fallback.Fallback, or None for pure replay (stop at first mismatch).
         on_step(k) -> bool: called after each finished step; True stops here as done (cleaner probe, §8).
         learned: step -> (pre s, post s) adaptive timeouts (reflex.timeouts, §9); None = compiled."""
         import copy
@@ -787,9 +789,9 @@ class Replayer:
                     if len(pre) < len(s.get("pre", [])):
                         rec["pre_skipped"] = True
                     rec["pre_s"] = round(self.wait_for(pre, tgt, to_pre, "pre"), 3)
-                    if s.get("side_effect") == "irreversible" and confirm == "ask":
-                        if input(f"  step {k} is irreversible ({s['action']} {s.get('value', '')!r}). Run? [y/N] ").strip().lower() != "y":
-                            raise StepFailed("confirm", "user declined")
+                    if s.get("side_effect") == "irreversible" and not marks.allowed(confirm, s, marks.says(s)):
+                        r.needs_ok = marks.says(s)
+                        raise StepFailed("confirm", f"not allowed: {r.needs_ok}")
                     if s.get("delay_s"):  # probe / manual tuning only
                         time.sleep(float(s["delay_s"]))
                     phase = "act"
@@ -824,6 +826,7 @@ class Replayer:
                     r.model_calls += fx.model_calls
                     r.cost_usd += fx.cost_usd
                     if not fx.ok:
+                        r.needs_ok = fx.needs_ok
                         raise StepFailed("fallback", f"{e} | fallback: {fx.reason or 'not repaired'}") from e
                     if fx.takeover:
                         r.takeover, r.ok = True, True

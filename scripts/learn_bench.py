@@ -42,7 +42,7 @@ def main() -> None:
     setup()
     pre = bench.skill_preset(a.task)
     r = rr.learn(pre["id"], pre["task"], params=pre["params"], check=pre["final_post"], setup=setup,
-                 runs=a.runs, model=a.model, skills_dir=ROOT / "skills",
+                 runs=a.runs, repeat=True, model=a.model, skills_dir=ROOT / "skills",
                  records=sorted(a.records_from.glob("cold_*/record.jsonl")) if a.records_from else None)
     ok, why = task.check()
     print(f"LEARN {a.task} verified={r.verified} steps={r.steps} clean_trials={r.clean_trials} "

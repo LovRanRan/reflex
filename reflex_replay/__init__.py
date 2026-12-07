@@ -7,6 +7,6 @@
 
 __version__ = "0.1.0"
 
-from .sdk import LearnError, LearnResult, RunResult, learn, list_skills, run  # noqa: E402
+from .sdk import LearnError, LearnResult, RunResult, learn, list_skills, mark, run  # noqa: E402
 
-__all__ = ["learn", "run", "list_skills", "LearnResult", "RunResult", "LearnError", "__version__"]
+__all__ = ["learn", "run", "list_skills", "mark", "LearnResult", "RunResult", "LearnError", "__version__"]

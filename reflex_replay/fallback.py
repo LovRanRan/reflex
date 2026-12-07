@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import marks
 from .pricing import cost_usd
 from .replay import StepFailed, substitute
 
@@ -45,8 +46,10 @@ Rules:
   for keyboard-only input. Batch several actions per turn only when the outcome is predictable.
 - If the element the skill expects still exists but under a different name/label, call rebind(id)
   with the element it should be - do not click anything for that.
-- Every action must declare side_effect: none (opens/focuses), reversible (typing, renaming),
-  irreversible (overwrite/save/delete/send).
+- Every action must declare side_effect: none (opens/focuses), reversible (typing, renaming, saving the
+  file the task is about), irreversible (sends, submits, pays, publishes, deletes, or says yes to
+  overwriting another existing file). The user decides about irreversible ones: never avoid the question
+  by a detour.
 - After your actions the checks are evaluated automatically; you will see the new state.
 - If the goal is impossible or unsafe, call give_up(reason)."""
 
@@ -183,6 +186,7 @@ class FallbackResult:
     ok: bool = False
     takeover: bool = False
     reason: str = ""
+    needs_ok: str = ""  # an action that cannot be undone was not allowed (D93)
     step: int = -1
     phase: str = ""
     rebinds: list[dict[str, Any]] = field(default_factory=list)   # [{"old": sub, "new": raw}]
@@ -208,7 +212,7 @@ class FallbackResult:
 
 # ---------------- the agent ----------------
 class Fallback:
-    def __init__(self, client: Any, model: str = "claude-sonnet-5-5", confirm: str = "auto",
+    def __init__(self, client: Any, model: str = "claude-sonnet-5-5", confirm: Any = "auto",
                  step_turns: int = STEP_TURNS, takeover_turns: int = TAKEOVER_TURNS,
                  max_cost_usd: float | None = None) -> None:
         self.client, self.model, self.confirm = client, model, confirm
@@ -418,6 +422,13 @@ class Fallback:
             res.elapsed_s = time.perf_counter() - t0
             log.close()
 
+    def _allowed(self, step: dict[str, Any], res: FallbackResult) -> bool:
+        why = "to repair the replay: " + marks.says(step)
+        ok = marks.allowed(self.confirm, step, why)
+        if not ok:
+            res.needs_ok = why
+        return ok
+
     def _do(self, rp: Any, b: dict[str, Any], ids: dict, app: str | None, s: dict, tgt: dict | None,
             res: FallbackResult, params: dict[str, str]) -> str:
         name, a = b["name"], b.get("input") or {}
@@ -442,6 +453,9 @@ class Fallback:
                     old = self._missing(rp, s.get("post", []), tgt)
                 if old is None:
                     return "ERROR: nothing is missing, rebind not applicable"
+                if marks.certain({"action": "click", "target": t}) and not marks.certain({"action": "click", "target": old}) \
+                        and not self._allowed({"action": "click", "target": t}, res):
+                    return f"GIVE_UP: {res.needs_ok}"
                 res.rebinds.append({"old": old, "new": unsub(t, params), "_fresh": True})
                 return f"rebound {old.get('role')} {old.get('label')!r} -> {t['role']} {t['label']!r}"
             step = {"action": name, "target": t, "window_app": t["window_app"]}
@@ -456,10 +470,9 @@ class Fallback:
                     "window_title": wins[0].title if wins else None}
         else:
             return f"ERROR: unknown tool {name}"
-        step["side_effect"] = a.get("side_effect", "none")
-        if step["side_effect"] == "irreversible" and self.confirm == "ask":
-            if input(f"  fallback wants an irreversible {name} {a}. Run? [y/N] ").strip().lower() != "y":
-                return "GIVE_UP: user declined an irreversible action"
+        step["side_effect"] = "irreversible" if marks.certain(step) else a.get("side_effect", "none")
+        if step["side_effect"] == "irreversible" and not self._allowed(step, res):
+            return f"GIVE_UP: {res.needs_ok}"
         try:
             rp.act(step)
         except StepFailed as ex:

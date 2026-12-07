@@ -9,6 +9,9 @@ learn(): cold run(s) with Claude computer use while recording UI Automation targ
 cleanest run -> compile -> (with a check and a reset) clean up by replaying -> skill file.
 run(): verified replay; a mismatched step goes to Claude (fallback) and the repair is saved as a
 candidate version that the next clean pass promotes (D24).
+learn() really does the task: an email in it is sent. Steps that cannot be undone are marked (marks.py, §17); if
+putting the workdir back does not undo them, the task is done once and not repeated for the clean-up. run() asks
+before a marked step.
 Skills live in ~/.reflex/skills (D54). Windows only.
 """
 
@@ -54,6 +57,7 @@ class LearnResult:
     cost_usd: float = 0.0
     notes: list[str] = field(default_factory=list)
     run_dir: Path | None = None
+    needs_ok: list[str] = field(default_factory=list)  # steps run() will ask about
 
 
 @dataclass
@@ -69,6 +73,7 @@ class RunResult:
     repairs: list[str] = field(default_factory=list)
     skill_action: str = ""     # "promoted ..." / "rejected ..." / "candidate ..."
     error: str = ""
+    needs_ok: str = ""         # stopped before this: it cannot be undone and was not allowed
     run_dir: Path | None = None
 
 
@@ -96,14 +101,17 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
           check: list[dict[str, Any]] | None = None, workdir: str | Path | None = None,
           setup: Callable[[], None] | None = None, runs: int | None = None,
           model: str = DEFAULT_MODEL, clean: bool = True, verify: int = 3,
-          max_cost_usd: float = 1.0, max_turns: int = 25, client: Any = None,
+          max_cost_usd: float = 1.0, max_turns: int = 25, client: Any = None, repeat: bool = False,
           skills_dir: str | Path | None = None, records: list[str | Path] | None = None,
           log: Callable[[str], None] = print) -> LearnResult:
     """task: what to do, with {name} for each param. check: end-state predicates (see checks.KINDS);
     None = Claude proposes them once. workdir / setup: how to reset between trials (D56); without
     either, runs defaults to 1 and no clean-up happens. max_cost_usd: per cold run.
-    records: record.jsonl files of earlier successful runs of this task -> no cold runs (0 model
-    calls), compile + clean from them; needs check=."""
+    repeat: True = doing the task dozens of times is fine even if it sends, pays or deletes something
+    outside the workdir (a test account). Default: one call per recording decides (D92).
+    records: record.jsonl files of earlier successful runs of this task -> no cold runs, compile + clean
+    from them; needs check=."""
+    from . import marks
     from .checks import CheckError, passes, propose, validate
     from .env import Desktop, restore, snapshot
     from .replay import substitute
@@ -149,6 +157,19 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 
     client = client or anthropic.Anthropic()
     prompt = substitute(task, params) + GUI_ONLY
+    looked: dict[str, marks.Marks] = {}
+
+    def look(rec: Path) -> marks.Marks:
+        """Which steps of this recording cannot be undone, and may the task be repeated? (D91, D92)"""
+        if str(rec) not in looked:
+            try:
+                steps = compile_record(rec, skill_id, params, set(), set(), check)[0]["steps"]
+            except (CompileError, OSError):
+                steps = []  # a failed run: judged by the task text
+            m = looked[str(rec)] = marks.find(client, model, task, params, steps, wd, setup is not None)
+            res.cost_usd += m.cost_usd
+        return looked[str(rec)]
+
     computer = RecordingComputer()
     rp = Replayer()
     try:
@@ -161,6 +182,10 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
             runs = 0
         for i in range(1, runs + 1):
             if i > 1:
+                first = look(base / "cold_1" / "record.jsonl")
+                if not (repeat or first.repeat_ok):
+                    log(f"[learn {skill_id}] not repeated: {first.repeat_why}")
+                    break
                 reset()
             run_dir = base / f"cold_{i}"
             log(f"[learn {skill_id}] cold run {i}/{runs} ({model}) - hands off mouse and keyboard")
@@ -209,9 +234,19 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
             raise LearnError(f"no successful run could be compiled - see {base}\n  " + "\n  ".join(res.notes))
         record = pick_best(cands)
         version = _next_version(sdir, skill_id)
+        found = look(record)
+        full = compile_record(record, skill_id, params, set(), set(), check)[0]["steps"]
+        if not found.ok:
+            res.notes.append(f"steps that cannot be undone {found.repeat_why}: run() asks before the whole skill; "
+                             "mark() tries again")
+        if not (repeat or found.repeat_ok):
+            if clean and can_reset:
+                res.notes.append(f"done once, not repeated and not cleaned: {found.repeat_why}. Pass repeat=True if "
+                                 "doing the task dozens of times is fine")
+            clean = False
 
         def compile_fn(drop: frozenset[int]) -> dict[str, Any]:
-            sk = compile_record(record, skill_id, params, set(drop), set(), check)[0]
+            sk = marks.put(compile_record(record, skill_id, params, set(drop), set(), check)[0], full, found)
             sk.update(version=version, task=task, example_params=dict(params),  # D85: shows how to fill them
                       **({"check": check} if check else {}))
             return sk
@@ -249,7 +284,7 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
                 skill, res.verified = {**cr.skill, "cleaned": "auto"}, True
             else:
                 res.notes.append("clean-up did not verify - saved the uncleaned skill as a candidate")
-        elif clean and check:
+        elif clean and check and not can_reset:
             res.notes.append("no workdir= or setup= - not cleaned (each trial needs a reset)")
 
         # ---- 4: save: verified -> promoted version; otherwise a candidate the next run() verifies ----
@@ -259,6 +294,7 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
         out = sdir / name
         out.write_text(json.dumps(skill, indent=2, ensure_ascii=False), encoding="utf-8")
         res.path, res.version, res.steps = out, version, len(skill["steps"])
+        res.needs_ok = [marks.says(s) for s in skill["steps"] if s.get("side_effect") == "irreversible"]
         (base / "learn_result.json").write_text(json.dumps(asdict(res), indent=2, ensure_ascii=False,
                                                            default=str), encoding="utf-8")
         log(f"[learn {skill_id}] {'VERIFIED' if res.verified else 'saved as candidate'}: {out} "
@@ -272,10 +308,13 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 
 # ---------------- run ----------------
 def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool = True,
-        model: str = DEFAULT_MODEL, confirm: str = "ask", client: Any = None,
+        model: str = DEFAULT_MODEL, confirm: Any = "ask", client: Any = None,
         skills_dir: str | Path | None = None, max_fallback_usd: float | None = None) -> RunResult:
-    """Replay the current version (a newer candidate first). confirm: 'ask' before irreversible steps
-    (D8), 'auto' to skip asking. fallback: hand a mismatched step to Claude (costs model calls)."""
+    """Replay the current version (a newer candidate first). fallback: hand a mismatched step to Claude
+    (costs model calls). confirm, for steps that cannot be undone, Claude's repairs included: 'ask' on the
+    console, 'auto' = yes, 'no' = stop there, or a function that gets the step (with "why") and returns True
+    or False. A skill that was never checked for such steps is asked about once, as a whole."""
+    from . import marks
     from . import skills as store
     from . import timeouts as tmo
     from .checks import passes
@@ -287,6 +326,11 @@ def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool =
     lacking = [k for k in skill["params"] if k not in params]
     if lacking:
         raise ValueError(f"missing params {lacking} (skill {skill_id} takes {sorted(skill['params'])})")
+    if not skill.get("marked"):
+        why = f"skill {skill_id!r} was never checked for steps that cannot be undone"
+        if not marks.allowed(confirm, {"action": "run", "skill_id": skill_id}, why):
+            return RunResult(skill_id=skill_id, version=skill["version"], ok=False, elapsed_s=0.0, steps_done=0,
+                             steps_total=len(skill["steps"]), error=f"not allowed: {why}", needs_ok=why)
     run_dir = home.runs_dir() / f"run_{time.strftime('%Y%m%d-%H%M%S')}_{skill_id}"
     fb = None
     if fallback:
@@ -308,7 +352,9 @@ def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool =
         tmo.save(stats_p, tmo.record(stats, r.step_times))
     action = ""
     has_promoted = any(not c for _, c, _ in store._versions(sdir, skill_id))
-    if is_cand and ok and not r.repairs:
+    if is_cand and r.needs_ok:
+        action = "kept candidate (stopped before a step that was not allowed)"
+    elif is_cand and ok and not r.repairs:
         action = f"promoted {store.promote(spath).name}"
     elif is_cand and (has_promoted or (ok and r.repaired_steps)):
         # D24: an unverified candidate goes; a repair of it becomes the next candidate.
@@ -324,7 +370,29 @@ def run(skill_id: str, params: dict[str, str] | None = None, *, fallback: bool =
     return RunResult(skill_id=skill_id, version=skill["version"], ok=ok, elapsed_s=r.elapsed_s,
                      steps_done=r.steps_done, steps_total=r.steps_total, model_calls=r.model_calls,
                      cost_usd=r.cost_usd, repairs=[x["kind"] for x in r.repairs], skill_action=action,
-                     error=r.error, run_dir=run_dir)
+                     error=r.error, needs_ok=r.needs_ok, run_dir=run_dir)
+
+
+def mark(skill_id: str, *, model: str = DEFAULT_MODEL, client: Any = None,
+         skills_dir: str | Path | None = None) -> list[str]:
+    """Check a skill for steps that cannot be undone (one model call) and save the marks. For skills learned
+    with 0.1.0, or when the check failed in learn(). Marks already there stay. -> the steps run() asks about."""
+    from . import marks
+    from . import skills as store
+
+    if client is None:
+        import anthropic
+
+        client = anthropic.Anthropic()
+    skill, path, _ = store.load(_sdir(skills_dir), skill_id)
+    m = marks.find(client, model, skill.get("task", ""), skill.get("example_params", {}), skill["steps"])
+    if not m.ok:
+        raise LearnError(f"skill {skill_id!r} {m.repeat_why}")
+    for i in m.steps:
+        skill["steps"][i]["side_effect"] = "irreversible"
+    skill["marked"] = True
+    path.write_text(json.dumps(skill, indent=2, ensure_ascii=False), encoding="utf-8")
+    return [marks.says(s) for s in skill["steps"] if s.get("side_effect") == "irreversible"]
 
 
 def list_skills(skills_dir: str | Path | None = None) -> list[dict[str, Any]]:

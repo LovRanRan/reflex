@@ -11,7 +11,7 @@ import pytest
 from reflex_replay import mcp_server as M
 
 
-def _skill(tmp_path, irreversible=False):
+def _skill(tmp_path, irreversible=False, **more):
     sd = tmp_path / "skills"
     sd.mkdir()
     steps = [{"action": "launch", "value": "notepad.exe"},
@@ -19,7 +19,7 @@ def _skill(tmp_path, irreversible=False):
               "side_effect": "irreversible" if irreversible else "none"},
              {"action": "key", "value": "ctrl+s"}]
     (sd / "wipe.v1.json").write_text(json.dumps({"skill_id": "wipe", "version": 1, "params": {"path": "str"},
-                                                 "steps": steps, "task": "delete {path}"}))
+                                                 "steps": steps, "task": "delete {path}", "marked": True, **more}))
     return sd
 
 

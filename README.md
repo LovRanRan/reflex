@@ -119,7 +119,7 @@ Two of the six steps in `skills/notepad_save.v2.json` (abridged). Ctrl+S became 
 
 {"action": "key", "value": "Return", "bg": true, "window_title": "Save as",
  "post": [{"file_updated": "{path}"}, {"window_gone": {"title": "Save as", "app": "Notepad.exe"}}],
- "side_effect": "irreversible"}
+ "side_effect": "none"}
 ```
 
 Built on [Cua Driver](https://github.com/trycua/cua) (UI Automation, background input) and
@@ -172,7 +172,7 @@ import reflex_replay as rr
 rr.learn("save_note", "Open Notepad, type exactly: {text}\nThen save the file as {path}",
          params={"text": "hello", "path": r"C:\work\note.txt"},
          workdir=r"C:\work")          # restored before every clean-up trial
-rr.run("save_note", params={"text": "bye", "path": r"C:\work\bye.txt"}, confirm="auto")  # 0 model calls
+rr.run("save_note", params={"text": "bye", "path": r"C:\work\bye.txt"})   # 0 model calls
 rr.list_skills()                      # skills live in ~/.reflex/skills
 ```
 
@@ -180,10 +180,16 @@ rr.list_skills()                      # skills live in ~/.reflex/skills
 from what the app suggests by itself (not the PDF name Word proposes); otherwise the run never types them and `learn()`
 refuses.
 
+**Learning really does the task.** If it sends an email, the email is sent. After the first recording, Claude marks the
+steps that cannot be undone: sending, submitting, paying, deleting, overwriting another file. If putting the files in
+`workdir` back does not undo them, the task is done only that once and not repeated for the clean-up (`repeat=True`
+allows it, for a test account). `run()` asks before a marked step, and before such a step in one of Claude's repairs.
+`confirm="auto"` says yes to all of them. Skills learned with 0.1.0 have no marks: `rr.mark("save_note")` adds them.
+
 ### Use it from Claude (MCP)
 
-`reflex-mcp` exposes four tools over stdio: `list_skills`, `run_skill` (0 model calls; refuses skills with
-irreversible steps until the user confirms, then `allow_irreversible=true`; repairs one mismatched step
+`reflex-mcp` exposes four tools over stdio: `list_skills`, `run_skill` (0 model calls; stops before anything that
+cannot be undone until the user confirms, then `allow_irreversible=true`; repairs one mismatched step
 for at most $0.10), `learn_skill` (a background job that drives the real mouse and keyboard for minutes)
 and `get_job`.
 
@@ -230,6 +236,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 | `reflex_replay/recorder.py` · `compiler.py` · `background.py` · `reads.py` · `cleaner.py` | desktop: record, compile, clean up |
 | `reflex_replay/replay.py` · `timeouts.py` · `fallback.py` · `skills.py` | desktop: replay, one-step repair, versions |
 | `reflex_replay/sdk.py` · `mcp_server.py` | `learn` / `run` / `list_skills`, MCP server |
+| `reflex_replay/marks.py` | steps that cannot be undone |
 | `skills/` · `benchmarks/web/skills/` | compiled skills |
 | `benchmarks/` | tasks, test sites, raw results, reports |
 | `docs/DESIGN_PREDICTIVE.md` · `docs/BENCH_WEB.md` · `docs/DESIGN_SKILL_REPLAY.md` · `progress.md` | designs, decisions and every experiment, including failed ones (Chinese) |
@@ -240,6 +247,9 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 - **Small benchmarks.** 10 desktop and 10 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
 - **Desktop skills repeat, they do not decide.** If the right steps depend on what is on screen, they do what the recorded
   run did. Only browser skills can ask about a choice, and only where Claude marked one.
+- **Marks can be wrong.** Claude and a word list find the steps that cannot be undone. They caught all of them in 20
+  made-up cases (3 runs each) that we wrote ourselves. Look at `list_skills` before you trust a skill with real mail or
+  money.
 - **Desktop and browser skills are separate.** Planning several steps also works on the desktop, but those runs cannot
   be compiled into skills yet.
 - **Some shortcuts still need the foreground.** The table that turns shortcuts into background clicks is hand-written
@@ -252,7 +262,6 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 - Let Claude map unknown shortcuts once at compile time, verified by replay.
 - Compile desktop plans into skills, and write repairs back into browser skills.
-- Automatic marking of steps that cannot be undone in recorded desktop runs.
 
 ## License
 

@@ -47,7 +47,8 @@ class Model(ScriptedPlanner):
         super().__init__(replies or [])
         self.answers, self.log, self.prompts = list(answers), [], []
 
-    def _call(self, system: str, messages: list[dict[str, Any]], fmt: dict[str, Any] | None = None) -> str:
+    def _call(self, system: str, messages: list[dict[str, Any]], fmt: dict[str, Any] | None = None,
+              max_tokens: int | None = None) -> str:
         self.calls += 1
         self.prompts.append(messages[-1]["content"])
         return json.dumps(self.answers.pop(0))

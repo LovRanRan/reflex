@@ -66,7 +66,7 @@ def learn(skill_arms: list[str], tasks: list[dict[str, Any]], out: Path, client:
                     log(f"skill {sa}/{t['id']} from {src} try {n}: does not compile ({e})")
                     continue
                 if sa == "SA":
-                    marker = Planner(client=client, max_tokens=8000)
+                    marker = Planner(client=client)
                     sk = prepare(sk, result, marker, row["extra"].get("start_url", ""))
                     log(f"marks for {t['id']} (${marker.cost_usd:.3f}): data {sk['data']}, looked around {sk['look']}, "
                         f"uncovered {sk['uncovered']}")

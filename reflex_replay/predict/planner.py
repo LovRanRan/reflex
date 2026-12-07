@@ -119,11 +119,12 @@ class Planner:
         self.calls, self.cost_usd = 0, 0.0
         self.log: list[dict[str, Any]] = []
 
-    def _call(self, system: str, messages: list[dict[str, Any]], fmt: dict[str, Any] | None = None) -> str:
+    def _call(self, system: str, messages: list[dict[str, Any]], fmt: dict[str, Any] | None = None,
+              max_tokens: int | None = None) -> str:
         from ..pricing import cost_usd
 
         extra = {"output_config": fmt} if fmt else {}
-        r = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=system,
+        r = self.client.messages.create(model=self.model, max_tokens=max_tokens or self.max_tokens, system=system,
                                         messages=messages, **extra)
         self.calls += 1
         try:

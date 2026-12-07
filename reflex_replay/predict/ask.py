@@ -167,7 +167,8 @@ def prepare(skill: dict[str, Any], result: dict[str, Any], planner: Any, start_u
     user = (f"Task: {sk['task']}\nParameters last time: {json.dumps(sk['params'], ensure_ascii=False)}\n\nSteps:\n"
             + _listing(sk["steps"], {i: s.get("note", "") for i, s in enumerate(segs)}))
     text = planner._call(MARK, [{"role": "user", "content": user}],
-                         {"format": {"type": "json_schema", "schema": _mark_schema()}, "effort": "medium"})
+                         {"format": {"type": "json_schema", "schema": _mark_schema()}, "effort": "medium"},
+                         max_tokens=8000)  # it may think first
     planner.log.append({"prompt": "mark", "reply": text})
     got = parse_reply(text)
     data: dict[str, dict[str, Any]] = {}

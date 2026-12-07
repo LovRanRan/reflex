@@ -37,8 +37,34 @@ Only two of the eight could then replay to the end. Those two took 4.1 seconds i
 something from the page, such as the cheapest item in stock, and that is a decision. Claude took over or planned the task
 from the start, all 24 runs ended correctly, and the six tasks saved almost no time.
 
-So replay suits work where the path stays the same and the values change, like exports, forms and renaming files. It
-does not suit work where the path depends on what you find.
+There was a worse case. We kept the inputs and put a cheaper keyboard back in stock. The skill bought the old one, every
+check passed, and it reported success.
+
+### One question instead of none
+
+So we let browser skills ask. When a skill is made, Claude looks at the steps once and marks what had been picked from the
+page: this product, that order number, a code from an email. That costs half a cent. A replay with new inputs runs
+locally up to the first mark. There Claude gets the page and the numbered old steps, and answers with changes: "Travel
+Mouse instead of Compact Keyboard, then steps 6 to 12 as before". It can skip steps or repeat them.
+
+If the inputs are the same and every page so far is identical to the first run, nothing can have changed the choice, and
+the skill does not ask.
+
+This time we wrote the test first: new inputs for all eight tasks, two new tasks, and the pass marks. Only then did we
+write the code.
+
+| 10 browser tasks, new inputs, 3 runs each | Seconds | Model calls | Correct |
+|---|---|---|---|
+| First time (Reflex planning) | 18.1 | 5.2 | 30/30 |
+| Skill that only repeats, Claude takes over | 17.3 | 4.0 | 30/30 |
+| Skill that asks | 6.7 | 1.3 | 30/30 |
+
+The target was 60 % of the first-time run, and it came out at 37 %. With the same inputs and changed pages, the skills that
+only repeat were wrong in all six runs without noticing, and the skills that ask were right in all six.
+
+Some caution is due. We wrote the test ourselves, on the same sites we developed with, and one of the ten tasks had no
+unseen inputs left. If Claude misses a mark, the skill will still repeat an old choice. Desktop skills cannot ask
+about a choice yet.
 
 ## Habit two: think less often the first time
 
@@ -117,7 +143,7 @@ passed all its tasks, so nobody looked at how. **A baseline that succeeds slowly
 
 ## What is missing
 
-These are small numbers: 18 tasks with replays, three to five runs each, one Windows machine, and five of the eight
+These are small numbers: 20 tasks with replays, three to five runs each, one Windows machine, and seven of the ten
 browser tasks run on sites we built. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
 outside the project has used Reflex for real work.
 

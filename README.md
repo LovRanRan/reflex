@@ -8,7 +8,9 @@ think every time. Reflex gives them the second part:
 - **The first time**, Claude works the task out.
 - **The second time, nobody thinks.** The finished run has become a *skill* that replays locally:
   **7.0× faster on 10 Windows tasks, 50 of 50 replays passed, no model calls.**
-- **If the screen does not match, Reflex asks.** Every step is checked. A failed check goes back to Claude instead of
+- **If something has to be chosen, it asks once.** With new inputs or changed page content, browser skills run locally up
+  to the choice, ask Claude, and carry on: **6.7 s instead of 18.1 s, 30 of 30 correct.**
+- **If the screen does not match, Reflex asks too.** Every step is checked. A failed check goes back to Claude instead of
   clicking on blindly.
 
 ![The same order placed twice, side by side in real time: 14.3 seconds and 6 model calls the first time, 2.5 seconds and none the second time](docs/demo_web.gif)
@@ -26,15 +28,21 @@ One Windows 11 machine, Claude Sonnet 5.5.
 |---|---|---|---|---|
 | 10 Windows tasks in 7 apps | 434.1 s in total | **62.2 s (7.0×)** | 50/50 | 0 |
 | 8 browser tasks, same inputs | 14.9 s on average | **3.5 s (4.2×)** | 24/24 | 0.4 |
+| 10 browser tasks, new inputs | 18.1 s on average | **6.7 s (2.7×)** | 30/30 | 1.3 |
 
 - **Desktop:** Notepad, Explorer, Calculator, Paint, Edge, Word and Excel, 4.6× to 11.3× per task. The first time is
   our own screenshot agent (Claude computer use) at the default thinking effort. In the browser, low
   effort made that agent 8 % faster. Every task: [`benchmarks/REPORT.md`](benchmarks/REPORT.md).
 - **Browser:** the first time is Reflex planning with Claude. Five tasks replay with no model call. Three end in a
   question about the page, and Claude writes that answer.
-- **New inputs are harder in the browser.** Only 2 of the 8 tasks then replay to the end (4.1 s instead of 11.5 s, default effort).
-  If a task has to choose from what is on the page, like the cheapest item in stock, Claude takes over or plans it
-  from the start, and on average that saved no time. All 24 of those runs still ended correctly.
+- **New inputs in the browser** means another product category, customer or number of orders. When a skill is made, Claude
+  marks once (half a cent) what had been picked from the page, like the cheapest item in stock. A replay stops there,
+  Claude sees the page and the old steps, and says what to change. The first time is Reflex planning those same inputs.
+  Plain skills, without the question, took 17.3 s.
+- **Same inputs, changed page:** a cheaper keyboard was back in stock, or a newer email had arrived. Plain skills repeated
+  the old choice and reported success, wrong 6 times out of 6. Skills that ask were right 6 out of 6 (8.3 s).
+- We fixed these test inputs, two new tasks and the pass marks before writing the code. But we wrote them ourselves, on
+  the sites we developed with, and one task had no unseen inputs left.
 
 Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
 
@@ -134,8 +142,9 @@ from dataclasses import asdict
 
 from reflex_replay.drivers.browser import BrowserDriver
 from reflex_replay.predict import run_task
+from reflex_replay.predict.ask import prepare, replay
 from reflex_replay.predict.planner import Planner
-from reflex_replay.predict.skill import compile_trace, replay
+from reflex_replay.predict.skill import compile_trace
 
 url, claude = "https://books.toscrape.com", Planner(effort="low")
 task = "Find the cheapest book in the {category} category and report its title and price."
@@ -146,13 +155,14 @@ print(first.answer, first.model_calls, first.elapsed_s)
 browser.close()
 
 skill = compile_trace(asdict(first), task, {"category": "Travel"}, start_url=url)
+skill = prepare(skill, asdict(first), claude, url)      # one call: what was picked from the page?
 browser = BrowserDriver(url)
 again = replay(browser, skill, {"category": "Poetry"}, claude)
 print(again.answer, again.model_calls, again.elapsed_s)
 browser.close()
 ```
 
-One run of this took 5.1 s and 2 model calls for Travel, then 1.9 s and 1 call for Poetry (the call writes the answer).
+One run of this took 4.8 s and 2 model calls for Travel, then 2.5 s and 1 call for Poetry (the call writes the answer).
 Claude marks steps that submit, pay, delete or send something. They stop the run unless you pass `confirm=`, a function
 that gets the step and returns True or False.
 
@@ -202,6 +212,7 @@ Then ask in a chat: *"Use Reflex to print D:\work\page.html to D:\work\out.pdf"*
 python scripts\replay.py --tasks T1,T7 --trials 5                # desktop replay; close Notepad and Paint first
 python scripts\bench_web.py --arms B0,R --tasks local --runs 1   # browser, headless
 python scripts\bench_web.py --arms S --tasks local --runs 1 --skills benchmarks\web\skills   # browser replay
+python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benchmarks\web\skills   # new inputs
 ```
 
 ## Repository
@@ -219,9 +230,9 @@ python scripts\bench_web.py --arms S --tasks local --runs 1 --skills benchmarks\
 ## Limitations
 
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
-- **Small benchmarks.** 10 desktop and 8 browser tasks, 3 to 5 runs each. Five browser tasks run on test sites we built.
-- **A skill repeats, it does not decide.** If the right steps depend on what is on screen, Claude has to step in, or
-  the replay does what the recorded run did.
+- **Small benchmarks.** 10 desktop and 10 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
+- **Desktop skills repeat, they do not decide.** If the right steps depend on what is on screen, they do what the recorded
+  run did. Only browser skills can ask about a choice, and only where Claude marked one.
 - **Desktop and browser skills are separate.** Planning several steps also works on the desktop, but those runs cannot
   be compiled into skills yet.
 - **Some shortcuts still need the foreground.** The table that turns shortcuts into background clicks is hand-written

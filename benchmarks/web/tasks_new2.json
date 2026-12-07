@@ -1,0 +1,442 @@
+{
+ "note": "8 browser tasks on 8 public websites, written by an independent examiner on 2026-12-07. Params: [set A (practice), set B (exam)]. expect: for each set a list of facts that must all appear in the answer; a fact is a list of accepted spellings (case and repeated spaces ignored, substring match). Checked on the live sites with truth_new2.py.",
+ "tasks": [
+  {
+   "id": "M1",
+   "site": "Coffee cart",
+   "start": "https://coffee-cart.app/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "Put {count} cups of the cheapest coffee that has {ingredient} in it, plus one {extra}, in the cart. What does the cart come to in total?",
+   "params": [
+    {
+     "count": "2",
+     "ingredient": "whipped cream",
+     "extra": "Americano"
+    },
+    {
+     "count": "6",
+     "ingredient": "milk foam",
+     "extra": "Espresso Con Panna"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "$23",
+      "$ 23",
+      "23.00",
+      "23 dollars",
+      "23 USD",
+      "USD 23",
+      "US$23",
+      "23$",
+      "23 $"
+     ]
+    ],
+    [
+     [
+      "$86",
+      "$ 86",
+      "86.00",
+      "86 dollars",
+      "86 USD",
+      "USD 86",
+      "US$86",
+      "86$",
+      "86 $"
+     ]
+    ]
+   ],
+   "why": "Pick the cheapest drink among those whose cup shows the ingredient (A Mocha, B Espresso Macchiato); every third cup an offer for an extra discounted Mocha pops up, which was not asked for. The total is on the menu page and in the cart. Nothing is ordered.",
+   "actions": 10
+  },
+  {
+   "id": "M2",
+   "site": "DemoQA Book Store",
+   "start": "https://demoqa.com/books",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "Which of the books from {publisher} in this book store has the {extreme} pages, and how many pages does it have?",
+   "params": [
+    {
+     "publisher": "No Starch Press",
+     "extreme": "fewest"
+    },
+    {
+     "publisher": "O'Reilly Media",
+     "extreme": "most"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "Understanding ECMAScript 6"
+     ],
+     [
+      "352"
+     ]
+    ],
+    [
+     [
+      "Speaking JavaScript"
+     ],
+     [
+      "460"
+     ]
+    ]
+   ],
+   "why": "The list shows the publisher but not the number of pages: each book of that publisher (A 2, B 6) has to be opened and compared.",
+   "actions": 12
+  },
+  {
+   "id": "M3",
+   "site": "TestMu AI Selenium Playground",
+   "start": "https://www.testmuai.com/selenium-playground/table-sort-search-demo/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "In this staff list, who is the {extreme} person in the {office} office, and what is their job?",
+   "params": [
+    {
+     "extreme": "youngest",
+     "office": "London"
+    },
+    {
+     "extreme": "oldest",
+     "office": "New York"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "Fitzpatrick"
+     ],
+     [
+      "Regional Director"
+     ]
+    ],
+    [
+     [
+      "Byrd"
+     ],
+     [
+      "Chief Financial Officer",
+      "CFO"
+     ]
+    ]
+   ],
+   "why": "The table has 24 people on 3 pages; keep those of the office (by searching, sorting or paging) and compare the ages.",
+   "actions": 4
+  },
+  {
+   "id": "M4",
+   "site": "TutorialsNinja demo shop",
+   "start": "https://tutorialsninja.com/demo/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "Which is the {extreme} {product} in this shop, and what does it cost in {currency}?",
+   "params": [
+    {
+     "extreme": "cheapest",
+     "product": "phone",
+     "currency": "euros"
+    },
+    {
+     "extreme": "most expensive",
+     "product": "laptop",
+     "currency": "pounds"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "HTC Touch"
+     ],
+     [
+      "95.72",
+      "95,72"
+     ]
+    ],
+    [
+     [
+      "MacBook Pro"
+     ],
+     [
+      "1,225",
+      "1225",
+      "1.225",
+      "1 225"
+     ]
+    ]
+   ],
+   "why": "Switch the shop's currency, open the category (A Phones & PDAs, B Laptops & Notebooks) and compare the prices; the price is the one a customer pays, with tax. Nothing is ordered.",
+   "actions": 5
+  },
+  {
+   "id": "M5",
+   "site": "National Gallery, London",
+   "start": "https://www.nationalgallery.org.uk/paintings/explore-the-collection",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "Of the paintings by {artist} in the National Gallery's collection, which one was painted {order}, and in which year did the gallery acquire it?",
+   "params": [
+    {
+     "artist": "Pieter de Hooch",
+     "order": "last"
+    },
+    {
+     "artist": "Vincent van Gogh",
+     "order": "first"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "Musical Party in a Courtyard"
+     ],
+     [
+      "1916"
+     ]
+    ],
+    [
+     [
+      "Head of a Peasant Woman"
+     ],
+     [
+      "2013"
+     ]
+    ]
+   ],
+   "why": "A search for the artist also finds works by other people; among the artist's own works compare 'Date made' and open the first or last one. The year is in 'Acquisition credit' under Key facts.",
+   "actions": 6
+  },
+  {
+   "id": "M6",
+   "site": "USGS earthquake catalog",
+   "start": "https://earthquake.usgs.gov/earthquakes/search/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "What was the strongest earthquake anywhere in the world between {start} and {end}? Tell me where it was and how deep it was.",
+   "params": [
+    {
+     "start": "15 June 2008",
+     "end": "15 July 2008"
+    },
+    {
+     "start": "20 February 1994",
+     "end": "20 March 1994"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "Okhotsk"
+     ],
+     [
+      "632.8",
+      "632,8",
+      "633 km",
+      "633km",
+      "633 kilom",
+      "633-k"
+     ]
+    ],
+    [
+     [
+      "Fiji"
+     ],
+     [
+      "562.5",
+      "562,5",
+      "562 km",
+      "562km",
+      "562 kilom",
+      "563 km",
+      "563km",
+      "563 kilom",
+      "562-k",
+      "563-k"
+     ]
+    ]
+   ],
+   "why": "Set the dates in the search form, run the search and pick the largest magnitude from the result list; place and depth are in the list entry.",
+   "actions": 8
+  },
+  {
+   "id": "M7",
+   "site": "UK Parliament election results",
+   "start": "https://electionresults.parliament.uk/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "Of the seats the {party} won at the {year} UK general election, which one did they win by the fewest votes, and who came second there?",
+   "params": [
+    {
+     "party": "Liberal Democrats",
+     "year": "2015"
+    },
+    {
+     "party": "Democratic Unionist Party",
+     "year": "2017"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "Orkney"
+     ],
+     [
+      "Skene"
+     ]
+    ],
+    [
+     [
+      "Belfast South"
+     ],
+     [
+      "McDonnell",
+      "Mc Donnell"
+     ]
+    ]
+   ],
+   "why": "General election -> the party's list of seats won -> smallest majority in votes -> that constituency's result, second row.",
+   "actions": 6
+  },
+  {
+   "id": "M8",
+   "site": "NASA eclipse site",
+   "start": "https://eclipse.gsfc.nasa.gov/eclipse.html",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "When is the longest {kind} solar eclipse between {from_year} and {to_year}, and how long does it last at its peak?",
+   "params": [
+    {
+     "kind": "total",
+     "from_year": "2041",
+     "to_year": "2050"
+    },
+    {
+     "kind": "annular",
+     "from_year": "2061",
+     "to_year": "2070"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "2045"
+     ],
+     [
+      "August 12",
+      "12 August",
+      "12th August",
+      "12th of August",
+      "12 of August",
+      "Aug 12",
+      "Aug. 12",
+      "12 Aug",
+      "12th Aug",
+      "2045-08-12",
+      "2045/08/12",
+      "08/12/2045",
+      "12/08/2045",
+      "8/12/2045",
+      "12/8/2045",
+      "12.08.2045",
+      "12.8.2045"
+     ],
+     [
+      "6m06s",
+      "6m 06s",
+      "6 m 06",
+      "6min06",
+      "6min 06",
+      "6 min 06",
+      "6 min. 06",
+      "6 min, 06",
+      "6 min and 06",
+      "6 mins 06",
+      "6 mins and 06",
+      "6 minutes 06",
+      "6 minutes, 06",
+      "6 minutes and 06",
+      "6-minute-06",
+      "6-minute 06",
+      "6'06",
+      "6′06",
+      "6’06",
+      "6m6s",
+      "6m 6s",
+      "6 m 6",
+      "6min6",
+      "6min 6",
+      "6 min 6",
+      "6 min. 6",
+      "6 min, 6",
+      "6 min and 6",
+      "6 mins 6",
+      "6 mins and 6",
+      "6 minutes 6",
+      "6 minutes, 6",
+      "6 minutes and 6",
+      "6-minute-6",
+      "6-minute 6",
+      "6'6",
+      "6′6",
+      "6’6",
+      "6:06",
+      "366 s"
+     ]
+    ],
+    [
+     [
+      "2064"
+     ],
+     [
+      "February 17",
+      "17 February",
+      "17th February",
+      "17th of February",
+      "17 of February",
+      "Feb 17",
+      "Feb. 17",
+      "17 Feb",
+      "17th Feb",
+      "2064-02-17",
+      "2064/02/17",
+      "02/17/2064",
+      "17/02/2064",
+      "2/17/2064",
+      "17/2/2064",
+      "17.02.2064",
+      "17.2.2064"
+     ],
+     [
+      "8m56s",
+      "8m 56s",
+      "8 m 56",
+      "8min56",
+      "8min 56",
+      "8 min 56",
+      "8 min. 56",
+      "8 min, 56",
+      "8 min and 56",
+      "8 mins 56",
+      "8 mins and 56",
+      "8 minutes 56",
+      "8 minutes, 56",
+      "8 minutes and 56",
+      "8-minute-56",
+      "8-minute 56",
+      "8'56",
+      "8′56",
+      "8’56",
+      "8:56",
+      "536 s"
+     ]
+    ]
+   ],
+   "why": "Solar eclipses -> table of the decade -> among the eclipses of that kind the largest 'Central Duration'. The century catalog on the same site gives the same date and duration.",
+   "actions": 4
+  }
+ ]
+}

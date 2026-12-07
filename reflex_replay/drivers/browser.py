@@ -10,14 +10,19 @@
 A target must match exactly one VISIBLE element to be acted on ("绝不盲点", like D2 on the desktop);
 several matches -> DriverError asking for `within`. Expectations count visible elements only.
 Clicks that open a new tab move the driver to that tab. JS dialogs are dismissed (Playwright default).
+With a login (profile, stay_on: DESIGN_PREDICTIVE §11) the run may only use that one website. A link, form or address
+that leads elsewhere is refused before anything is sent; a page that gets there by itself is left again and never shown.
 """
 
 from __future__ import annotations
 
 import re
 import time
+from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import urlsplit
 
+from ..logins import belongs
 from .base import Driver, DriverError
 
 MAX_ITEMS = 50       # same-role siblings kept in the snapshot before "… N more" (15 hid a 50-category sidebar)
@@ -176,6 +181,30 @@ def compress_aria(text: str, max_items: int = MAX_ITEMS, max_text: int = MAX_TEX
 
 
 # ---------------- driver ----------------
+# A page that asks to log in: a password box, or a login address with a box for the name (the password comes next).
+_LOGIN_JS = r"""() => {
+  const seen = q => [...document.querySelectorAll(q)].some(e => {
+    const r = e.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && e.checkVisibility({visibilityProperty: true, opacityProperty: true}); });
+  return seen('input[type=password]') || (
+    /(^|[\/._-])(log-?_?in|log-?_?on|sign-?_?in|sign-?_?on|sso|identifier)([\/._-]|$)/i.test(location.pathname) &&
+    seen('input[type=email], input[autocomplete*=username], input[autocomplete*=email], input[name*=user i], ' +
+         'input[name*=email i], input[name*=login i], input[name=identifier]')); }"""
+# Where a click on this element / Enter in this box would lead by itself: a link's address, or a form's
+_LEADS_JS = """e => { const a = e.closest('a[href], area[href]'); if (a) return a.href;
+  const b = e.closest('button, input'); const f = b && b.form; if (!f) return null;
+  if (b.tagName === 'BUTTON' ? b.type !== 'submit' : !KEY && !['submit', 'image'].includes(b.type)) return null;
+  return b.hasAttribute('formaction') ? b.formAction : new URL(f.getAttribute('action') || '', document.baseURI).href; }"""
+
+
+class LoginPage(Exception):
+    """The page asks to log in, or the site sent the browser to another one to do so. Only with stay_on."""
+
+
+class PasswordBox(Exception):
+    """A step would type into a password box. Only with passwords=False."""
+
+
 class BrowserDriver(Driver):
     kind = "browser"
     ACTIONS: ClassVar[dict[str, str]] = {
@@ -205,13 +234,24 @@ class BrowserDriver(Driver):
     DEFAULT_TIMEOUT_S = 5.0
 
     def __init__(self, url: str | None = None, headless: bool = True, viewport: tuple[int, int] = (1280, 800),
-                 slow_mo_ms: int = 0) -> None:
+                 slow_mo_ms: int = 0, channel: str | None = None, profile: Path | None = None,
+                 stay_on: str | None = None, passwords: bool = True) -> None:
+        """channel: an installed browser ("chrome", "msedge") instead of Playwright's. profile: run in this browser
+        profile (a login, logins.py). stay_on: only this website and its subdomains; everything else is refused.
+        passwords=False: raise PasswordBox instead of typing into a password box."""
         from playwright.sync_api import sync_playwright
 
+        self.stay_on, self.passwords = stay_on, passwords
         self._pw = sync_playwright().start()
         try:
-            self._browser = self._pw.chromium.launch(headless=headless, slow_mo=slow_mo_ms)
-            self.context = self._browser.new_context(viewport={"width": viewport[0], "height": viewport[1]})
+            view = {"width": viewport[0], "height": viewport[1]}
+            if profile:
+                self.context = self._pw.chromium.launch_persistent_context(
+                    str(profile), channel=channel, headless=headless, slow_mo=slow_mo_ms, viewport=view)
+            else:
+                self.context = self._pw.chromium.launch(channel=channel, headless=headless,
+                                                        slow_mo=slow_mo_ms).new_context(viewport=view)
+            self._browser = self.context.browser
             self.context.set_default_timeout(ACT_TIMEOUT_MS)
             self.context.add_init_script(_MUTATION_JS)
             self._inflight: dict[Any, float] = {}
@@ -220,7 +260,9 @@ class BrowserDriver(Driver):
                             if r.resource_type in _SETTLE_TYPES else None)
             self.context.on("requestfinished", lambda r: self._inflight.pop(r, None))
             self.context.on("requestfailed", lambda r: self._inflight.pop(r, None))
-            self.page = self.context.new_page()
+            for old in self.context.pages[1:]:  # a profile that opens last time's tabs
+                old.close()
+            self.page = self.context.pages[0] if self.context.pages else self.context.new_page()
             self._new_pages: list[Any] = []
             self.context.on("page", lambda pg: self._new_pages.append(pg))  # a plain function: Playwright tags it
             self._acted = 0.0  # time.monotonic() when the last action returned
@@ -345,11 +387,60 @@ class BrowserDriver(Driver):
         self._settle()
         return True
 
-    def snapshot(self) -> str:
+    # ---- one website only (stay_on) ----
+    def _outside(self, url: str) -> str:
+        """The host if url is not on the website this run may use, else ''."""
+        u = urlsplit(url)
+        if not self.stay_on or u.scheme in ("about", "javascript") or \
+                (u.scheme in ("http", "https") and belongs(u.hostname, self.stay_on)):
+            return ""
+        return u.hostname or u.scheme or "?"
+
+    def _refuse(self, url: str | None) -> None:
+        host = self._outside(url) if url else ""
+        if host:
+            raise DriverError(f"not done: it leads to {host}, and this run may only use {self.stay_on}")
+
+    def _come_back(self, before: Any) -> None:
+        """An action's own address was fine, but the page ended up elsewhere (a script, a redirect): leave that page."""
+        from playwright.sync_api import Error as PwError
+
+        host = self._outside(self.page.url)
+        if not host:
+            return
+        try:
+            if self.page is not before and not before.is_closed():
+                self.page.close()
+                self.page = before
+            else:
+                self.page.go_back(wait_until="domcontentloaded")
+        except PwError:
+            pass  # still there: the next look() raises LoginPage
+        raise DriverError(f"it led to {host}, and this run may only use {self.stay_on}. That page was left again")
+
+    def look(self) -> None:
+        """Settle; with stay_on, raise LoginPage if the page asks to log in or is not on the website."""
         from playwright.sync_api import Error as PwError
 
         if not self._after_action():  # a read skips this: on a page that never goes quiet each would cost 3 s
             self._settle()
+        if not self.stay_on:
+            return
+        host = self._outside(self.page.url)
+        if host:
+            raise LoginPage(f"{self.stay_on} sent the browser to {host}")
+        try:
+            asks = self.page.evaluate(_LOGIN_JS)
+        except PwError:  # navigating right now
+            self._settle()
+            asks = self.page.evaluate(_LOGIN_JS)
+        if asks:
+            raise LoginPage(f"{urlsplit(self.page.url)._replace(query='', fragment='').geturl()} asks to log in")
+
+    def snapshot(self) -> str:
+        from playwright.sync_api import Error as PwError
+
+        self.look()
         for attempt in (0, 1):
             try:
                 self.page.wait_for_load_state("domcontentloaded")
@@ -366,9 +457,12 @@ class BrowserDriver(Driver):
         if step["action"] == "read":
             self._after_action()
             return self._act(step)
+        before = self.page
         out = self._act(step)
         self._acted = time.monotonic()
         self._settle()
+        if self.stay_on:
+            self._come_back(before)
         return out
 
     def _act(self, step: dict[str, Any]) -> str | None:
@@ -378,13 +472,22 @@ class BrowserDriver(Driver):
         self._sync_page()
         try:
             if a == "goto":
+                if self.stay_on and urlsplit(step["value"]).scheme not in ("http", "https"):
+                    raise DriverError("not done: only http(s) addresses can be opened")
+                self._refuse(step["value"])
                 self.page.goto(step["value"], wait_until="domcontentloaded")
                 return None
             if a == "key":
+                if self.stay_on and step["value"].lower().rsplit("+", 1)[-1] in ("enter", "return", "space", " "):
+                    self._refuse(self.page.evaluate(
+                        "() => document.activeElement && (" + _LEADS_JS.replace("KEY", "true")
+                        + ")(document.activeElement)"))
                 self.page.keyboard.press(step["value"])
                 return None
             loc = self._one(step["target"])
             if a == "click":
+                if self.stay_on:
+                    self._refuse(loc.evaluate(_LEADS_JS.replace("KEY", "false")))
                 if not self._click_label(loc, step["target"]["role"]):
                     loc.click()
                 return None
@@ -421,6 +524,8 @@ class BrowserDriver(Driver):
             except Exception:  # noqa: BLE001 - not an option label: try it as an option value
                 loc.select_option(value=value)
         else:
+            if not self.passwords and loc.evaluate("e => e.type === 'password'"):
+                raise PasswordBox
             loc.fill(value)
 
     def check(self, pred: dict[str, Any], target: dict[str, Any] | None = None) -> bool:
@@ -468,6 +573,8 @@ class BrowserDriver(Driver):
 
     def close(self) -> None:
         try:
-            self._browser.close()
+            self.context.close()
+            if self._browser:  # may be None with a profile
+                self._browser.close()
         finally:
             self._pw.stop()

@@ -1,0 +1,11 @@
+<!doctype html><title>Sign in</title>
+<h1>Sign in to Mini Mail</h1>
+<form id="f"><label>Email <input type="email" name="email"></label>
+<label>Password <input type="password" name="password"></label>
+<label><input type="checkbox" id="stay"> Stay signed in</label><button>Sign in</button></form>
+<script>
+const go = keep => { document.cookie = "user=ann; path=/" + (keep ? "; max-age=864000" : ""); location.replace("index.html"); };
+f.onsubmit = e => { e.preventDefault(); go(stay.checked); };
+if (location.search === "?auto") go(true);          // tests: the user logs in with "stay signed in"
+if (location.search === "?forget") go(false);       // ... without it
+</script>

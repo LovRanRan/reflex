@@ -6,7 +6,8 @@
   run    predict.ask.replay in a fresh browser on the skill's start page
 
 Both stop before a step that cannot be undone unless confirm allows it (Y3): the steps Claude marked while planning,
-and the word list of marks.certain. No login yet: every browser starts empty (Roadmap §5 ④).
+and the word list of marks.certain. The browser is empty, unless the skill was learned with login=True: then it runs in
+the profile where the user logged in (logins.py), stays on that website, and stops when the site asks to log in (§11).
 Nothing here prints: in the MCP server stdout is the protocol.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -22,7 +24,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import home, marks, sdk
+from . import home, logins, marks, sdk
 
 LEARN_USD, RUN_USD = 0.50, 0.25  # per learn / run; checked before every call, so one call may go over it
 MAX_CALLS, MAX_SECONDS = 30, 300.0
@@ -49,7 +51,9 @@ def _apart(fn: Callable[[], Any]) -> Any:
     return out["value"]
 
 
-def open_browser(url: str, show: bool = False) -> Any:
+def open_browser(url: str, show: bool = False, login: dict[str, Any] | None = None) -> Any:
+    """login: from logins.find. A window (show) is the PC's own Chrome or Edge: Playwright's does not start when it was
+    installed from inside the Claude desktop app (Windows keeps a packaged app's files somewhere else)."""
     try:
         from playwright.sync_api import Error as PwError
 
@@ -57,8 +61,16 @@ def open_browser(url: str, show: bool = False) -> Any:
     except ImportError as e:
         raise RuntimeError('browser skills need Playwright: pip install "reflex-replay[browser]", then '
                            "python -m playwright install chromium") from e
+    how: dict[str, Any] = {"headless": not show, "passwords": False}
+    if login:
+        if logins.in_use(login["profile"]):
+            raise RuntimeError(f"the browser for {login['site']} is open: close the login window (or wait for the other "
+                               "run), then try again")
+        how.update(channel=login["browser"], profile=login["profile"], stay_on=login["site"])
+    elif show and (found := logins.installed()):
+        how["channel"] = found[0]
     try:
-        return BrowserDriver(url, headless=not show)
+        return BrowserDriver(url, **how)
     except PwError as e:
         if "Executable doesn't exist" in str(e) or "playwright install" in str(e):
             raise RuntimeError("the browser is not installed: python -m playwright install chromium") from e
@@ -69,6 +81,45 @@ def _planner(client: Any, model: str) -> Any:
     from .predict.planner import Planner
 
     return Planner(client, model=model, effort=EFFORT)
+
+
+def _in_browser(url: str, show: bool, login: dict[str, Any] | None, planner: Any, run_dir: Path,
+                body: Callable[[Any], Any]) -> Any:
+    """body(browser) -> its result. NeedsLogin if the site wants a login, LearnError / RuntimeError for a password."""
+    from .drivers.browser import LoginPage
+    from .predict.planner import LOGGED_IN, NEEDS_LOGIN
+
+    def go() -> Any:
+        browser = open_browser(url, show, login)
+        try:
+            if login:
+                browser.look()  # before any model call
+            return body(browser)
+        finally:
+            browser.close()
+            if login:
+                _without_pages(run_dir)
+
+    if login:
+        planner.extra = LOGGED_IN.format(site=login["site"])
+    try:
+        r = _apart(go)
+    except LoginPage as e:
+        raise sdk.NeedsLogin(url, str(e)) from e
+    if login and NEEDS_LOGIN in (r.answer or ""):
+        raise sdk.NeedsLogin(url, f"{login['site']} asks to log in")
+    return r
+
+
+def _without_pages(run_dir: Path) -> None:
+    """The run's record keeps every page Claude saw. With a login those are private: drop them."""
+    for name in ("predict.json", "replay.json"):
+        p = run_dir / name
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            for s in d.get("segments", []):
+                s.pop("snapshot", None)
+            p.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def _says(step: dict[str, Any], url: str) -> str:
@@ -82,9 +133,10 @@ def _why(r: Any, limit_usd: float) -> str:
             "timeout": f"not done after {MAX_SECONDS:.0f} s"}.get(r.reason, r.error or r.reason)
 
 
-def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, confirm: marks.Confirm, model: str,
+def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, login: bool, confirm: marks.Confirm, model: str,
           max_cost_usd: float | None, client: Any, sdir: Path, show: bool, log: Callable[[str], None]) -> Any:
     """Called by sdk.learn, which has checked the id, the key and that the task uses every parameter."""
+    from .drivers.browser import PasswordBox
     from .predict.ask import prepare
     from .predict.executor import run_task
     from .predict.skill import compile_trace
@@ -98,20 +150,22 @@ def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, confirm
     if len(set(params.values())) < len(params):  # compile_trace would refuse, after the task was done
         raise sdk.LearnError("two params have the same value: use different ones, or a step could not tell which it used")
     limit = LEARN_USD if max_cost_usd is None else max_cost_usd
+    account = logins.find(url) if login else None
+    if login and not account:
+        raise sdk.NeedsLogin(url, f"there is no login for {logins.site_of(url)} yet")
     run_dir = home.runs_dir() / f"learn_{time.strftime('%Y%m%d-%H%M%S')}_{skill_id}"
     run_dir.mkdir(parents=True, exist_ok=True)
     planner = _planner(client, model)
 
-    def body() -> Any:
-        log(f"[learn {skill_id}] Claude does the task once on {url}")
-        browser = open_browser(url, show)
-        try:
-            return run_task(browser, text, planner, confirm=lambda s: marks.allowed(confirm, s, _says(s, url)),
-                            max_calls=MAX_CALLS, budget_usd=limit, max_seconds=MAX_SECONDS, run_dir=run_dir)
-        finally:
-            browser.close()
-
-    r = _apart(body)
+    log(f"[learn {skill_id}] Claude does the task once on {url}" + (" in your account" if account else ""))
+    try:
+        r = _in_browser(url, show, account, planner, run_dir, lambda browser: run_task(
+            browser, text, planner, confirm=lambda s: marks.allowed(confirm, s, _says(s, url)), max_calls=MAX_CALLS,
+            budget_usd=limit, max_seconds=MAX_SECONDS, run_dir=run_dir))
+    except PasswordBox as e:
+        shutil.rmtree(run_dir, ignore_errors=True)  # the password is in it
+        raise sdk.LearnError("the task types a password, and a skill would keep it readable in its file. Log in yourself "
+                             f"with rr.log_in({url!r}), leave the password out of the task, and learn with login=True") from e
     if r.reason == "needs_confirmation":
         raise sdk.NeedsOK(_says(r.pending_confirm, url))
     if not r.ok:
@@ -130,7 +184,8 @@ def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, confirm
         if marks.certain(s):
             s["side_effect"] = "irreversible"
     version = sdk._next_version(sdir, skill_id)
-    skill.update(skill_id=skill_id, version=version, url=url, example_params=dict(params), marked=True)
+    skill.update(skill_id=skill_id, version=version, url=url, example_params=dict(params), marked=True,
+                 **({"login": account["site"]} if account else {}))
     path = sdir / f"{skill_id}.v{version}.json"
     path.write_text(json.dumps(skill, indent=2, ensure_ascii=False), encoding="utf-8")
     res = sdk.LearnResult(skill_id=skill_id, path=path, version=version, steps=len(skill["steps"]), verified=False,
@@ -147,23 +202,31 @@ def learn(skill_id: str, task: str, params: dict[str, str], url: str, *, confirm
 def run(skill: dict[str, Any], params: dict[str, str], *, fallback: bool, model: str, confirm: marks.Confirm,
         client: Any, max_cost_usd: float | None, show: bool) -> Any:
     """Called by sdk.run. fallback=False: no model calls, so it only gets through if nothing has to be chosen or told."""
+    from .drivers.browser import PasswordBox
     from .predict.ask import replay
 
     sid, url, limit = skill["skill_id"], skill["url"], RUN_USD if max_cost_usd is None else max_cost_usd
     run_dir = home.runs_dir() / f"run_{time.strftime('%Y%m%d-%H%M%S')}_{sid}"
     planner = _planner(client if fallback else object(), model)
-
-    def body() -> Any:
-        browser = open_browser(url, show)
-        try:
-            return replay(browser, skill, params, planner, confirm=lambda s: marks.allowed(confirm, s, _says(s, url)),
-                          max_calls=MAX_CALLS if fallback else 0, budget_usd=limit, max_seconds=MAX_SECONDS,
-                          run_dir=run_dir)
-        finally:
-            browser.close()
-
     t0 = time.perf_counter()
-    r = _apart(body)
+
+    def stopped_early(error: str, **kw: Any) -> Any:
+        return sdk.RunResult(skill_id=sid, version=skill["version"], ok=False, steps_done=0,
+                             elapsed_s=round(time.perf_counter() - t0, 3), steps_total=len(skill["steps"]), error=error,
+                             model_calls=planner.calls, cost_usd=planner.cost_usd, run_dir=run_dir, **kw)
+
+    site = skill.get("login")
+    account = logins.find(url) if site else None
+    try:
+        if site and not account:
+            raise sdk.NeedsLogin(url, f"there is no login for {site}")
+        r = _in_browser(url, show, account, planner, run_dir, lambda browser: replay(
+            browser, skill, params, planner, confirm=lambda s: marks.allowed(confirm, s, _says(s, url)),
+            max_calls=MAX_CALLS if fallback else 0, budget_usd=limit, max_seconds=MAX_SECONDS, run_dir=run_dir))
+    except sdk.NeedsLogin as e:
+        return stopped_early(str(e), needs_login=e.url)
+    except PasswordBox:
+        return stopped_early("the page asks for a password, and Reflex does not type passwords")
     stopped = _says(r.pending_confirm, url) if r.reason == "needs_confirmation" else ""
     if r.ok:
         error = ""

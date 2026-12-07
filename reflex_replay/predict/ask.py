@@ -289,7 +289,7 @@ def ask(planner: Any, driver: Any, skill: dict[str, Any], steps: list[dict[str, 
     """passed: pages seen this time before the current one. -> (steps to run, done, note)"""
     tk = "".join(f"\nOptional target key \"{k}\": {v}" for k, v in driver.TARGET_KEYS.items())
     system = ASK.format(kind=driver.kind or "computer", actions=_block(driver.ACTIONS), target_keys=tk,
-                        predicates=_block(driver.PREDICATES))
+                        predicates=_block(driver.PREDICATES)) + getattr(planner, "extra", "")
     acts = [x for s in steps for x in _strings(_does(_clean(s)))]  # a text only checks hold needs no decision
     parts = [f"Task: {task}",
              "Picked from the data last time:\n" + ("\n".join(

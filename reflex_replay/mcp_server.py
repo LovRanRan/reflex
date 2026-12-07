@@ -12,8 +12,10 @@ Tools:
                                         before a repair or an optional step that cannot be undone (D93)
   learn_skill(skill_id, task, params)   background job (minutes): Claude does the task, Reflex compiles it
   get_job(job_id)                       progress / result of a job
+  log_in(url)                           opens a browser window where the user logs in to a website
 With url, learn_skill does the task in a browser in the background, and run_skill replays it there
-(DESIGN_PREDICTIVE §10). Both are jobs: if one is not finished after WAIT_S, the tool returns its job_id.
+(DESIGN_PREDICTIVE §10; with login=true in the user's account, §11). These are jobs: if one is not finished after
+WAIT_S, the tool returns its job_id.
 stdout carries the protocol: everything Reflex prints goes to stderr while a tool runs. Only one job
 that drives the desktop runs at a time; browser jobs run next to it, one after the other.
 """
@@ -32,7 +34,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from . import marks, sdk
+from . import logins, marks, sdk
 
 MAX_FALLBACK_USD = 0.10  # desktop; browser skills: web.RUN_USD
 WAIT_S = 45.0            # some clients give up on a tool call after 60 s
@@ -207,12 +209,32 @@ class Reflex:
             finally:
                 self.browser.release()
 
-        job = self.jobs.start(None, what, queued)
+        return self._wait(self.jobs.start(None, what, queued),
+                          "Still working in a browser in the background; the user can go on using the PC. "
+                          "Call get_job(job_id) in about 20 seconds.")
+
+    @staticmethod
+    def _wait(job: dict[str, Any], note: str) -> dict[str, Any]:
         if not job["over"].wait(WAIT_S):
-            return {"job_id": job["job_id"], "status": "running",
-                    "note": "Still working in a browser in the background; the user can go on using the PC. "
-                            "Call get_job(job_id) in about 20 seconds."}
+            return {"job_id": job["job_id"], "status": "running", "note": note}
         return job["result"] if job["status"] == "done" else {"ok": False, "error": job["error"]}
+
+    def log_in(self, url: str) -> dict[str, Any]:
+        """Not in the queue of browser jobs: the user may take minutes. A run that needs this login says the window is
+        still open (logins.in_use)."""
+        def fn(log):
+            site = logins.log_in(url, log=log)
+            return {"ok": True, "site": site, "message": f"The user closed the window; the login for {site} is kept for "
+                    "skills with login=true. If the site still asks to log in, the user has to tick 'stay signed in'."}
+
+        return self._wait(self.jobs.start(None, f"log_in {url}", fn),
+                          "The login window is open. Wait until the user says they have logged in and closed it, then "
+                          "call get_job(job_id).")
+
+    @staticmethod
+    def _login_first(url: str, again: str) -> dict[str, Any]:
+        return {"needs_login": True, "message": "The user has to log in first. Tell them a browser window will open, call "
+                                                f"log_in(url={url!r}), and when that is done call {again} again."}
 
     def _run_web(self, skill_id: str, params: dict[str, str] | None, allow: bool, fallback: bool, note: str | None,
                  show: bool) -> dict[str, Any]:
@@ -224,16 +246,20 @@ class Reflex:
                 out.update(needs_confirmation=True, message=(
                     f"Stopped after {r.steps_done} steps, before something that cannot be undone: {r.needs_ok}. Ask the "
                     "user, then call run_skill again with allow_irreversible=true. It starts again in a new browser."))
+            if r.needs_login:
+                out.update(self._login_first(r.needs_login, "run_skill"))
             return out
 
         return self._in_browser(f"run_skill {skill_id}", fn)
 
-    def _learn_web(self, skill_id: str, task: str, params: dict[str, str] | None, url: str, allow: bool,
+    def _learn_web(self, skill_id: str, task: str, params: dict[str, str] | None, url: str, login: bool, allow: bool,
                    show: bool) -> dict[str, Any]:
         def fn(log):
             try:
-                r = sdk.learn(skill_id, task, params or {}, url=url, model=self.model, skills_dir=self.skills_dir,
+                r = sdk.learn(skill_id, task, params or {}, url=url, login=login, model=self.model, skills_dir=self.skills_dir,
                               confirm="auto" if allow else "no", show=show, log=log)
+            except sdk.NeedsLogin as e:
+                return {"ok": False, "error": str(e), **self._login_first(e.url, "learn_skill")}
             except sdk.NeedsOK as e:
                 return {"ok": False, "needs_confirmation": True, "message": (
                     f"Stopped before something that cannot be undone: {e.what}. No skill was saved. Ask the user; only "
@@ -275,11 +301,13 @@ class Reflex:
     def learn_skill(self, skill_id: str, task: str, params: dict[str, str] | None = None,
                     check: list[dict[str, Any]] | None = None, workdir: str | None = None,
                     repeat: bool = False, url: str | None = None, allow_irreversible: bool = False,
-                    show: bool = False) -> dict[str, Any]:
+                    show: bool = False, login: bool = False) -> dict[str, Any]:
+        if login and not url:
+            return {"ok": False, "error": "login is for websites: give url too"}
         if url:
             if check or workdir or repeat:
                 return {"ok": False, "error": "check, workdir and repeat are for desktop tasks, not with url"}
-            return self._learn_web(skill_id, task, params, url, allow_irreversible, show)
+            return self._learn_web(skill_id, task, params, url, login, allow_irreversible, show)
 
         def fn(log):
             r = sdk.learn(skill_id, task, params or {}, check=check, workdir=workdir, model=self.model,
@@ -320,23 +348,26 @@ def build_server(rx: Reflex):
         overwrites): tell the user what it is, and only after their yes call again with
         allow_irreversible=true. ok=true only if the skill's end-state check passed.
         Browser skills run in a separate browser in the background (show=true to see it). Reflex asks Claude
-        where something has to be chosen or reported (max $0.25); answer has the result. A slow run returns
-        job_id: call get_job."""
+        where something has to be chosen or reported (max $0.25); answer has the result. needs_login=true: the
+        user has to log in first, see log_in. A slow run returns job_id: call get_job."""
         return await anyio.to_thread.run_sync(
             lambda: rx.run_skill(skill_id, params, allow_irreversible, fallback, show))
 
     @mcp.tool()
     async def learn_skill(skill_id: str, task: str, params: dict[str, str] | None = None,
-                          url: str | None = None, allow_irreversible: bool = False, show: bool = False,
+                          url: str | None = None, login: bool = False, allow_irreversible: bool = False,
+                          show: bool = False,
                           check: list[dict[str, Any]] | None = None, workdir: str | None = None,
                           repeat: bool = False) -> dict[str, Any]:
         """Teach Reflex a new task, on a website (give url) or on the desktop (no url). task is plain English
         with {name} for each value that changes between runs; params gives the values for this run.
 
         WEBSITE: url is the page to start on. Claude does the task once in a separate browser in the
-        background, usually in under a minute (max $0.50), and answer has the result. The browser is not
-        logged in anywhere. Only url, allow_irreversible and show (see the browser) apply. It stops before a
-        step that cannot be undone (order, pay, send, submit, delete) with needs_confirmation=true: tell the
+        background, usually in under a minute (max $0.50), and answer has the result. The browser is empty,
+        unless login=true: then it uses the login the user made with log_in, and stays on that website. Use it
+        only if the task needs the user's account. Never put a password in task or params.
+        Only url, login, allow_irreversible and show (see the browser) apply. It stops before a step that cannot
+        be undone (order, pay, send, submit, delete) with needs_confirmation=true: tell the
         user what it is, and only after their yes call again with allow_irreversible=true. Then it is REALLY
         done. A slow run returns job_id: call get_job.
 
@@ -349,11 +380,21 @@ def build_server(rx: Reflex):
         Starts a background job of several minutes that drives the REAL mouse and keyboard - tell the
         user first. Returns job_id; poll get_job."""
         return await anyio.to_thread.run_sync(
-            lambda: rx.learn_skill(skill_id, task, params, check, workdir, repeat, url, allow_irreversible, show))
+            lambda: rx.learn_skill(skill_id, task, params, check, workdir, repeat, url, allow_irreversible, show,
+                                   login))
+
+    @mcp.tool()
+    async def log_in(url: str) -> dict[str, Any]:
+        """Let the user log in to a website for skills with login=true. Opens a browser WINDOW on their screen:
+        tell them first. They log in there themselves (with "stay signed in" ticked) and close the window; you never
+        see the password, and never ask for it. The login stays on this PC, in a browser profile of Reflex's own.
+        After that, pages of this website that a skill opens are sent to the Claude API. Returns job_id while
+        the window is open."""
+        return await anyio.to_thread.run_sync(lambda: rx.log_in(url))
 
     @mcp.tool()
     def get_job(job_id: str) -> dict[str, Any]:
-        """Status of a learn_skill or run_skill job: running / done / failed, recent log lines, and the result."""
+        """Status of a learn_skill, run_skill or log_in job: running / done / failed, recent log lines, and the result."""
         return rx.get_job(job_id)
 
     return mcp

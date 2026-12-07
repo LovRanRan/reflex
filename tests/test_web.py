@@ -55,7 +55,12 @@ def model(monkeypatch):
     """Scripted models, one per learn / run, in order."""
     queue: list[Model] = []
     monkeypatch.setattr(web, "_planner", lambda client, name: queue.pop(0))
-    return lambda *m: queue.extend(m)
+
+    def add(*m: Model) -> None:
+        queue.extend(m)
+
+    add.clear = queue.clear
+    return add
 
 
 def learn(site, model, **kw):  # noqa: F811
@@ -99,8 +104,8 @@ def test_learning_stops_before_what_cannot_be_undone(home, site, model, mark, mo
     if "target" in mark:
         real = web.open_browser
 
-        def renamed(url, show=False):
-            d = real(url, show)
+        def renamed(url, show=False, login=None):
+            d = real(url, show, login)
             d.context.add_init_script("""addEventListener('DOMContentLoaded', () => {
                 const b = document.getElementById('order'); if (b) b.textContent = 'Pay now'; })""")
             return d
@@ -201,12 +206,12 @@ def test_mcp_slow_browser_jobs_return_a_job_and_queue(home, monkeypatch):
     assert order == ["a", "b"] and json.dumps(rx.get_job(b["job_id"])["result"]) == '{"ok": true, "n": 2}'
 
 
-def test_mcp_server_offers_the_four_tools(home):
+def test_mcp_server_offers_its_tools(home):
     pytest.importorskip("mcp")
     mcp = M.build_server(M.Reflex(lock_path=home / "desk.lock"))
     tools = asyncio.run(mcp.list_tools())
     by = {t.name: t for t in tools}
-    assert set(by) == {"list_skills", "run_skill", "learn_skill", "get_job"}
+    assert set(by) == {"list_skills", "run_skill", "learn_skill", "log_in", "get_job"}
     schema = getattr(by["learn_skill"], "input_schema", None) or by["learn_skill"].inputSchema
-    assert {"url", "allow_irreversible", "show", "workdir"} <= set(schema["properties"])
+    assert {"url", "login", "allow_irreversible", "show", "workdir"} <= set(schema["properties"])
     assert schema["required"] == ["skill_id", "task"]

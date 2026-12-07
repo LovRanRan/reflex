@@ -50,6 +50,14 @@ class NeedsOK(LearnError):
         self.what = what
 
 
+class NeedsLogin(LearnError):
+    """There is no login for this website, or it has run out: log_in(url), then again. Nothing was saved."""
+
+    def __init__(self, url: str, why: str) -> None:
+        self.url = "/".join(url.split("/")[:3])  # https://github.com
+        super().__init__(f"{why}. Log in with rr.log_in({self.url!r}), then try again")
+
+
 NO_KEY = ("no Anthropic API key in this process's environment. Set ANTHROPIC_API_KEY for the process that "
           "runs Reflex - for the Claude desktop app (MCP) a user environment variable, then restart the app")
 
@@ -92,6 +100,7 @@ class RunResult:
     run_dir: Path | None = None
     answer: str | None = None  # browser: what the task asked to report
     mode: str = ""             # browser: replayed | asked | takeover | planned (by Claude from the start)
+    needs_login: str = ""      # browser: log_in(this address) first, then run again
 
 
 def _sdir(skills_dir: str | Path | None) -> Path:
@@ -120,7 +129,7 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
           model: str = DEFAULT_MODEL, clean: bool = True, verify: int = 3,
           max_cost_usd: float | None = None, max_turns: int = 25, client: Any = None, repeat: bool = False,
           skills_dir: str | Path | None = None, records: list[str | Path] | None = None,
-          url: str | None = None, confirm: Any = "ask", show: bool = False,
+          url: str | None = None, login: bool = False, confirm: Any = "ask", show: bool = False,
           log: Callable[[str], None] = print) -> LearnResult:
     """task: what to do, with {name} for each param. check: end-state predicates (see checks.KINDS);
     None = Claude proposes them once. workdir / setup: how to reset between trials (D56); without
@@ -129,9 +138,10 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
     outside the workdir (a test account). Default: one call per recording decides (D92).
     records: record.jsonl files of earlier successful runs of this task -> no cold runs, compile + clean
     from them; needs check=.
-    url: the task starts on this page and is done in a browser, once, without a login. Only model, client,
-    max_cost_usd (default 0.5), skills_dir and log apply, and: confirm, what to do before a step that cannot be
-    undone (as in run(); 'no' raises NeedsOK), show=True to watch the browser."""
+    url: the task starts on this page and is done in a browser, once. Only model, client, max_cost_usd (default 0.5),
+    skills_dir and log apply, and: confirm, what to do before a step that cannot be undone (as in run(); 'no' raises
+    NeedsOK), show=True to watch the browser, login=True to use the login made with log_in(url) (the skill then always
+    does; the run stays on that website). Without it the browser is empty."""
     from . import marks
     from .checks import CheckError, passes, propose, validate
     from .env import Desktop, restore, snapshot
@@ -150,8 +160,10 @@ def learn(skill_id: str, task: str, params: dict[str, str] | None = None, *,
 
         if check or workdir or setup or records or repeat or (runs or 1) > 1:
             raise LearnError("check, workdir, setup, runs, records and repeat are for desktop tasks, not with url=")
-        return web.learn(skill_id, task, params, url, confirm=confirm, model=model, max_cost_usd=max_cost_usd,
+        return web.learn(skill_id, task, params, url, login=login, confirm=confirm, model=model, max_cost_usd=max_cost_usd,
                          client=client, sdir=_sdir(skills_dir), show=show, log=log)
+    if login:
+        raise LearnError("login is for browser tasks: give url= too")
     max_cost_usd = 1.0 if max_cost_usd is None else max_cost_usd
     if check is not None:
         check = validate(check, params)
@@ -441,7 +453,7 @@ def list_skills(skills_dir: str | Path | None = None) -> list[dict[str, Any]]:
     out = []
     for sid in ids:
         sk, path, cand = store.load(sdir, sid)
-        out.append({"id": sid, "kind": sk.get("driver", "desktop"), **({"url": sk["url"]} if "url" in sk else {}),
+        out.append({"id": sid, "kind": sk.get("driver", "desktop"), **{k: sk[k] for k in ("url", "login") if k in sk},
                     "version": sk["version"], "candidate": cand, "params": sorted(sk["params"]),
                     "example_params": sk.get("example_params", {}), "steps": len(sk["steps"]),
                     "task": sk.get("task", ""), "path": str(path)})

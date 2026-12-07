@@ -199,7 +199,7 @@ allows it, for a test account). `run()` asks before a marked step, and before su
   Without one, it drives the real mouse and keyboard for minutes. (`url` is newer than 0.1.1, see above.)
 - `run_skill`: replays a skill. On the desktop that takes no model calls, and repairing one mismatched step costs at most
   $0.10. Browser skills may ask Claude on the way.
-- `list_skills`, and `get_job` for anything that takes longer than 45 seconds.
+- `list_skills`, and `get_job` for learning on the desktop and browser runs that take longer than 45 seconds.
 
 `run_skill` and learning on a website stop before anything that cannot be undone. Claude then asks you, and calls again
 with `allow_irreversible=true`. Learning on the desktop does not stop: it really does the task. Reflex makes its own model

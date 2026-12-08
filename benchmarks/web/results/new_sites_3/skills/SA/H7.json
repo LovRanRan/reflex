@@ -1,0 +1,470 @@
+{
+  "format": 1,
+  "id": "web-H7",
+  "driver": "browser",
+  "task": "With Liberty Mutual's manual materials handling tool, analyse a pushing task in metric units: {frequency} pushes per hour, initial force {initial} kg, sustained force {sustained} kg, horizontal distance {distance} m, vertical hand height {height} m. What percentages of men and of women does it give, for the initial and for the sustained force?",
+  "params": {
+    "frequency": "12",
+    "initial": "28",
+    "sustained": "17",
+    "distance": "15",
+    "height": "0.95"
+  },
+  "fixed_params": {
+    "frequency": "12",
+    "initial": "28",
+    "sustained": "17",
+    "distance": "15",
+    "height": "0.95"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Man pushing a box Push"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "push"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Imperial Units ▾"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "option",
+        "label": "Metric Units"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Initial Force (kg)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Pushes / Minute ▾"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "option",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "option",
+        "label": "Pushes / Hour"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "Pushes / Hour ▾"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 4,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Pushes / Hour ▾"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "textbox",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 7,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "option",
+        "label": "Pushes / Hour"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "listbox",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 8,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "textbox",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 9,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "1",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "textbox",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 9,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "2",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "2",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "8",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "1",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "7",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "exists": {
+            "role": "heading",
+            "label": "Population Percentage"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 10,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "1",
+      "pre": [],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 11,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "5",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Horizontal Distance (m)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "Tab",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Vertical Hand Height (m)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "0",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Vertical Hand Height (m)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": ".",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Vertical Hand Height (m)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "9",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Vertical Hand Height (m)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "key",
+      "value": "5",
+      "pre": [],
+      "post": [
+        {
+          "text_visible": "Vertical Hand Height (m)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 12,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Calculate"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "pushing"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 13,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 15,
+  "source": "learn/try0/R/H7_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [
+    "distance",
+    "frequency",
+    "height",
+    "initial",
+    "sustained"
+  ],
+  "reads_only": [],
+  "info": [],
+  "pages": [
+    "7152e13a4d4280e0",
+    "b8087528c88eb995",
+    "74f85beb5f3212a0",
+    "10b3ab3f71aeca47",
+    "7277b41559c51f15",
+    "63c2631dae1cf07d",
+    "63c2631dae1cf07d",
+    "63c2631dae1cf07d",
+    "0fa2ba4930caa182",
+    "63c2631dae1cf07d",
+    "b57e1d538ce5005b",
+    "0918320abb9a3587",
+    "241af080858433ec",
+    "dbed282cf96994eb",
+    "16fe14c3c7a716a8"
+  ]
+}

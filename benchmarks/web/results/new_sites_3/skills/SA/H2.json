@@ -1,0 +1,235 @@
+{
+  "format": 1,
+  "id": "web-H2",
+  "driver": "browser",
+  "task": "With the parking cost calculator, find out what it costs to park from {entry_date}, {entry_time} to {exit_date}, {exit_time} (24-hour clock) in \"{lot1}\", and what it costs for the same period in \"{lot2}\". Give both costs and the parking duration the calculator shows in days, hours and minutes.",
+  "params": {
+    "lot1": "Long-Term Garage Parking",
+    "lot2": "Valet Parking",
+    "entry_date": "February 2, 2027",
+    "entry_time": "08:30",
+    "exit_date": "February 6, 2027",
+    "exit_time": "17:45"
+  },
+  "fixed_params": {
+    "entry_date": "February 2, 2027",
+    "exit_date": "February 6, 2027"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Choose a Parking Lot"
+      },
+      "value": "{lot1}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Choose a Parking Lot"
+            },
+            "{lot1}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Entry Date"
+      },
+      "value": "2027-02-02",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Entry Date"
+            },
+            "2027-02-02"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Entry Time"
+      },
+      "value": "{entry_time}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Entry Time"
+            },
+            "{entry_time}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Exit Date"
+      },
+      "value": "2027-02-06",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Exit Date"
+            },
+            "2027-02-06"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Exit Time"
+      },
+      "value": "{exit_time}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Exit Time"
+            },
+            "{exit_time}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Calculate Cost"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Choose a Parking Lot"
+      },
+      "value": "{lot2}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Choose a Parking Lot"
+            },
+            "{lot2}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Calculate Cost"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Day(s)"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/H2_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [
+    "entry_date",
+    "exit_date"
+  ],
+  "reads_only": [],
+  "info": [],
+  "pages": [
+    "fa86a99e79639207",
+    "deabdf317aafb630",
+    "7ecc36e2f63752d6"
+  ]
+}

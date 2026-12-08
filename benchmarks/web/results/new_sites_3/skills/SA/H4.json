@@ -1,0 +1,298 @@
+{
+  "format": 1,
+  "id": "web-H4",
+  "driver": "browser",
+  "task": "In the GreenKart shop, put {qty1} units of {item1}, {qty2} units of {item2} and {qty3} units of {item3} in the cart and use the promo code rahulshettyacademy at the checkout. What are the total amount and the total after discount? Do not place the order.",
+  "params": {
+    "qty1": "3",
+    "item1": "Cauliflower",
+    "qty2": "12",
+    "item2": "Tomato",
+    "qty3": "2",
+    "item3": "Almonds"
+  },
+  "fixed_params": {},
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": null,
+        "within": {
+          "role": "card",
+          "text": "{item1}"
+        }
+      },
+      "value": "{qty1}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": null,
+              "within": {
+                "role": "card",
+                "text": "{item1}"
+              }
+            },
+            "{qty1}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "ADD TO CART",
+        "within": {
+          "role": "card",
+          "text": "{item1}"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "{item1}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": null,
+        "within": {
+          "role": "card",
+          "text": "{item2}"
+        }
+      },
+      "value": "{qty2}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": null,
+              "within": {
+                "role": "card",
+                "text": "{item2}"
+              }
+            },
+            "{qty2}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "ADD TO CART",
+        "within": {
+          "role": "card",
+          "text": "{item2}"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "{item2}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": null,
+        "within": {
+          "role": "card",
+          "text": "{item3}"
+        }
+      },
+      "value": "{qty3}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": null,
+              "within": {
+                "role": "card",
+                "text": "{item3}"
+              }
+            },
+            "{qty3}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "ADD TO CART",
+        "within": {
+          "role": "card",
+          "text": "{item3}"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "{item3}"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Cart"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "button",
+            "label": "PROCEED TO CHECKOUT"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "PROCEED TO CHECKOUT"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "cart"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2770
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Enter promo code"
+      },
+      "value": "rahulshettyacademy",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Enter promo code"
+            },
+            "rahulshettyacademy"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Apply"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Code applied"
+        }
+      ],
+      "side_effect": "none",
+      "timeout_ms": 10000,
+      "seg": 2
+    }
+  ],
+  "segments": 4,
+  "source": "learn/try0/R/H4_k0_r0",
+  "data": {},
+  "look": [],
+  "uncovered": [],
+  "reads_only": [],
+  "info": [],
+  "pages": [
+    "145a5d3579654285",
+    "2bbc97fe5101c62e",
+    "6d14e4e800c459c2",
+    "c820c5e3026fe152"
+  ]
+}

@@ -10,7 +10,7 @@ think every time. Reflex gives them the second part:
   **7.0× faster on 10 Windows tasks, 50 of 50 replays passed, no model calls.**
 - **If something has to be chosen, it asks once.** With new inputs or changed page content, browser skills run locally up
   to the choice, ask Claude, and carry on: **6.7 s instead of 18.1 s, 30 of 30 correct**, on the sites we developed
-  with. On websites it had never seen, it saved only about 10 % (see below).
+  with. On websites it had never seen, it saved about 10 % on looking things up, and more on forms (see below).
 - **If the screen does not match, Reflex asks too.** Every step is checked. A failed check goes back to Claude instead of
   clicking on blindly.
 
@@ -32,6 +32,7 @@ One Windows 11 machine, Claude Sonnet 5.5.
 | 10 browser tasks, new inputs | 18.1 s on average | **6.7 s (2.7×)** | 30/30 | 1.3 |
 | 7 tasks on websites never used before, new inputs | 60.7 s on average | 53.8 s (1.1×) | 15/21 | 8.8 |
 | 7 tasks on another set of new websites, after fixes | 20.6 s on average | 18.9 s (1.1×) | 21/21 | 4.3 |
+| 7 forms and calculators on a third set of new websites | 68.2 s on average | 23.3 s (2.9×, mostly from two tasks) | 21/21 | 3.7 |
 
 - **Desktop:** Notepad, Explorer, Calculator, Paint, Edge, Word and Excel, 4.6× to 11.3× per task. The first time is
   our own screenshot agent (Claude computer use) at the default thinking effort. In the browser, low
@@ -59,8 +60,15 @@ One Windows 11 machine, Claude Sonnet 5.5.
 - **What this means:** a skill saves time when the steps stay the same and only the values change. Searching an
   earthquake catalog for other dates took 8.9 s instead of 27.9 s. When the work is reading a page and picking something,
   Claude still has to do that, and a skill saves little or nothing. Since then skills ask less often. On the same seven tasks
-  that gave 70 % instead of 92 %, but those are the tasks we improved it on, so it is not a test result. Every task:
-  [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2, §8.5 and §8.7 (Chinese).
+  that gave 70 % instead of 92 %, but those are the tasks we improved it on, so it is not a test result.
+- **Forms and calculators on eight more new websites**, the kind of task a skill should be good at: at least eight actions,
+  the same steps every time, other values. Again a Claude that had not read our code chose the sites and wrote the tasks,
+  and we ran it once, with a stricter time mark (50 %). All three marks passed: **34 % of the time, 21 of 21 right, no wrong
+  answer reported.** But two tasks make most of that difference. Without the biggest one it is 59 %, and the middle task
+  took 58 %. In those two, input fields have no name Reflex can show to Claude, so the first run tries many ways to point
+  at them. The skill remembers the way that worked. The eighth task has no replay: it asks to submit a practice form, and
+  our test program does not allow that on other people's websites. This is the code on GitHub, newer than 0.2.1. Every task:
+  [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2, §8.5, §8.7 and §8.9 (Chinese).
 
 Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
 
@@ -302,13 +310,14 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
 - **Unfamiliar websites can fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24. After
-  fixes, they passed 21 of 24 on eight others. Content inside frames, like full-page ads, is invisible to it. On large pages
-  long texts are shortened, and the part that matters can be missing.
-- **Skills save little on tasks that are mostly reading and choosing.** On those new sites a replay took about 90 % of the
-  first-time run.
+  fixes, they passed 21 of 24 on eight others, and 19 of 24 on a third set of forms and calculators. Input fields without a
+  name are slow and sometimes impossible to fill in. Content inside frames, like full-page ads, is invisible to it. On large
+  pages long texts are shortened, and the part that matters can be missing.
+- **Skills save little on tasks that are mostly reading and choosing.** On the first two sets of new sites a replay took
+  about 90 % of the first-time run.
 - **Logins are new.** They were tested on a small mail site of our own, with one planted instruction (ignored 5 times out of
   5), and on GitHub with one read-only task. A link on the same website that changes something when it is opened is not asked about.
-- **Small benchmarks.** 10 desktop and 26 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
+- **Small benchmarks.** 10 desktop and 34 browser tasks, 3 to 5 runs each. Seven browser tasks run on test sites we built.
 - **Desktop skills repeat, they do not decide.** If the right steps depend on what is on screen, they do what the recorded
   run did. Only browser skills can ask about a choice, and only where Claude marked one.
 - **Marks can be wrong.** Claude and a word list find the steps that cannot be undone. They caught all of them in 20

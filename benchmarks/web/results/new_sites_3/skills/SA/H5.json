@@ -1,0 +1,319 @@
+{
+  "format": 1,
+  "id": "web-H5",
+  "driver": "browser",
+  "task": "With NIST's Elastic Compression Calculator, work out the elastic compression of two spheres in contact: an applied force of {force} pounds-force, a first ball of {material1} with a diameter of {diameter1} inches and a second ball of {material2} with a diameter of {diameter2} inches. How many micrometers is the elastic compression?",
+  "params": {
+    "force": "2.5",
+    "material1": "Aluminum",
+    "diameter1": "0.5",
+    "material2": "Copper",
+    "diameter2": "1.25"
+  },
+  "fixed_params": {
+    "force": "2.5"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Case 1: Two Spheres in Contact"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "emtoolbox.nist.gov/Elastic"
+        },
+        {
+          "gone": {
+            "role": "link",
+            "label": "Case 2: Sphere in Contact with Plane"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null,
+        "within": {
+          "role": "cell",
+          "label": "4.45 Newtons [N] (0 to 445)"
+        }
+      },
+      "value": "Pounds Force [lbf] (0 to 100)",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "cell",
+            "label": "4.45 Pounds Force [lbf] (0 to 100)"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": null,
+        "within": {
+          "role": "cell",
+          "label": "4.45 Pounds Force [lbf] (0 to 100)"
+        }
+      },
+      "value": "{force}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null,
+        "within": {
+          "role": "row",
+          "label": "Diameter of First Ball: 25.4 Millimeters [mm] (0 to 2540)"
+        }
+      },
+      "value": "Inches [in] (0 to 100)",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "combobox",
+            "label": null
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": null,
+        "within": {
+          "role": "row",
+          "label": "Diameter of First Ball: 25.4 Inches [in] (0 to 100)"
+        }
+      },
+      "value": "{diameter1}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 4,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null,
+        "within": {
+          "role": "row",
+          "label": "Diameter of Second Ball: 25.4 Millimeters [mm] (0 to 2540)"
+        }
+      },
+      "value": "Inches [in] (0 to 100)",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": null,
+        "within": {
+          "role": "row",
+          "label": "Diameter of Second Ball: 25.4 Inches [in] (0 to 100)"
+        }
+      },
+      "value": "{diameter2}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "row",
+            "label": "Diameter of Second Ball: {diameter2} Inches [in] (0 to 100)"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null,
+        "within": {
+          "role": "row",
+          "label": "Material of First Ball*: Steel [1% Carbon]"
+        }
+      },
+      "value": "{material1}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "row",
+            "label": "Material of First Ball*: {material1}"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": null,
+        "within": {
+          "role": "row",
+          "label": "Material of Second Ball*: Steel [1% Carbon]"
+        }
+      },
+      "value": "{material2} [OFHC]",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": {
+            "role": "row",
+            "label": "Material of Second Ball*: {material2} [OFHC]"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 5,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Calculate Elastic Compression"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "text_visible": "Elastic Compression"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 6,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 8,
+  "source": "learn/try0/R/H5_k0_r0",
+  "data": {
+    "Diameter of First Ball: 25.4 Millimeters [mm] (0 to 2540)": {
+      "why": "force in another spelling",
+      "params": [
+        "force"
+      ]
+    },
+    "Diameter of First Ball: 25.4 Inches [in] (0 to 100)": {
+      "why": "force in another spelling",
+      "params": [
+        "force"
+      ]
+    },
+    "Diameter of Second Ball: 25.4 Millimeters [mm] (0 to 2540)": {
+      "why": "force in another spelling",
+      "params": [
+        "force"
+      ]
+    },
+    "Diameter of Second Ball: 25.4 Inches [in] (0 to 100)": {
+      "why": "force in another spelling",
+      "params": [
+        "force"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "reads_only": [],
+  "info": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "pages": [
+    "5cc4842e799766f9",
+    "a39d10d40b77e83f",
+    "a39d10d40b77e83f",
+    "5885ab43ae78126b",
+    "df4fdc526e895a31",
+    "f188404e88b9ef6c",
+    "2186f5515c05010e",
+    "a92b789cac3e20b6"
+  ]
+}

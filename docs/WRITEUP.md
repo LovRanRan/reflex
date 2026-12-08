@@ -112,6 +112,19 @@ calls to begin with in most runs.
 
 A skill remembers how to get somewhere. It cannot remember what you will find there.
 
+So the third test was only about getting somewhere: forms and calculators on eight more new websites, at least eight
+actions each, the same steps with other values. That is home ground for a skill, so we tightened the time mark to 50 %.
+
+| 7 forms and calculators, new inputs, 3 runs each | Seconds | Model calls | Correct |
+|---|---|---|---|
+| First time (Reflex planning) | 68.2 | 11.4 | 19/21 |
+| Skill that asks | 23.3 | 3.7 | 21/21 |
+
+It passed, at 34 %. Before you quote that number: two tasks make most of it, and without the biggest one it is 59 %. In both,
+the input fields have no name in the page's structure. The first run spent up to 30 calls finding a way to point at them. The
+skill already knew one. The eighth task could not be finished, because it asked to submit a practice form and our own test
+program does not allow that on other people's websites.
+
 ## Habit two: think less often the first time
 
 This was the idea we were most excited about. Let Claude plan up to eight steps in one call and say what should appear
@@ -189,9 +202,8 @@ passed all its tasks, so nobody looked at how. **A baseline that succeeds slowly
 
 ## What is missing
 
-These are small numbers: 27 tasks with replays, three to five runs each, one Windows machine, and seven of the 17
-browser tasks run on sites we built. The fixes for unfamiliar websites have not been
-tested on new ones. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
+These are small numbers: 41 tasks with replays, three to five runs each, one Windows machine, and seven of the 31
+browser tasks run on sites we built. Input fields without a name still cost many calls. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
 outside the project has used Reflex for real work.
 
 The code, the raw results and the log of every experiment are in [this repository](../README.md).

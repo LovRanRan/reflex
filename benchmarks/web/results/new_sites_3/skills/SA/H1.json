@@ -1,0 +1,319 @@
+{
+  "format": 1,
+  "id": "web-H1",
+  "driver": "browser",
+  "task": "Fill in a room reservation at the practice hotel HOTEL PLANISPHERE: the plan \"{plan}\", check-in on {checkin}, {nights} nights, {guests} guests, additional plan {extra} (no other additional plan), name {name}, confirmation by email to {email}, special request \"{request}\". Go as far as the page that sums the reservation up for confirmation, but do not submit it there. Which total, which check-out date, which additional plan, which name, which email address and which special request does that page show?",
+  "params": {
+    "plan": "Staying without meals",
+    "checkin": "February 3, 2027",
+    "nights": "3",
+    "guests": "2",
+    "extra": "Breakfast",
+    "name": "Mara Lindqvist",
+    "email": "mara.l@example.com",
+    "request": "Quiet room, please"
+  },
+  "fixed_params": {
+    "checkin": "February 3, 2027"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "click",
+      "target": {
+        "role": "link",
+        "label": "Reserve room",
+        "within": {
+          "role": "card",
+          "text": "{plan}"
+        }
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "reserve"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Check-in required"
+      },
+      "value": "02/03/2027",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Check-in required"
+            },
+            "02/03/2027"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Stay required"
+      },
+      "value": "{nights}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Stay required"
+            },
+            "{nights}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Guests required"
+      },
+      "value": "{guests}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Guests required"
+            },
+            "{guests}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Done"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Done"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "checkbox",
+        "label": "{extra}"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Name required"
+      },
+      "value": "{name}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Name required"
+            },
+            "{name}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Confirmation required"
+      },
+      "value": "By email",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Confirmation required"
+            },
+            "By email"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 2,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Email required"
+      },
+      "value": "{email}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Email required"
+            },
+            "{email}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Special request"
+      },
+      "value": "{request}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Special request"
+            },
+            "{request}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Confirm Reservation"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "url_contains": "confirm"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 3,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 5,
+  "source": "learn/try0/R/H1_k0_r0",
+  "data": {
+    "02/03/2027": {
+      "why": "Check-in date typed as a literal in step 2, derived from the checkin parameter (February 3, 2027) reformatted as MM/DD/YYYY",
+      "params": [
+        "checkin"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [],
+  "reads_only": [],
+  "info": [],
+  "pages": [
+    "9da0ecf9dd415cc4",
+    "9f4e643ed3c191ea",
+    "74feb168f36de625",
+    "5adbaa8a5ff42841",
+    "b155a1896ea19867"
+  ]
+}

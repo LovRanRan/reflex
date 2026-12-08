@@ -1,0 +1,293 @@
+{
+  "format": 1,
+  "id": "web-H6",
+  "driver": "browser",
+  "task": "With the FAA's calculator for galactic radiation received in flight, work out the effective dose for a flight in {month} from {origin} to {destination} with one en route altitude: {climb} minutes of climb to it, {cruise} minutes at {altitude} feet and {descent} minutes of descent. How many microsieverts does it give?",
+  "params": {
+    "month": "June 2019",
+    "origin": "KJFK",
+    "destination": "EDDF",
+    "climb": "24",
+    "altitude": "37,000",
+    "cruise": "395",
+    "descent": "31"
+  },
+  "fixed_params": {
+    "month": "June 2019",
+    "altitude": "37,000"
+  },
+  "answer": true,
+  "steps": [
+    {
+      "action": "set_value",
+      "target": {
+        "role": "combobox",
+        "label": "Date of Flight"
+      },
+      "value": "06/2019",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "combobox",
+              "label": "Date of Flight"
+            },
+            "06/2019"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Origin Code"
+      },
+      "value": "{origin}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Origin Code"
+            },
+            "{origin}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "textbox",
+        "label": "Destination Code"
+      },
+      "value": "{destination}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "textbox",
+              "label": "Destination Code"
+            },
+            "{destination}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Number of en route altitudes"
+      },
+      "value": "1",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Number of en route altitudes"
+            },
+            "1"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Minutes to 1st en route altitude"
+      },
+      "value": "{climb}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Minutes to 1st en route altitude"
+            },
+            "{climb}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Continue"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": "@target"
+        }
+      ],
+      "side_effect": "none",
+      "seg": 0,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Step 1 altitude in feet"
+      },
+      "value": "37000",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [],
+      "side_effect": "none",
+      "unchecked": true,
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "Step 1 duration in minutes"
+      },
+      "value": "{cruise}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "Step 1 duration in minutes"
+            },
+            "{cruise}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "set_value",
+      "target": {
+        "role": "spinbutton",
+        "label": "MinDown"
+      },
+      "value": "{descent}",
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "value_equals": [
+            {
+              "role": "spinbutton",
+              "label": "MinDown"
+            },
+            "{descent}"
+          ]
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    },
+    {
+      "action": "click",
+      "target": {
+        "role": "button",
+        "label": "Calculate"
+      },
+      "pre": [
+        {
+          "exists": "@target"
+        }
+      ],
+      "post": [
+        {
+          "gone": {
+            "role": "button",
+            "label": "Calculate"
+          }
+        }
+      ],
+      "side_effect": "none",
+      "seg": 1,
+      "timeout_ms": 2000
+    }
+  ],
+  "segments": 3,
+  "source": "learn/try0/R/H6_k0_r0",
+  "data": {
+    "37000": {
+      "why": "altitude in another spelling",
+      "params": [
+        "altitude"
+      ]
+    }
+  },
+  "look": [],
+  "uncovered": [
+    "month"
+  ],
+  "reads_only": [],
+  "info": [],
+  "pages": [
+    "704ef049be036d3f",
+    "5a453bb4c938bad1",
+    "c077e169fd8d130c"
+  ]
+}

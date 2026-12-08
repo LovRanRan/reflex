@@ -67,8 +67,8 @@ One Windows 11 machine, Claude Sonnet 5.5.
   answer reported.** But two tasks make most of that difference. Without the biggest one it is 59 %, and the middle task
   took 58 %. In those two, input fields have no name Reflex can show to Claude, so the first run tries many ways to point
   at them. The skill remembers the way that worked. The eighth task has no replay: it asks to submit a practice form, and
-  our test program does not allow that on other people's websites. This is the code on GitHub, newer than 0.2.1.
-  Since then such a field goes by the text next to it. First-time runs of the same seven tasks went from 68.2 s to 23.5 s and
+  our test program does not allow that on other people's websites. The test ran on code
+  between 0.2.1 and 0.2.2. Version 0.2.2 calls such a field by the text next to it. First-time runs of the same seven tasks went from 68.2 s to 23.5 s and
   replays from 23.3 s to 10.9 s, again not a test result. Every task:
   [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2, §8.5, §8.7, §8.9 and §8.10 (Chinese).
 

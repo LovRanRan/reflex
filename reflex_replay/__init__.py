@@ -6,7 +6,7 @@
     rr.learn(..., url="https://...")   # the same for a website, in a browser in the background
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from .logins import log_in, log_out  # noqa: E402
 from .sdk import LearnError, LearnResult, NeedsLogin, NeedsOK, RunResult, learn, list_skills, mark, run  # noqa: E402

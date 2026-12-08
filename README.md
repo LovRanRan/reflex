@@ -67,8 +67,10 @@ One Windows 11 machine, Claude Sonnet 5.5.
   answer reported.** But two tasks make most of that difference. Without the biggest one it is 59 %, and the middle task
   took 58 %. In those two, input fields have no name Reflex can show to Claude, so the first run tries many ways to point
   at them. The skill remembers the way that worked. The eighth task has no replay: it asks to submit a practice form, and
-  our test program does not allow that on other people's websites. This is the code on GitHub, newer than 0.2.1. Every task:
-  [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2, §8.5, §8.7 and §8.9 (Chinese).
+  our test program does not allow that on other people's websites. This is the code on GitHub, newer than 0.2.1.
+  Since then such a field goes by the text next to it. First-time runs of the same seven tasks went from 68.2 s to 23.5 s and
+  replays from 23.3 s to 10.9 s, again not a test result. Every task:
+  [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2, §8.5, §8.7, §8.9 and §8.10 (Chinese).
 
 Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
 
@@ -310,8 +312,7 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
 - **Unfamiliar websites can fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24. After
-  fixes, they passed 21 of 24 on eight others, and 19 of 24 on a third set of forms and calculators. Input fields without a
-  name are slow and sometimes impossible to fill in. Content inside frames, like full-page ads, is invisible to it. On large
+  fixes, they passed 21 of 24 on eight others, and 19 of 24 on a third set of forms and calculators. Content inside frames, like full-page ads, is invisible to it. On large
   pages long texts are shortened, and the part that matters can be missing.
 - **Skills save little on tasks that are mostly reading and choosing.** On the first two sets of new sites a replay took
   about 90 % of the first-time run.

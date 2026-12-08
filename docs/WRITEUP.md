@@ -122,7 +122,8 @@ actions each, the same steps with other values. That is home ground for a skill,
 
 It passed, at 34 %. Before you quote that number: two tasks make most of it, and without the biggest one it is 59 %. In both,
 the input fields have no name in the page's structure. The first run spent up to 30 calls finding a way to point at them. The
-skill already knew one. The eighth task could not be finished, because it asked to submit a practice form and our own test
+skill already knew one. (Reflex now calls such a field by the text next to it, which cut the first run of these tasks to a
+third. We fixed it on these very pages, so that is no test result.) The eighth task could not be finished, because it asked to submit a practice form and our own test
 program does not allow that on other people's websites.
 
 ## Habit two: think less often the first time
@@ -203,7 +204,8 @@ passed all its tasks, so nobody looked at how. **A baseline that succeeds slowly
 ## What is missing
 
 These are small numbers: 41 tasks with replays, three to five runs each, one Windows machine, and seven of the 31
-browser tasks run on sites we built. Input fields without a name still cost many calls. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
+browser tasks run on sites we built. The latest fixes
+have not been tested on new websites. Desktop runs that plan several steps cannot be compiled into skills yet. And nobody
 outside the project has used Reflex for real work.
 
 The code, the raw results and the log of every experiment are in [this repository](../README.md).

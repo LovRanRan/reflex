@@ -6,8 +6,10 @@ from __future__ import annotations
 import functools
 import http.server
 import json
+import re
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -382,3 +384,74 @@ def test_long_texts_are_whole_on_small_pages_and_can_be_read_on_big_ones(areas):
     text = line.split(": ", 1)[1].strip('"')
     got = areas.act({"action": "read", "target": {"role": "text", "label": text}, "var": "x"})
     assert "Pages :234" in got and got.endswith("Last word")
+
+
+# ---------------- fields without a name (BENCH_WEB §8.9; tests/web/shop/fields.html) ----------------
+@pytest.fixture
+def fields(drv, site):
+    drv.page.goto(site + "/fields.html")
+    return drv
+
+
+NAMED = [("textbox", "Applied Force", "force"), ("combobox", "Applied Force", "force-unit"), ("textbox", "First Ball", "ball1"),
+         ("combobox", "Second Ball", "ball2-unit"), ("spinbutton", "Initial Force (kg)", "initial"), ("combobox", "Income", "income"),
+         ("textbox", "Wet-bulb temperature", "wet"), ("textbox", "Wet-bulb temperature (2)", "wet-by"), ("textbox", "Weight", "weight"),
+         ("textbox", "From", "from"), ("textbox", "to", "to"), ("textbox", "Width", "width"), ("textbox", "Height", "height"),
+         ("textbox", "Phone", "tel1"), ("textbox", "Phone (2)", "tel2"), ("textbox", "Phone (3)", "tel3"),
+         ("spinbutton", "Blue mug", "blue"), ("spinbutton", "Red mug", "red"), ("radio", "Yes, please", "yes"), ("radio", "No, thanks", "no"),
+         # these have a name of their own, and it stays
+         ("textbox", "Email", "mail"), ("textbox", "City", "city"), ("textbox", "Postcode", "zip"), ("textbox", "Street", "street"),
+         ("checkbox", "I agree", "terms")]
+
+
+def test_fields_without_a_name_get_the_text_next_to_them(fields):
+    before = fields.page.inner_html("body")
+    s = fields.snapshot()
+    assert fields.page.inner_html("body") == before  # the page is left as it was
+    for role, name, el in NAMED:
+        assert f'- {role} "{name}"' in s, (role, name)
+        assert fields._one({"role": role, "label": name}).evaluate("e => e.id") == el
+    assert s.count('- textbox "Cups"') == 2 and '- textbox "kg"' not in s and "Secret" not in s
+    # no text that is surely theirs (a unit of the box before, a button, a paragraph, nothing near), or a name that is taken
+    nameless = [x for x in s.splitlines() if re.match(r"\s*- textbox(?! \")", x)]
+    assert len(nameless) == 5, nameless
+
+
+def test_named_by_the_text_next_to_it_works_like_any_name(fields):
+    box = {"role": "textbox", "label": "Second Ball"}
+    fields.act({"action": "set_value", "target": box, "value": "2.4"})
+    fields.act({"action": "set_value", "target": {"role": "combobox", "label": "Second Ball"}, "value": "Inches"})
+    fields.act({"action": "set_value", "target": {"role": "radio", "label": "No, thanks"}, "value": "true"})
+    assert fields.check({"value_equals": [box, "2.4"]}) and fields.check({"value_equals": [{"role": "combobox", "label": "Second Ball"}, "Inches"]})
+    assert fields.page.locator("#no").is_checked() and fields.check({"gone": {"role": "textbox", "label": "Third Ball"}})
+    with pytest.raises(DriverError, match="2 visible matches"):
+        fields.act({"action": "set_value", "target": {"role": "textbox", "label": "Cups"}, "value": "3"})
+    for label in ("Cups", None):
+        fields.act({"action": "set_value", "target": {"role": "textbox", "label": label, "within": CARD("Cocoa")}, "value": "3"})
+        assert fields.page.input_value("#cocoa") == "3" and fields.page.input_value("#tea") == ""
+        fields.page.fill("#cocoa", "")
+
+
+def test_a_radio_without_size_is_clicked_by_its_label(fields):
+    radio = {"role": "radio", "label": "Non-metric"}
+    assert 'radio "Non-metric"' in fields.snapshot() and fields.check({"exists": radio})
+    assert fields.check({"gone": {"role": "radio", "label": "Manual"}})
+    for step in ({"action": "click"}, {"action": "set_value", "value": "true"}):
+        fields.page.get_by_text("Metric", exact=True).click()
+        assert fields.check({"value_equals": [radio, "false"]})
+        fields.act({**step, "target": radio})
+        assert fields.check({"value_equals": [radio, "true"]})
+
+
+def test_an_option_that_does_not_exist_fails_soon_and_names_the_others(fields):
+    unit = {"role": "combobox", "label": "First Ball"}
+    t0 = time.perf_counter()
+    with pytest.raises(DriverError, match="no option 'Feet'; there are 2: 'Millimeters', 'Inches'"):
+        fields.act({"action": "set_value", "target": unit, "value": "Feet"})
+    assert time.perf_counter() - t0 < 4
+    fields.page.evaluate("() => setTimeout(() => document.querySelector('#ball1-unit').add(new Option('Feet', 'ft')), 500)")
+    fields.act({"action": "set_value", "target": unit, "value": "Feet"})  # it came late
+    assert fields.check({"value_equals": [unit, "Feet"]})
+    fields.act({"action": "set_value", "target": unit, "value": "Inches"})
+    fields.act({"action": "set_value", "target": unit, "value": "ft"})  # by its value
+    assert fields.check({"value_equals": [unit, "Feet"]})

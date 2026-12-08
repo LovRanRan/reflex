@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Calculator</title>
+<!-- Fields that have a text next to them but no name (BENCH_WEB §8.9) -->
+<style>
+  .group { display: block; margin: 12px 0 } .group > * { display: block } .grid { display: grid; grid-template-columns: 200px 200px }
+  .zero { appearance: none; position: absolute; width: 0; height: 0; margin: 0; border: 0 }
+  .card { border: 1px solid; margin: 6px; width: 300px } .far { margin: 120px 0 }
+</style>
+<table>
+  <tr><td><font><a href="#doc">Applied Force</a>:</font></td><td><input id="force" value="4.45"><select id="force-unit"><option>Newtons<option>Pounds</select></td></tr>
+  <tr><td><font><a href="#doc">First Ball</a><b>*</b>:</font></td><td><input id="ball1" value="25.4"><select id="ball1-unit"><option>Millimeters<option>Inches</select></td></tr>
+  <tr><td><font><a href="#doc">Second Ball</a><b>*</b>:</font></td><td><input id="ball2" value="25.4"><select id="ball2-unit"><option>Millimeters<option>Inches</select></td></tr>
+</table>
+<div class="group"><label>Initial Force (kg)</label><input id="initial" type="number"></div>
+<div class="group"><label>Income</label><select id="income"><option>Select Range<option>Over 5</select></div>
+<p>Wet-bulb temperature <input id="wet" size="6"> ± <input id="wet-by" size="4"> °F</p>
+<p>Weight <input id="weight" size="6"> kg <span style="margin-left: 90px"></span><input id="lone" size="6"></p>
+<p>From <input id="from" size="6"> to <input id="to" size="6"></p>
+<div class="grid"><b>Width</b><b>Height</b><span><input id="width" size="6"></span><span><input id="height" size="6"></span></div>
+<p>Phone <input id="tel1" size="3"> - <input id="tel2" size="3"> - <input id="tel3" size="3"></p>
+<table>
+  <tr><td>Blue mug</td><td>$4.50</td><td><input id="blue" type="number" value="1"></td></tr>
+  <tr><td>Red mug</td><td>$5.50</td><td><input id="red" type="number" value="1"></td></tr>
+</table>
+<div class="card"><h4>Tea</h4><div class="group"><span>Cups</span><input id="tea" size="4"></div></div>
+<div class="card"><h4>Cocoa</h4><div class="group"><span>Cups</span><input id="cocoa" size="4"></div></div>
+<p><input type="radio" name="y" id="yes"> Yes, please <input type="radio" name="y" id="no"> No, thanks</p>
+<p><label for="mail">Email</label> <input id="mail"></p>
+<p>Email <input id="mail2"></p>
+<p><input id="city" placeholder="City"> <input id="zip" aria-label="Postcode"> <label>Street <input id="street"></label></p>
+<p><label><input type="checkbox" id="terms"> I agree</label></p>
+<p><label>Metric<input type="radio" name="u" class="zero" checked></label> <label>Non-metric<input type="radio" name="u" class="zero" id="us"></label>
+  <label style="display: none">Manual<input type="radio" name="u" class="zero"></label></p>
+<p><button>Search</button> <input id="after-button" size="6"></p>
+<p>This paragraph is much too long to be the name of the box that comes right after it on the page.</p>
+<p><input id="after-text" size="6"></p>
+<div class="far"><input id="far"></div>
+<p style="display: none">Secret <input id="secret"></p>

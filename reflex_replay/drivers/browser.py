@@ -3,7 +3,8 @@
   P3 targets  -> page.get_by_role(role, name=label) [inside `within`], the whole name, icon-font characters
                  ignored; label null = any label; "…" in a label (cut in the snapshot) stands for anything;
                  role "text" = visible text; within role "card" = the smallest box with a text and the target;
-                 role "clickable" = an area that reacts to clicks but is no button or link for the browser
+                 role "clickable" = an area that reacts to clicks but is no button or link for the browser;
+                 a field without a name goes by the text next to it
   P4 snapshot -> url + title + aria_snapshot of the page, compressed (compress_aria): link URLs dropped,
                  long texts cut in the middle (not on a small page), runs of more than MAX_ITEMS same-role
                  siblings cut
@@ -34,6 +35,7 @@ MAX_TEXT = 160       # characters of a text / name kept in the snapshot
 SMALL_PAGE = 8000
 LONG_TEXTS = (4000, 1000, 400)
 ACT_TIMEOUT_MS = 5000
+OPTION_WAIT_S = 1.5  # for an option that is not in the select yet (a skill with an old choice lost 10 s here, BENCH_WEB §8.10)
 _TOGGLES = {"checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"}
 _TRUE = {"true", "on", "yes", "checked", "1"}
 
@@ -78,13 +80,88 @@ _AREA_ENGINE = f"""{{
   queryAll(root, want) {{ const {{name, all}} = {_AREAS_JS}, re = want && new RegExp(want);
     return all(root).filter(e => !re || re.test(name(e))); }},
   query(root, want) {{ return this.queryAll(root, want)[0]; }} }}"""
-# For the moment of the snapshot they are buttons with a marked name; _AREA_OFF puts the page back as it was.
+
+# ---------------- fields without a name ----------------
+# A box whose label is only a text next to it has no name, so the model sees which one it wants but cannot say so (BENCH_WEB
+# §8.9: 4 of 8 forms). Such a field goes by the nearest text before it in the document that is also next to it on the
+# screen: on its left, or right above. A checkbox or radio: the text right after it. Not a name: text without letters, of a button,
+# of another field's label, a unit that follows another field ("[ ] kg"), more than 80 characters. Several fields of one
+# kind behind one text (a phone number in three boxes): "Phone", "Phone (2)". A name that another field really has is not
+# given. The same name from two texts (a card each) stays twice; the driver then asks for `within`.
+_FIELD_ROLES = {"textbox", "searchbox", "combobox", "listbox", "spinbutton", "slider", "checkbox", "radio", "switch"}
+_FIELDS_JS = r"""(() => {
+  const FIELD = 'input:not([type=hidden], [type=submit], [type=button], [type=reset], [type=image], [type=file]), textarea, select, ' +
+    '[contenteditable=""], [contenteditable=true], [role=textbox], [role=searchbox], [role=combobox], [role=spinbutton], [role=slider]';
+  const SKIP = 'script, style, noscript, select, textarea, button, [role=button], [role=combobox], [role=listbox], [contenteditable=""], [contenteditable=true]';
+  const clean = s => (s ?? '').replace(/[\s\ue000-\uf8ff\u200b\ufeff]+/g, ' ').trim();
+  const shown = e => e.checkVisibility({visibilityProperty: true});
+  const texts = root => { const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (/\p{L}/u.test(w.currentNode.data) && !w.currentNode.parentElement?.closest(SKIP)) out.push(w.currentNode);
+    return out; };
+  const own = e => clean((e.getAttribute('aria-labelledby') ?? '').split(/\s+/).map(i => i && document.getElementById(i)?.textContent).join(' ')) ||
+    clean(e.getAttribute('aria-label')) || clean([...(e.labels ?? [])].flatMap(texts).map(t => t.data).join(' ')) ||
+    clean(e.title) || clean(e.getAttribute('placeholder') ?? e.getAttribute('aria-placeholder'));
+  const toggle = e => ['checkbox', 'radio'].includes(e.type);
+  const kind = e => toggle(e) ? e.type : e.matches('select, [role=combobox], [list]') ? 'select' :
+    ['number', 'range', 'search'].includes(e.type) ? e.type : e.getAttribute('role') ?? 'text';
+  const line = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >= Math.min(a.height, b.height) / 2;
+  // the whole label around a piece of text: "<a>First Ball</a><b>*</b>:"
+  const label = t => { let best = t;
+    for (let e = t.parentElement; e && e !== document.body; e = e.parentElement) {
+      if (e.querySelector(FIELD + ', button, [role=button], [role=switch]') || clean(e.innerText).length > 80) break;
+      best = e;
+      if (!getComputedStyle(e).display.startsWith('inline')) break; }
+    return best; };
+  return () => {                                                                    // -> Map(field -> name)
+    const names = new Map(), all = [...document.querySelectorAll(FIELD)].filter(e => {
+      const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && shown(e); });
+    const bare = all.filter(e => !own(e));
+    if (!bare.length) return names;
+    const list = texts(document.body), memo = new Map(), before = (a, b) => a.compareDocumentPosition(b) & 4;
+    const box = t => { if (!memo.has(t)) { const g = document.createRange(); g.selectNodeContents(t);
+      const b = g.getBoundingClientRect(); memo.set(t, b.width > 0 && b.height > 0 && shown(t.parentElement) ? b : null); }
+      return memo.get(t); };
+    const taken = new Set(all.map(e => kind(e) + '|' + own(e))), count = new Map();
+    for (const e of bare) {
+      const f = e.getBoundingClientRect();
+      let lo = 0, hi = list.length;                                                 // list[lo] = the first text after e
+      while (lo < hi) { const m = (lo + hi) >> 1; if (before(list[m], e)) lo = m + 1; else hi = m; }
+      const fits = t => { const b = box(t), l = t.parentElement.closest('label');
+        return b && clean(t.data).length <= 80 && !(l?.control && l.control !== e) && b; };
+      const after = t => { const b = fits(t); return b && line(b, f) && b.left >= f.left && b.left - f.right <= 40; };
+      let closed = false;                                                           // a unit on the left: what is before it is not e's
+      const unit = (b, gap) => all.some(o => { if (o === e) return false;
+        const q = o.getBoundingClientRect(), d = b.left - q.right; return line(q, b) && d > -4 && d <= 16 && d < gap - 4; });
+      const next = t => { const b = fits(t); if (!b) return false;
+        if (!line(b, f)) return !toggle(e) && b.bottom <= f.top + 6 && f.top - b.bottom <= 48 && b.left < f.right &&
+          b.right > f.left && !unit(b, 99);
+        const gap = f.left - b.right;
+        if (closed || gap < -4 || gap > 400) return false;
+        closed = unit(b, gap);
+        return !closed; };
+      const t = (toggle(e) && list.slice(lo, lo + 1).find(after)) || list.slice(Math.max(0, lo - 25), lo).reverse().find(next);
+      if (!t) continue;
+      const src = label(t), name = clean(src.innerText ?? src.data).replace(/[\s:*]+$/, '');
+      if (!name || taken.has(kind(e) + '|' + name)) continue;
+      if (!count.has(src)) count.set(src, {});
+      const c = count.get(src), n = c[kind(e)] = (c[kind(e)] ?? 0) + 1;
+      names.set(e, n > 1 ? `${name} (${n})` : name); }
+    return names; };
+})()"""
+_FIELD_ENGINE = f"""{{
+  queryAll(root, want) {{ const re = new RegExp(want);
+    return [...{_FIELDS_JS}()].filter(([e, n]) => root.contains(e) && re.test(n)).map(([e]) => e); }},
+  query(root, want) {{ return this.queryAll(root, want)[0]; }} }}"""
+
+# For the moment of the snapshot areas are buttons with a marked name, and nameless fields have their name; _AREA_OFF puts
+# the page back as it was.
 _AREA_MARK = "rx-area:"
-_AREA_ON = f"""() => {{ const {{name, all}} = {_AREAS_JS};
-  window.__rxArea = all(document).map(e => [e, name(e), e.getAttribute('aria-label')]);
-  for (const [e, n] of window.__rxArea) {{ e.setAttribute('role', 'button'); e.setAttribute('aria-label', '{_AREA_MARK}' + n); }}
+_AREA_ON = f"""() => {{ const {{name, all}} = {_AREAS_JS}, fields = {_FIELDS_JS}();
+  const areas = all(document).map(e => [e, '{_AREA_MARK}' + name(e), true]);
+  window.__rxArea = [...areas, ...fields].map(([e, n, area]) => [e, n, area, e.getAttribute('aria-label')]);
+  for (const [e, n, area] of window.__rxArea) {{ if (area) e.setAttribute('role', 'button'); e.setAttribute('aria-label', n); }}
   return window.__rxArea.length; }}"""
-_AREA_OFF = """() => { for (const [e, , label] of window.__rxArea ?? []) { e.removeAttribute('role');
+_AREA_OFF = """() => { for (const [e, , area, label] of window.__rxArea ?? []) { if (area) e.removeAttribute('role');
   if (label === null) e.removeAttribute('aria-label'); else e.setAttribute('aria-label', label); }
   delete window.__rxArea; }"""
 
@@ -133,6 +210,15 @@ _CARD_JS = r"""(els, want) => {
     return !(t.matches('h1, h2, h3, h4, h5, h6, dt') && kids.slice(lo + 1, hi).some(k => k.tagName === t.tagName));
   });
 }""".replace("MAX", "2000")
+
+# A checkbox / radio without any size whose label is on the screen: the tree shows it and people click its label, so it
+# counts as visible (BENCH_WEB §8.9: "Non-metric" was in the tree and never found).
+_LABELED_ENGINE = """{
+  queryAll(root) { const size = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const on = e => e.checkVisibility({visibilityProperty: true});
+    return [...root.querySelectorAll('input[type=checkbox], input[type=radio]')].filter(e =>
+      !size(e) && on(e) && [...e.labels].some(l => size(l) && on(l))); },
+  query(root) { return this.queryAll(root)[0]; } }"""
 
 # A checkbox / radio that is not what a click there would hit (drawn over by its own label, or hidden next to it): the
 # point of its label to click instead, as a person would. null = click it as usual, also when something else covers both.
@@ -305,6 +391,8 @@ class BrowserDriver(Driver):
         self._pw = sync_playwright().start()
         try:
             self._pw.selectors.register("rxarea", _AREA_ENGINE)
+            self._pw.selectors.register("rxfield", _FIELD_ENGINE)
+            self._pw.selectors.register("rxlabeled", _LABELED_ENGINE)
             view = {"width": viewport[0], "height": viewport[1]}
             if profile:
                 self.context = self._pw.chromium.launch_persistent_context(
@@ -358,17 +446,25 @@ class BrowserDriver(Driver):
             return scope.locator("rxarea=" + ("" if label is None else f"^{_GAP}*{_pattern(label, _GAP + '+')}{_GAP}*$"))
         if label is None:
             return scope.get_by_role(role)
-        return scope.get_by_role(role, name=re.compile(f"^{_GAP}*{_pattern(label, _GAP + '+')}{_GAP}*$"))
+        name = f"^{_GAP}*{_pattern(label, _GAP + '+')}{_GAP}*$"
+        loc = scope.get_by_role(role, name=re.compile(name))
+        if role in _FIELD_ROLES and label.strip():
+            loc = loc.or_(scope.get_by_role(role).and_(scope.locator("rxfield=" + name)))
+        return loc
+
+    def _seen(self, loc: Any, role: str) -> Any:
+        seen = loc.filter(visible=True)
+        return seen.or_(loc.and_(self.page.locator("rxlabeled=x"))) if role in _TOGGLES else seen
 
     def _locator(self, target: dict[str, Any]) -> Any:
         if not isinstance(target, dict) or not isinstance(target.get("role"), str):
             raise DriverError(f"bad target {target!r}")
         within = target.get("within")
         if not isinstance(within, dict) or within.get("role") != "card":
-            return self._by_role(self._scope(within), target["role"], target.get("label")).filter(visible=True)
+            return self._seen(self._by_role(self._scope(within), target["role"], target.get("label")), target["role"])
         if not (within.get("text") or "").strip():
             raise DriverError('within role "card" needs a text')
-        hits = self._by_role(self.page, target["role"], target.get("label")).filter(visible=True)
+        hits = self._seen(self._by_role(self.page, target["role"], target.get("label")), target["role"])
         loc = None
         for i in hits.evaluate_all(_CARD_JS, within["text"]):
             loc = hits.nth(i) if loc is None else loc.or_(hits.nth(i))
@@ -589,8 +685,16 @@ class BrowserDriver(Driver):
             elif loc.is_checked() != want:  # no second click: the page may only be slow
                 raise DriverError("clicked the label, but the box did not change")
         elif loc.evaluate("e => e.tagName") == "SELECT":
+            has = r"(e, v) => [...e.options].some(o => o.label.replace(/\s+/g, ' ').trim() === v.replace(/\s+/g, ' ').trim() || o.value === v)"
+            for _ in range(int(OPTION_WAIT_S / 0.1)):  # options that load late
+                if loc.evaluate(has, value):
+                    break
+                self._pause(100)
+            else:
+                names = loc.evaluate("e => [...e.options].map(o => o.label.trim())")
+                raise DriverError(f"no option {value!r}; there are {len(names)}: " + ", ".join(map(repr, names))[:400])
             try:
-                loc.select_option(label=value)
+                loc.select_option(label=value, timeout=1000)
             except Exception:  # noqa: BLE001 - not an option label: try it as an option value
                 loc.select_option(value=value)
         else:

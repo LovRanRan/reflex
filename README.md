@@ -58,8 +58,9 @@ One Windows 11 machine, Claude Sonnet 5.5.
   One task could not be learned: its coffee cups are clickable areas that are no buttons. Version 0.2.1 sees those.
 - **What this means:** a skill saves time when the steps stay the same and only the values change. Searching an
   earthquake catalog for other dates took 8.9 s instead of 27.9 s. When the work is reading a page and picking something,
-  Claude still has to do that, and a skill saves little or nothing. Every task:
-  [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2 and §8.5 (Chinese).
+  Claude still has to do that, and a skill saves little or nothing. Since then skills ask less often. On the same seven tasks
+  that gave 70 % instead of 92 %, but those are the tasks we improved it on, so it is not a test result. Every task:
+  [`docs/BENCH_WEB.md`](https://github.com/LovRanRan/reflex/blob/main/docs/BENCH_WEB.md) §8.2, §8.5 and §8.7 (Chinese).
 
 Six of the ten desktop skills run fully in the background, and four need the keyboard for 1 to 4 steps:
 

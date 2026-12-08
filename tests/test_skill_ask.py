@@ -139,6 +139,52 @@ def test_prepare_keeps_real_marks_and_adds_what_code_knows():
     assert "reason given then: Ann is oldest" in m.prompts[0] and "within" in sk["steps"][0]["target"]
 
 
+def _made(steps: list[dict[str, Any]], answers: list[dict[str, Any]], answer: bool = True, **rec: Any) -> dict[str, Any]:
+    res = {"ok": True, "answer": "x", "segments": [{"snapshot": "", "note": ""}],
+           "trace": [{"raw": s, "step": s, "seg": 0, **rec} for s in steps]}
+    sk = S.compile_trace(res, "the {which} person in {office}", {"which": "oldest", "office": "Rome"}, start_url="",
+                         answer=answer)
+    return Q.prepare(sk, res, Model(answers))
+
+
+SEARCH_ROME = {"action": "set_value", "target": T("Search"), "value": "Rome", "post": []}
+NONE = {"data": [], "looked_around": []}
+
+
+def test_which_parameters_only_matter_for_the_answer():
+    yes = {"params": [{"param": "which", "why": "compare ages", "same_steps": True}]}
+    assert _made([SEARCH_ROME], [NONE, yes])["reads_only"] == ["which"]
+    assert _made([SEARCH_ROME], [NONE, {"params": [{**yes["params"][0], "same_steps": False}]}])["reads_only"] == []
+    assert _made([SEARCH_ROME], [NONE, {"params": [{**yes["params"][0], "param": "office"}]}])["reads_only"] == []
+    assert _made([SEARCH_ROME], [NONE])["reads_only"] == []  # the call failed: ask first, as before
+    assert _made([SEARCH_ROME], [NONE], answer=False)["reads_only"] == []  # nobody looks at the last page: not even asked
+
+
+def test_numbers_in_addresses_and_wrong_guesses_do_not_hold_a_replay_up():
+    go = {"action": "click", "target": B("Go"), "post": [{"url_contains": "/elections/2"}, {"url_contains": "/{office}/"},
+                                                         {"url_contains": "list"}]}
+    sk = _made([SEARCH_ROME, go], [NONE], answer=False)
+    assert list(sk["data"]) == ["/elections/2"]
+    (a, b) = Q.without_old_data(sk["steps"][1], sk["data"])["post"]
+    assert "list" in str(b) and "/elections/2" not in str(a)
+    home = {"action": "goto", "value": "http://h/elections/2", "post": [{"url_contains": "/elections/2"}]}
+    assert _made([SEARCH_ROME, home], [NONE], answer=False)["data"] == {}  # the step itself goes there: the check is right
+    assert _made([SEARCH_ROME], [NONE], answer=False, post_s=5.0)["steps"][0]["timeout_ms"] == 5000
+    unmet = _made([SEARCH_ROME], [NONE], answer=False, post_s=5.0, post_unmet=[{"text_visible": "?"}])
+    assert unmet["steps"][0]["timeout_ms"] == 2000
+
+
+def test_a_check_for_a_piece_of_the_old_choice_is_dropped():
+    old = [{"action": "click", "target": B("€Euro"), "post": [{"text_visible": "€"}, {"text_visible": "Currency"}]},
+           {"action": "click", "target": B("Pay"), "post": [{"text_visible": "€"}]}]
+    pick = lambda new: {"picked": [{"old": "€Euro", "new": new}], "run": [{"use": 1, "to": 2}], "done": True}  # noqa: E731
+    one, two = Q.expand(pick("£Pound"), old, {"€Euro": {"why": ""}}, BrowserDriver, set())
+    assert one["target"]["label"] == "£Pound" and one["post"] == [{"text_visible": "Currency"}] and len(two["post"]) == 1
+    assert len(Q.expand(pick("€Euro"), old, {"€Euro": {"why": ""}}, BrowserDriver, set())[0]["post"]) == 2
+    new = {"picked": [], "run": [{"step": {"action": "click", "target": B("X"), "expect": [{"text_visible": "y"}]}}], "done": True}
+    assert Q.expand(new, old, {}, BrowserDriver, set())[0]["timeout_ms"] == 2000
+
+
 # ---------------- on the local sites ----------------
 L3_DATA = [mark("Re: Project sync", "the email with the room", "sender"),
            mark("Where is the sync?", "newest email", "recipient"), mark("4B-12", "room in the email", "sender")]
@@ -201,6 +247,15 @@ def test_L4_a_step_repeated_more_often_and_two_failures_hand_over(srv, drv):  # 
     sk["uncovered"] = ["n"]
     r, m, ok = again(srv, drv, sk, "L4", 1, [{"note": "", "run": [{"use": 1, "to": 2}, *three], "done": True}])
     assert ok and r.mode == "asked" and m.calls == 1 and r.replayed == 0 and "n ('2' last time, '3' now)" in m.prompts[0]
+    # ... unless it only matters for the answer: the steps run, and whoever answers is told about the new value
+    sk.update(answer=True, reads_only=["n"], data={})
+    r, m, ok = again(srv, drv, sk, "L4", 1, [], [{"steps": [], "done": True, "answer": "two"}])
+    assert r.mode == "replayed" and m.calls == 1 and "do not depend on n ('2' last time, '3' now)" in m.seen[0]["failure"]
+    for change in ({"answer": False}, {"steps": [*sk["steps"][:-1], {**sk["steps"][-1], "side_effect": "irreversible"}]}):
+        r, m, _ = again(srv, drv, {**sk, **change}, "L4", 1, [{"note": "", "run": [], "done": True, "answer": "-"}])
+        assert r.replayed == 0 and m.calls == 1 and "Nothing has run yet" in m.prompts[0]
+    sk.update(answer=False)
+    sk["uncovered"] = []
     r, m, ok = again(srv, drv, sk, "L4", 0, [])  # the same value: as always
     assert r.mode != "planned" and m.prompts == []
 

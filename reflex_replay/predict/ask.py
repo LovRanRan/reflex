@@ -21,7 +21,9 @@ Against replays that pass and are wrong:
   - a check that still holds an old data text says nothing about today and is dropped
   - a run whose last step has no check left is looked at once before it counts as done
   - a parameter the steps do not follow and no data text depends on: nothing runs before the model has seen the old steps
-    and the new value (until 2026-12-07 it did the whole task anew; N8 in BENCH_WEB §8.2)
+    and the new value (until 2026-12-07 it did the whole task anew; N8 in BENCH_WEB §8.2). Unless it only decides what is
+    read off the last page ("reads_only": the oldest or the youngest in the same list): the model that writes the answer
+    sees that page, and is told what the steps were made for
 A step that fails is put to the model the same way; after two failures in a row, or MAX_ASKS questions, the R
 planner takes over the rest of the task.
 """
@@ -64,6 +66,16 @@ For each text say in a few words how it was chosen, and name the parameters that
 
 Also list the numbers of steps that only looked around in the data and may not be needed next time (next page and back).
 Opening a page that always has to be opened is not looking around."""
+
+# Asked apart from MARK: one more question in there and it marks fewer texts (DESIGN_PREDICTIVE §12, 85)
+READS_ONLY = """A browser task was done once. Its steps will be repeated with other values in the task. After them somebody looks at
+the page they end on and answers the task from it.
+
+For each parameter listed, "same_steps" is true only if exactly these steps are right for every other value too, because
+the value just decides what to read or compare on that last page: the oldest or the youngest person of a list that is
+shown completely.
+It is false if the value went into a step in any form (a date typed in another format, a menu, tab, filter or sort order
+chosen for it), if another value could need another page, or if you are not sure."""
 
 ASK = """You repeat a {kind} task that was done before. This time the values in the task or the data on the pages are different.
 You get the steps that worked last time, what has run this time, and the current UI as an accessibility tree (role "label").
@@ -145,6 +157,22 @@ def _mark_schema() -> dict[str, Any]:
                  "looked_around": {"type": "array", "items": {"type": "integer"}}}, ["data", "looked_around"])
 
 
+def _reads_only(skill: dict[str, Any], planner: Any) -> list[str]:
+    """The uncovered parameters that only matter for the answer. One model call; none if it fails: then it asks first."""
+    item = _obj({"param": STR, "why": STR, "same_steps": {"type": "boolean"}}, ["param", "why", "same_steps"])
+    user = (f"Task: {skill['task']}\nParameters last time: {json.dumps(skill['params'], ensure_ascii=False)}\n\nSteps:\n"
+            + _listing(skill["steps"]) + "\n\nParameters to decide: " + ", ".join(skill["uncovered"]))
+    try:
+        text = planner._call(READS_ONLY, [{"role": "user", "content": user}], {"format": {
+            "type": "json_schema", "schema": _obj({"params": {"type": "array", "items": item}}, ["params"])},
+            "effort": "medium"}, max_tokens=8000)
+        planner.log.append({"prompt": "reads_only", "reply": text})
+        yes = {d["param"].strip("{}") for d in parse_reply(text)["params"] if d["same_steps"] is True}
+    except Exception:  # noqa: BLE001 - not worth losing the skill
+        return []
+    return [k for k in skill["uncovered"] if k in yes]
+
+
 def _row_text(obj: Any, texts: list[str], page: str) -> Any:
     """{"role": "row", "label": "#1031 Ann 2026-12-03 ... Mark shipped"} -> {"role": "row", "text": "#1031"}: the rest of
     the row is data too and would have to be spelled out on every change. Of several data texts in the label the one
@@ -195,13 +223,20 @@ def prepare(skill: dict[str, Any], result: dict[str, Any], planner: Any, start_u
             data[o]["params"] += [p for p in data[t]["params"] if p not in data[o]["params"]]
         if inner or not any(has(t, x) for s in sk["steps"] for x in _strings(_clean(s))):  # or went with a row label
             del data[t]
+    acts = [x for s in sk["steps"] for x in _strings(_does(_clean(s)))]
+    for s in sk["steps"]:  # a number in an address is data too ("/general-elections/2"); only checks, no step goes there
+        for c in s.get("pre", []) + s.get("post", []):
+            u = c.get("url_contains", "")
+            if re.search(r"\d", re.sub(r"\{\w+\}", "", u)) and len(u) > SHORT_PARAM and not any(u in x for x in acts):
+                data.setdefault(u, {"why": "a number in an address", "params": []})
     for s, rec in zip(sk["steps"], result["trace"], strict=True):
-        s.setdefault("timeout_ms", int(1000 * min(WAIT_MAX_S, max(
-            WAIT_MIN_S, WAIT_TIMES * max(rec.get("pre_s", 0), rec.get("post_s", 0))))))
+        took = max(rec.get("pre_s", 0), 0 if rec.get("post_unmet") else rec.get("post_s", 0))  # unmet = a wrong guess
+        s.setdefault("timeout_ms", int(1000 * min(WAIT_MAX_S, max(WAIT_MIN_S, WAIT_TIMES * took))))
     sk["data"] = data
     sk["look"] = sorted({n for n in got["looked_around"] if 1 <= n <= len(sk["steps"])})
     covered = {p for d in data.values() for p in d["params"]}
     sk["uncovered"] = sorted(k for k in sk["fixed_params"] if k not in covered)
+    sk["reads_only"] = _reads_only(sk, planner) if sk["uncovered"] and sk.get("answer") else []
     sk["info"] = [g for g, p in enumerate(page) if any(
         len(t) > SHORT_PARAM and t in p and any(has(t, x) for x in _strings(_does(_clean(s))))
         for t in data for s in sk["steps"] if s["seg"] >= g)]
@@ -247,6 +282,11 @@ def without_old_data(step: dict[str, Any], texts: Any, change: dict[str, str] | 
     return s
 
 
+def _part_of_old(check: Any, change: dict[str, str]) -> bool:
+    """The check holds a piece of a text that is another one now: "€" after "€Euro" became "£Pound Sterling"."""
+    return any(x and x in old and x not in new for x in _strings(check) for old, new in change.items())
+
+
 def expand(obj: dict[str, Any], steps: list[dict[str, Any]], data: dict[str, Any], driver: Any,
            known_vars: set[str]) -> list[dict[str, Any]]:
     """The answer's items as steps to run. steps: the skill's, with today's parameter values filled in."""
@@ -264,7 +304,7 @@ def expand(obj: dict[str, Any], steps: list[dict[str, Any]], data: dict[str, Any
     for n, it in enumerate(obj.get("run", []), 1):
         if "step" in it:
             seg = validate({"steps": [it["step"]], "done": False}, driver, known)
-            out += seg.steps
+            out += [{"timeout_ms": int(1000 * WAIT_MIN_S), **s} for s in seg.steps]
             known |= {s["var"] for s in seg.steps if s["action"] == "read"}
             continue
         a, b = it["use"], it.get("to", it["use"])
@@ -276,7 +316,12 @@ def expand(obj: dict[str, Any], steps: list[dict[str, Any]], data: dict[str, Any
             if open_:
                 raise PlanError(f"item {n}: old step {i} contains {open_[0]!r}, picked from last time's data. Add it to "
                                 "\"picked\" (the same text if it is still right), or leave the step out")
-            out.append(_swap(without_old_data(s, data, change), change))
+            s = without_old_data(s, data, change)
+            here = {o: n for o, n in change.items() if any(has(o, x) for x in _strings(_does(s)))}
+            for key in ("pre", "post"):
+                if key in s:
+                    s[key] = [c for c in s[key] if not _part_of_old(c, here) or any(has(o, x) for o in here for x in _strings(c))]
+            out.append(_swap(s, change))
             if s["action"] == "read":
                 known.add(s["var"])
     if len(out) > MAX_RUN:
@@ -367,10 +412,11 @@ def replay(driver: Any, skill: dict[str, Any], params: dict[str, str], planner: 
 
     try:
         changed = [k for k in skill.get("uncovered", []) if params.get(k) != skill["params"].get(k)]
+        now = ", ".join(f"{k} ({skill['params'].get(k)!r} last time, {params.get(k)!r} now)" for k in changed)
         r.mode, done = "replayed", False
-        if changed:
+        if changed and not (skill.get("answer") and set(changed) <= set(skill.get("reads_only", [])) and
+                            not any(s.get("side_effect") == "irreversible" for s in skill["steps"])):
             r.takeover = f"parameter {changed}: the steps do not follow it"
-            now = ", ".join(f"{k} ({skill['params'].get(k)!r} last time, {params.get(k)!r} now)" for k in changed)
             failure = (f"Nothing has run yet. No old step depends on {now}: use only the old steps that are right for the "
                        "new value.")
         else:
@@ -429,6 +475,8 @@ def replay(driver: Any, skill: dict[str, Any], params: dict[str, str], planner: 
             if skill.get("answer"):
                 failure = ("The steps in 'Done so far' ran and every check passed. If the current UI completes the "
                            "task, reply done with the answer.")
+                if changed:
+                    failure += (f" The steps do not depend on {now}: if this page is not enough for the new value, go on.")
             elif last is not None and not last.get("post"):
                 failure = ("The steps in 'Done so far' ran, but nothing checked the last one. If the current UI "
                            "shows the task is complete, reply done; otherwise plan the rest of the task.")

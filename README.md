@@ -55,7 +55,7 @@ One Windows 11 machine, Claude Sonnet 5.5.
 - **Eight more new websites, after the fixes**, with the same rules and the same pass marks, run once. Two of three marks
   passed: all 21 replays were right and none reported a wrong answer. **The time mark failed again: 92 % instead of
   60 %.** First-time runs passed 21 of 24. In two of those a text was cut off, and Claude said it answered from memory.
-  One task could not be learned: its coffee cups are clickable areas without a name, and Reflex does not see those.
+  One task could not be learned: its coffee cups are clickable areas that are no buttons, and 0.2.0 does not see those.
 - **What this means:** a skill saves time when the steps stay the same and only the values change. Searching an
   earthquake catalog for other dates took 8.9 s instead of 27.9 s. When the work is reading a page and picking something,
   Claude still has to do that, and a skill saves little or nothing. Every task:
@@ -301,8 +301,9 @@ python scripts\bench_web.py --arms SA --tasks local --k 2 --runs 1 --skills benc
 
 - **Windows only, one machine.** Other UI languages were not tested, and neither was the browser part on macOS or Linux.
 - **Unfamiliar websites can fail.** On eight public sites that Reflex had never seen, first-time runs passed 13 of 24. After
-  fixes, they passed 21 of 24 on eight others. Clickable areas without a name or role, and content inside frames like
-  full-page ads, are still invisible to it. Very long texts are shortened, and the part that matters can be missing.
+  fixes, they passed 21 of 24 on eight others. Content inside frames, like full-page ads, is invisible to it. On large pages
+  long texts are shortened, and the part that matters can be missing. Version 0.2.0 also does that on small pages, and does
+  not see clickable areas that are no real buttons. Both are fixed here, not on PyPI yet.
 - **Skills save little on tasks that are mostly reading and choosing.** On those new sites a replay took about 90 % of the
   first-time run.
 - **Logins are new.** They were tested on a small mail site of our own, with one planted instruction (ignored 5 times out of

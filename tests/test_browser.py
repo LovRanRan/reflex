@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from reflex_replay.drivers.base import DriverError  # noqa: E402
+from reflex_replay.drivers import browser  # noqa: E402
 from reflex_replay.drivers.browser import compress_aria  # noqa: E402
 from reflex_replay.predict.executor import run_segment, run_task  # noqa: E402
 from reflex_replay.predict.plan import validate  # noqa: E402
@@ -321,7 +322,8 @@ def test_card_does_not_guess(odd):
     assert odd.check({"gone": {"role": "button", "label": "Reserve", "within": CARD("Green Scarf")}})
 
 
-def test_a_long_text_keeps_its_end(odd):
+def test_a_long_text_keeps_its_end(odd, monkeypatch):
+    monkeypatch.setattr(browser, "SMALL_PAGE", 0)
     line = next(x for x in odd.snapshot().splitlines() if "These boots" in x)
     assert "…" in line and "89.99" in line and len(line) < 190
 
@@ -330,3 +332,53 @@ def test_row_text_as_the_tree_shows_it(odd):
     row = {"role": "row", "text": "1960 Rome details Viktor Tsybulenko"}  # the page has no space before "details"
     odd.act({"action": "click", "target": {"role": "link", "label": "details", "within": row}})
     assert odd.page.url.endswith("#1960")
+
+
+# ---------------- clickable areas without a role, long texts (BENCH_WEB §8.5; tests/web/shop/areas.html) ----------------
+def AREA(label, **kw):  # noqa: N802
+    return {"role": "clickable", "label": label, **kw}
+
+
+@pytest.fixture
+def areas(drv, site):
+    drv.page.goto(site + "/areas.html")
+    return drv
+
+
+def test_clickable_areas_are_in_the_tree_and_can_be_clicked(areas):
+    before = areas.page.inner_html("body")
+    s = areas.snapshot()
+    assert areas.page.inner_html("body") == before  # the page is left as it was
+    assert '    - clickable "Mocha": espresso whipped cream' in s and 'heading "Mocha $8"' in s
+    for name in ("Remove", "More offers", "Pay now", "Show all", "Like"):
+        assert f'- clickable "{name}"' in s.splitlines(), name
+    assert s.count("- clickable") == 8  # nothing hidden, no real button or link, and not the box around them
+    assert 'button "Order here"' in s and 'button "Real button"' in s and 'link "Real link"' in s
+    for target, want in ((AREA("Mocha"), "cup Mocha"), (AREA(None, within={"role": "listitem", "text": "Latte"}), "cup Latte"),
+                         (AREA("Remove", within=CARD("Red mug")), "removed Red mug"), (AREA("More offers"), "more"),
+                         (AREA("Pay now"), "paid"), (AREA("Show all"), "nolink"), (AREA("Like"), "liked")):
+        areas.act({"action": "click", "target": target})
+        assert _log(areas) == want
+    with pytest.raises(DriverError, match="2 visible matches"):
+        areas.act({"action": "click", "target": AREA("Remove")})
+    assert areas.check({"exists": AREA("Pay now")}) and areas.check({"gone": AREA("Pay")})
+    assert areas.check({"gone": AREA("Hidden")}) and areas.check({"count": [AREA(None), 8]})
+
+
+def test_paying_by_a_clickable_area_is_asked_about():
+    from reflex_replay.marks import certain
+
+    assert certain({"action": "click", "target": AREA("Pay now")})
+
+
+def test_long_texts_are_whole_on_small_pages_and_can_be_read_on_big_ones(areas):
+    assert "Pages :234 The long story" in areas.snapshot()
+    areas.page.evaluate("() => { for (let i = 0; i < 300; i++) document.body.append(Object.assign("
+                        "document.createElement('button'), {textContent: 'One more button ' + i})) }")
+    areas.page.evaluate("() => { for (let i = 0; i < 300; i++) { const d = document.createElement('p');"
+                        "d.textContent = 'Paragraph number ' + i; document.body.append(d, document.createElement('hr')) } }")
+    (line,) = [x for x in areas.snapshot().splitlines() if "ISBN" in x]
+    assert len(line) < 200 and "…" in line
+    text = line.split(": ", 1)[1].strip('"')
+    got = areas.act({"action": "read", "target": {"role": "text", "label": text}, "var": "x"})
+    assert "Pages :234" in got and got.endswith("Last word")

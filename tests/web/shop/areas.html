@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Coffee bar</title>
+<!-- Clickable areas without a role, and a text that is cut on big pages (BENCH_WEB §8.5) -->
+<style>
+  .cup { width: 80px; height: 60px; border: 1px solid } .cup * { pointer-events: none }
+  .hand { cursor: pointer } .icon { display: inline-block; width: 16px; height: 16px; background: #c00 }
+  .off { display: none }
+</style>
+<ul>
+  <li><h4>Mocha <small>$8</small></h4><div class="cup" aria-label="Mocha"><div>espresso</div><div>whipped cream</div></div></li>
+  <li><h4>Latte <small>$9</small></h4><div class="cup" aria-label="Latte"><div>espresso</div><div>milk</div></div></li>
+</ul>
+<div class="line"><p>Blue mug</p><span class="icon" title="Remove"></span></div>
+<div class="line"><p>Red mug</p><span class="icon" title="Remove"></span></div>
+<span class="hand">More <b>offers</b></span>
+<div id="pay">Pay now</div>
+<a id="nolink">Show all</a>
+<div id="react">Like</div>
+<div class="off" id="hidden">Hidden</div>
+<div id="all"><button>Real button</button> <a href="#x">Real link</a> <label><input type="checkbox"> Milk</label></div>
+<button class="hand">Order <span>here</span></button>
+<p id="details"><span>ISBN :</span><span>978</span> <span>Pages :</span><span>234</span> <span id="long"></span><span>Last word</span></p>
+<p id="log">-</p>
+<script>
+  const log = t => document.getElementById("log").textContent = t;
+  document.querySelectorAll(".cup").forEach(c => c.addEventListener("click", () => log("cup " + c.ariaLabel)));
+  document.querySelectorAll(".icon").forEach(i => i.addEventListener("click", () =>
+    log("removed " + i.parentElement.querySelector("p").textContent)));
+  document.querySelector(".hand").parentElement.addEventListener("click", e => e.target.closest("span.hand") && log("more"));
+  // as some sites do: a click that comes from a button is not for the area
+  document.getElementById("pay").addEventListener("click", e => log(e.target.closest("[role]") ? "ignored" : "paid"));
+  for (const id of ["nolink", "hidden", "all"]) document.getElementById(id).addEventListener("click", () => log(id));
+  document.getElementById("react").onclick = () => log("liked");
+  document.getElementById("long").textContent = "The long story of this book. ".repeat(20);
+</script>

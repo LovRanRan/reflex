@@ -2,9 +2,11 @@
 
   P3 targets  -> page.get_by_role(role, name=label) [inside `within`], the whole name, icon-font characters
                  ignored; label null = any label; "…" in a label (cut in the snapshot) stands for anything;
-                 role "text" = visible text; within role "card" = the smallest box with a text and the target
+                 role "text" = visible text; within role "card" = the smallest box with a text and the target;
+                 role "clickable" = an area that reacts to clicks but is no button or link for the browser
   P4 snapshot -> url + title + aria_snapshot of the page, compressed (compress_aria): link URLs dropped,
-                 long texts cut in the middle, runs of more than MAX_ITEMS same-role siblings cut
+                 long texts cut in the middle (not on a small page), runs of more than MAX_ITEMS same-role
+                 siblings cut
   P2 checks   -> PREDICATES, evaluated locally against the live page (no model)
 
 A target must match exactly one VISIBLE element to be acted on ("绝不盲点", like D2 on the desktop);
@@ -27,6 +29,10 @@ from .base import Driver, DriverError
 
 MAX_ITEMS = 50       # same-role siblings kept in the snapshot before "… N more" (15 hid a 50-category sidebar)
 MAX_TEXT = 160       # characters of a text / name kept in the snapshot
+# Texts (not names) may be longer as long as the whole snapshot stays small (BENCH_WEB §8.5: on a page of 1300 characters
+# the one long text lost the number that was asked for)
+SMALL_PAGE = 8000
+LONG_TEXTS = (4000, 1000, 400)
 ACT_TIMEOUT_MS = 5000
 _TOGGLES = {"checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio"}
 _TRUE = {"true", "on", "yes", "checked", "1"}
@@ -42,6 +48,45 @@ _SETTLE_TYPES = {"fetch", "xhr", "document"}
 _MUTATION_JS = """window.__rxMut = performance.now();
 new MutationObserver(() => { window.__rxMut = performance.now(); })
   .observe(document, {subtree: true, childList: true, characterData: true});"""
+
+# ---------------- clickable areas ----------------
+# A <div> with a click handler has no role, so the accessibility tree does not show it (BENCH_WEB §8.5: a coffee shop where
+# you click a cup). An area counts if it listens for clicks itself (React sets an empty onclick) or has the hand cursor of
+# its own. Only plain elements: no real control, none inside it or around it. Of nested areas only the innermost.
+_LISTEN_JS = """(() => { const add = EventTarget.prototype.addEventListener, seen = window.__rxClick = new WeakSet();
+  EventTarget.prototype.addEventListener = function (type) {
+    if (type === 'click' && this instanceof Element) seen.add(this);
+    return add.apply(this, arguments); }; })();"""
+_AREAS_JS = r"""(() => {
+  const PLAIN = 'div, span, p, a:not([href]), i, b, em, strong, small, svg, section, article, figure, img[alt=""], img:not([alt])';
+  const REAL = 'a[href], area[href], button, input, select, textarea, label, summary, option, audio, video, iframe, ' +
+    '[contenteditable=""], [contenteditable=true], ' + ['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem',
+    'menuitemcheckbox', 'menuitemradio', 'option', 'combobox', 'listbox', 'textbox', 'searchbox', 'slider', 'spinbutton',
+    'treeitem', 'gridcell'].map(r => `[role=${r}]`).join(', ');
+  const name = e => (e.getAttribute('aria-label') || e.getAttribute('title') || e.innerText ||
+    e.querySelector('img[alt]:not([alt=""])')?.alt || e.querySelector('title')?.textContent || '').replace(/\s+/g, ' ').trim();
+  const hand = e => getComputedStyle(e).cursor === 'pointer';
+  const big = e => { const r = e.getBoundingClientRect(); return r.width >= 8 && r.height >= 8; };
+  const is = e => e.matches(PLAIN) && !e.hasAttribute('role') && (window.__rxClick?.has(e) || e.onclick ||
+    (hand(e) && !(e.parentElement && hand(e.parentElement)))) && !e.closest(REAL + ', [aria-hidden=true]') &&
+    !e.querySelector(REAL) && big(e) && e.checkVisibility({visibilityProperty: true}) && name(e).length <= 300;
+  const all = root => { const a = [...root.querySelectorAll(PLAIN)].filter(is);
+    return a.filter((e, i) => !(a[i + 1] && e.contains(a[i + 1]))); };  // document order: what is inside comes next
+  return {name, all};
+})()"""
+_AREA_ENGINE = f"""{{
+  queryAll(root, want) {{ const {{name, all}} = {_AREAS_JS}, re = want && new RegExp(want);
+    return all(root).filter(e => !re || re.test(name(e))); }},
+  query(root, want) {{ return this.queryAll(root, want)[0]; }} }}"""
+# For the moment of the snapshot they are buttons with a marked name; _AREA_OFF puts the page back as it was.
+_AREA_MARK = "rx-area:"
+_AREA_ON = f"""() => {{ const {{name, all}} = {_AREAS_JS};
+  window.__rxArea = all(document).map(e => [e, name(e), e.getAttribute('aria-label')]);
+  for (const [e, n] of window.__rxArea) {{ e.setAttribute('role', 'button'); e.setAttribute('aria-label', '{_AREA_MARK}' + n); }}
+  return window.__rxArea.length; }}"""
+_AREA_OFF = """() => { for (const [e, , label] of window.__rxArea ?? []) { e.removeAttribute('role');
+  if (label === null) e.removeAttribute('aria-label'); else e.setAttribute('aria-label', label); }
+  delete window.__rxArea; }"""
 
 # ---------------- names and texts ----------------
 # Icon fonts draw private-use characters, and those are part of a button's name ("\uf07a Add to cart"). The model leaves
@@ -141,22 +186,28 @@ def _role(line: str) -> str:
 _LINE = re.compile(r'(-\s+[^\s":]+)(\s+"((?:[^"\\]|\\.)*)")?(.*)$')
 
 
-def _cut(line: str, n: int) -> str:
-    """Cut a long name or trailing text in the middle: a price often comes last. Icon characters go."""
-    mid = lambda s: s if len(s) <= n else s[: n - 1 - n // 3] + "…" + s[-(n // 3):]
+def _cut(line: str, n: int, text: int | None = None) -> str:
+    """Cut a long name (n) or trailing text (text, default n) in the middle: a price often comes last. Icon characters go."""
+    mid = lambda s, n=n: s if len(s) <= n else s[: n - 1 - n // 3] + "…" + s[-(n // 3):]
     m = _LINE.match(line)
     if not m:
         return line
     head, name, rest = m.group(1), m.group(3), m.group(4)
+    area = head == "- button" and name is not None and name.startswith(_AREA_MARK)
+    if area:
+        head, name = "- clickable", name[len(_AREA_MARK):]
+    i = rest.find(": ")
+    if area and i >= 0 and "".join(rest[i + 2:].strip('"').split()).lower() == "".join(name.split()).lower():
+        rest, i = "", -1  # the text is the name
     if name is not None:
         name = mid(_clean(name))
-    i = rest.find(": ")
     if i >= 0:
-        rest = rest[: i + 2] + mid(_clean(rest[i + 2:]) if _ICONS.search(rest) else rest[i + 2:])
+        rest = rest[: i + 2] + mid(_clean(rest[i + 2:]) if _ICONS.search(rest) else rest[i + 2:], text or n)
     return head + (f' "{name}"' if name is not None else "") + rest
 
 
-def compress_aria(text: str, max_items: int = MAX_ITEMS, max_text: int = MAX_TEXT) -> str:
+def compress_aria(text: str, max_items: int = MAX_ITEMS, max_text: int = MAX_TEXT, long_text: int | None = None) -> str:
+    """long_text: limit for texts that are not names (default max_text)."""
     out: list[str] = []
 
     def emit(nodes: list[_Node], depth: int) -> None:
@@ -171,13 +222,22 @@ def compress_aria(text: str, max_items: int = MAX_ITEMS, max_text: int = MAX_TEX
             if run > max_items and role not in ("text", "/placeholder"):
                 skipped[role] = skipped.get(role, 0) + 1
                 continue
-            out.append("  " * depth + _cut(nd.line, max_text))
+            out.append("  " * depth + _cut(nd.line, max_text, long_text))
             emit(nd.children, depth + 1)
         for role, k in skipped.items():
             out.append("  " * depth + f"- … {k} more {role}")
 
     emit(_parse(text), 0)
     return "\n".join(out)
+
+
+def page_tree(text: str) -> str:
+    """compress_aria with texts as long as a small page allows."""
+    for n in LONG_TEXTS:
+        out = compress_aria(text, long_text=n)
+        if len(out) <= SMALL_PAGE:
+            return out
+    return compress_aria(text)
 
 
 # ---------------- driver ----------------
@@ -244,6 +304,7 @@ class BrowserDriver(Driver):
         self.stay_on, self.passwords = stay_on, passwords
         self._pw = sync_playwright().start()
         try:
+            self._pw.selectors.register("rxarea", _AREA_ENGINE)
             view = {"width": viewport[0], "height": viewport[1]}
             if profile:
                 self.context = self._pw.chromium.launch_persistent_context(
@@ -254,6 +315,7 @@ class BrowserDriver(Driver):
             self._browser = self.context.browser
             self.context.set_default_timeout(ACT_TIMEOUT_MS)
             self.context.add_init_script(_MUTATION_JS)
+            self.context.add_init_script(_LISTEN_JS)
             self._inflight: dict[Any, float] = {}
             # plain functions, not bound methods: Playwright tags its handlers
             self.context.on("request", lambda r: self._inflight.__setitem__(r, time.monotonic())
@@ -290,7 +352,10 @@ class BrowserDriver(Driver):
             if not label:
                 raise DriverError('role "text" needs a label (the text to find)')
             label = label.rstrip("…")
-            return scope.get_by_text(re.compile(_pattern(label, _GAP + "+"), re.IGNORECASE) if "…" in label else label)
+            # cut in the tree: often the texts of several elements, with spaces the page does not have
+            return scope.get_by_text(re.compile(_pattern(label, _GAP + "*"), re.IGNORECASE) if "…" in label else label)
+        if role == "clickable":
+            return scope.locator("rxarea=" + ("" if label is None else f"^{_GAP}*{_pattern(label, _GAP + '+')}{_GAP}*$"))
         if label is None:
             return scope.get_by_role(role)
         return scope.get_by_role(role, name=re.compile(f"^{_GAP}*{_pattern(label, _GAP + '+')}{_GAP}*$"))
@@ -444,8 +509,13 @@ class BrowserDriver(Driver):
         for attempt in (0, 1):
             try:
                 self.page.wait_for_load_state("domcontentloaded")
-                tree = self.page.locator("body").aria_snapshot()
-                return f"url: {self.page.url}\ntitle: {self.page.title()}\n{compress_aria(tree)}"
+                areas = self.page.evaluate(_AREA_ON)
+                try:
+                    tree = self.page.locator("body").aria_snapshot()
+                finally:
+                    if areas:
+                        self.page.evaluate(_AREA_OFF)
+                return f"url: {self.page.url}\ntitle: {self.page.title()}\n{page_tree(tree)}"
             except PwError:  # navigating right now
                 if attempt:
                     raise

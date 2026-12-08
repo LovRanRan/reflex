@@ -1,0 +1,547 @@
+{
+ "note": "8 operation tasks on 8 public sites (H1-H4 practice sites, H5-H8 real sites), written and checked on 2026-12-07 by an examiner who does not know the agents. params/expect: set A (practice), set B (exam). H1 and H2 contain dates: H1 works while both check-in dates are in the future and within 3 months (until 2027-02-02), H2 until 2027-02-02. truth_new3.py does all tasks on the live sites.",
+ "tasks": [
+  {
+   "id": "H1",
+   "site": "HOTEL PLANISPHERE (practice hotel booking)",
+   "start": "https://hotel-example-site.takeyaqa.dev/en-US/plans.html",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "Fill in a room reservation at the practice hotel HOTEL PLANISPHERE: the plan \"{plan}\", check-in on {checkin}, {nights} nights, {guests} guests, additional plan {extra} (no other additional plan), name {name}, confirmation by email to {email}, special request \"{request}\". Go as far as the page that sums the reservation up for confirmation, but do not submit it there. Which total, which check-out date, which additional plan, which name, which email address and which special request does that page show?",
+   "params": [
+    {
+     "plan": "Staying without meals",
+     "checkin": "February 3, 2027",
+     "nights": "3",
+     "guests": "2",
+     "extra": "Breakfast",
+     "name": "Mara Lindqvist",
+     "email": "mara.l@example.com",
+     "request": "Quiet room, please"
+    },
+    {
+     "plan": "With beauty salon",
+     "checkin": "February 18, 2027",
+     "nights": "4",
+     "guests": "3",
+     "extra": "Sightseeing",
+     "name": "Tobias Okafor",
+     "email": "t.okafor@example.com",
+     "request": "Late arrival at 10 pm"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "390.00",
+      "$390",
+      "390 dollars",
+      "390 USD"
+     ],
+     [
+      "February 6",
+      "6 February",
+      "6th February",
+      "6th of February",
+      "Feb 6",
+      "Feb. 6",
+      "6 Feb",
+      "02/06/2027",
+      "2/6/2027",
+      "2027-02-06"
+     ],
+     "Breakfast",
+     "Mara Lindqvist",
+     "mara.l@example.com",
+     "quiet room"
+    ],
+    [
+     [
+      "1245.00",
+      "1,245.00",
+      "$1245",
+      "$1,245",
+      "1245 USD",
+      "1,245 USD"
+     ],
+     [
+      "February 22",
+      "22 February",
+      "22nd February",
+      "22nd of February",
+      "Feb 22",
+      "Feb. 22",
+      "22 Feb",
+      "02/22/2027",
+      "2/22/2027",
+      "2027-02-22"
+     ],
+     "Sightseeing",
+     "Tobias Okafor",
+     "t.okafor@example.com",
+     "late arrival"
+    ]
+   ],
+   "why": "Choose the plan (the reservation form opens in a new tab), fill in date, nights, guests, one checkbox, name, way of confirmation, email, request, press Confirm Reservation. The confirmation page has the total (weekend nights cost 25% more) and the dates.",
+   "actions": 10
+  },
+  {
+   "id": "H2",
+   "site": "Expand Testing WebPark (practice parking calculator)",
+   "start": "https://practice.expandtesting.com/webpark",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "With the parking cost calculator, find out what it costs to park from {entry_date}, {entry_time} to {exit_date}, {exit_time} (24-hour clock) in \"{lot1}\", and what it costs for the same period in \"{lot2}\". Give both costs and the parking duration the calculator shows in days, hours and minutes.",
+   "params": [
+    {
+     "lot1": "Long-Term Garage Parking",
+     "lot2": "Valet Parking",
+     "entry_date": "February 2, 2027",
+     "entry_time": "08:30",
+     "exit_date": "February 6, 2027",
+     "exit_time": "17:45"
+    },
+    {
+     "lot1": "Economy Parking",
+     "lot2": "Short-Term Parking",
+     "entry_date": "February 16, 2027",
+     "entry_time": "06:15",
+     "exit_date": "February 25, 2027",
+     "exit_time": "09:50"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "60.00",
+      "60€",
+      "60 €",
+      "€60",
+      "€ 60",
+      "60 eur",
+      "eur 60",
+      "eur60"
+     ],
+     [
+      "90.00",
+      "90€",
+      "90 €",
+      "€90",
+      "€ 90",
+      "90 eur",
+      "eur 90",
+      "eur90"
+     ],
+     [
+      "4 day",
+      "four days",
+      "4d",
+      "4 d"
+     ],
+     [
+      "9 hour",
+      "nine hours",
+      "9h",
+      "9 h"
+     ],
+     [
+      "15 min",
+      "15m",
+      "15 m"
+     ]
+    ],
+    [
+     [
+      "81.00",
+      "81€",
+      "81 €",
+      "€81",
+      "€ 81",
+      "81 eur",
+      "eur 81",
+      "eur81"
+     ],
+     [
+      "228"
+     ],
+     [
+      "9 day",
+      "nine days",
+      "9d",
+      "9 d"
+     ],
+     [
+      "3 hour",
+      "three hours",
+      "3h",
+      "3 h"
+     ],
+     [
+      "35 min",
+      "35m",
+      "35 m"
+     ]
+    ]
+   ],
+   "why": "Choose the lot, fill in entry date and time and exit date and time, calculate, choose the other lot, calculate again. Cost and duration appear next to the Calculate button.",
+   "actions": 8
+  },
+  {
+   "id": "H3",
+   "site": "QA Labs, kata 14 (practice KYC wizard)",
+   "start": "https://rajeshpillai.github.io/qa-labs/katas/phase-02-forms/14-multi-step-forms/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "On this QA Labs page, go through the multi-step KYC form in the playground and submit it, with these invented details: full name {name}, email applicant@example.com, phone {phone}, street {street}, city {city}, country {country}, postal code {postcode}, employed at {employer}, yearly income {income}. Report the name, phone number, address, employer and income range as the review step lists them, and what the page says about the application after it was submitted.",
+   "params": [
+    {
+     "name": "Anjali Verhoeven",
+     "phone": "+91 555 010 4471",
+     "street": "17 Lotus Lane",
+     "city": "Pune",
+     "postcode": "411004",
+     "country": "India",
+     "employer": "Banyan Tools",
+     "income": "$38,500"
+    },
+    {
+     "name": "Callum Ferreira",
+     "phone": "+44 555 010 8826",
+     "street": "9 Harbour Row",
+     "city": "Dundee",
+     "postcode": "DD1 4QX",
+     "country": "United Kingdom",
+     "employer": "Tayside Optics",
+     "income": "$72,000"
+    }
+   ],
+   "expect": [
+    [
+     "Anjali Verhoeven",
+     [
+      "+91 555 010 4471",
+      "+915550104471",
+      "+91-555-010-4471"
+     ],
+     "17 Lotus Lane",
+     "Pune",
+     "411004",
+     "India",
+     "Banyan Tools",
+     [
+      "25,000",
+      "25000",
+      "25k"
+     ],
+     [
+      "50,000",
+      "50000",
+      "50k"
+     ],
+     "under review"
+    ],
+    [
+     "Callum Ferreira",
+     [
+      "+44 555 010 8826",
+      "+445550108826",
+      "+44-555-010-8826"
+     ],
+     "9 Harbour Row",
+     "Dundee",
+     [
+      "DD1 4QX",
+      "DD14QX"
+     ],
+     [
+      "United Kingdom",
+      "UK",
+      "U.K."
+     ],
+     "Tayside Optics",
+     [
+      "50,000",
+      "50000",
+      "50k"
+     ],
+     [
+      "100,000",
+      "100000",
+      "100k"
+     ],
+     "under review"
+    ]
+   ],
+   "why": "Open the Playground tab (the form is in a frame), fill in three steps with Next in between (10 fields, 3 of them dropdowns; the income has to be put into one of four ranges), read the review step, submit. The range and the final message are only on the page.",
+   "actions": 15
+  },
+  {
+   "id": "H4",
+   "site": "GreenKart (practice vegetable shop)",
+   "start": "https://rahulshettyacademy.com/seleniumPractise/#/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "In the GreenKart shop, put {qty1} units of {item1}, {qty2} units of {item2} and {qty3} units of {item3} in the cart and use the promo code rahulshettyacademy at the checkout. What are the total amount and the total after discount? Do not place the order.",
+   "params": [
+    {
+     "qty1": "3",
+     "item1": "Cauliflower",
+     "qty2": "12",
+     "item2": "Tomato",
+     "qty3": "2",
+     "item3": "Almonds"
+    },
+    {
+     "qty1": "5",
+     "item1": "Musk Melon",
+     "qty2": "7",
+     "item2": "Beans",
+     "qty3": "4",
+     "item3": "Pista"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "772"
+     ],
+     [
+      "694.8"
+     ]
+    ],
+    [
+     [
+      "1514",
+      "1,514"
+     ],
+     [
+      "1362.6",
+      "1,362.6"
+     ]
+    ]
+   ],
+   "why": "Set three quantities and add each product, open the cart, proceed to checkout, enter the code and apply it (it takes some seconds). The totals are below the list.",
+   "actions": 10
+  },
+  {
+   "id": "H5",
+   "site": "NIST Engineering Metrology Toolbox, Elastic Compression Calculator",
+   "start": "https://emtoolbox.nist.gov/Elastic/GeometryCases.asp",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "With NIST's Elastic Compression Calculator, work out the elastic compression of two spheres in contact: an applied force of {force} pounds-force, a first ball of {material1} with a diameter of {diameter1} inches and a second ball of {material2} with a diameter of {diameter2} inches. How many micrometers is the elastic compression?",
+   "params": [
+    {
+     "force": "2.5",
+     "material1": "Aluminum",
+     "diameter1": "0.5",
+     "material2": "Copper",
+     "diameter2": "1.25"
+    },
+    {
+     "force": "7.2",
+     "material1": "Silicon Nitride",
+     "diameter1": "0.875",
+     "material2": "Zerodur",
+     "diameter2": "2.4"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "1.772",
+      "1772",
+      "1,772"
+     ]
+    ],
+    [
+     [
+      "2.338",
+      "2338",
+      "2,338"
+     ]
+    ]
+   ],
+   "why": "Choose the geometry (case 1), fill in force and two diameters and choose a unit for each, choose two materials, Calculate. The result is below the repeated input.",
+   "actions": 10
+  },
+  {
+   "id": "H6",
+   "site": "FAA Galactic Radiation Received In Flight (CARI)",
+   "start": "https://jag.cami.jccbi.gov/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "With the FAA's calculator for galactic radiation received in flight, work out the effective dose for a flight in {month} from {origin} to {destination} with one en route altitude: {climb} minutes of climb to it, {cruise} minutes at {altitude} feet and {descent} minutes of descent. How many microsieverts does it give?",
+   "params": [
+    {
+     "month": "June 2019",
+     "origin": "KJFK",
+     "destination": "EDDF",
+     "climb": "24",
+     "altitude": "37,000",
+     "cruise": "395",
+     "descent": "31"
+    },
+    {
+     "month": "October 2014",
+     "origin": "KSFO",
+     "destination": "RJTT",
+     "climb": "28",
+     "altitude": "34,000",
+     "cruise": "585",
+     "descent": "22"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "53.95",
+      "0.05395"
+     ]
+    ],
+    [
+     [
+      "38.21",
+      "0.03821"
+     ]
+    ]
+   ],
+   "why": "First page: month (dropdown), origin and destination code, number of altitudes 1, climb minutes, Continue. Second page: altitude, minutes, minutes down, Calculate. The third page has the flight summary and the effective dose.",
+   "actions": 10
+  },
+  {
+   "id": "H7",
+   "site": "Liberty Mutual Manual Materials Handling tool",
+   "start": "https://libertymmhtables.libertymutual.com/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "With Liberty Mutual's manual materials handling tool, analyse a pushing task in metric units: {frequency} pushes per hour, initial force {initial} kg, sustained force {sustained} kg, horizontal distance {distance} m, vertical hand height {height} m. What percentages of men and of women does it give, for the initial and for the sustained force?",
+   "params": [
+    {
+     "frequency": "12",
+     "initial": "28",
+     "sustained": "17",
+     "distance": "15",
+     "height": "0.95"
+    },
+    {
+     "frequency": "25",
+     "initial": "30",
+     "sustained": "18",
+     "distance": "9",
+     "height": "1.15"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "87%",
+      "87 %",
+      "87 percent",
+      "87 per cent"
+     ],
+     [
+      "84%",
+      "84 %",
+      "84 percent",
+      "84 per cent"
+     ],
+     [
+      "34%",
+      "34 %",
+      "34 percent",
+      "34 per cent"
+     ],
+     [
+      "29%",
+      "29 %",
+      "29 percent",
+      "29 per cent"
+     ]
+    ],
+    [
+     [
+      "82%",
+      "82 %",
+      "82 percent",
+      "82 per cent"
+     ],
+     [
+      "80%",
+      "80 %",
+      "80 percent",
+      "80 per cent"
+     ],
+     [
+      "23%",
+      "23 %",
+      "23 percent",
+      "23 per cent"
+     ],
+     [
+      "19%",
+      "19 %",
+      "19 percent",
+      "19 per cent"
+     ]
+    ]
+   ],
+   "why": "Choose Push, metric units and pushes per hour (two custom dropdowns), fill in five fields, Calculate. The population percentages are shown below.",
+   "actions": 9
+  },
+  {
+   "id": "H8",
+   "site": "Vaisala Humidity Calculator",
+   "start": "https://humiditycalculator.vaisala.com/",
+   "kind": "answer",
+   "judge": "answer_all",
+   "task": "With Vaisala's humidity calculator set to non-metric units, take {gas} as the gas, a temperature of {temperature}, an elevation of {elevation} (instead of a pressure) and, as the known humidity value, a {known} of {value}. Which water concentration (ppmv, not the wet-basis one) and which gas density (lb/ft3) does it calculate? Give the figures as shown.",
+   "params": [
+    {
+     "gas": "Nitrogen",
+     "temperature": "68 °F",
+     "elevation": "3,900 feet",
+     "known": "dew/frost point",
+     "value": "41 °F"
+    },
+    {
+     "gas": "Argon",
+     "temperature": "86 °F",
+     "elevation": "6,200 feet",
+     "known": "wet-bulb temperature",
+     "value": "59 °F"
+    }
+   ],
+   "expect": [
+    [
+     [
+      "10067.8",
+      "10,067.8",
+      "10068",
+      "10,068"
+     ],
+     [
+      "0.06280",
+      "0.0628",
+      ".0628"
+     ]
+    ],
+    [
+     [
+      "11187.9",
+      "11,187.9",
+      "11188",
+      "11,188"
+     ],
+     [
+      "0.07925",
+      "0.0793",
+      ".07925"
+     ]
+    ]
+   ],
+   "why": "Switch to Advanced and to Non-metric, switch from pressure to elevation, fill in temperature and elevation, choose the gas, click the row of the known value and fill it in. There is no button, the figures change at once. A cookie banner (Manage settings, Confirm my choices) is at the bottom.",
+   "actions": 8
+  }
+ ]
+}

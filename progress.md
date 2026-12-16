@@ -1284,7 +1284,7 @@ Windows 桌面上开源、模型无关的「技能编译与带检查重放」层
 - **谁写的**：Claude 起草骨架。
 
 ### 2026-11-30 (01:25) — 首次提交并推送 GitHub
-- **做了什么**：装 GitHub CLI 并登录（LovRanRan）；git 身份设为 Haichuan Zhou + GitHub 隐私邮箱；首次提交 `d0abbd7`（22 个文件）；`gh repo create reflex --private --source=. --push`。
+- **做了什么**：装 GitHub CLI 并登录（LovRanRan）；配置 Git 署名（现用名 David Zhou）和 GitHub 隐私邮箱；首次提交 `d0abbd7`（22 个文件）；`gh repo create reflex --private --source=. --push`。
 - **验证**：推送成功，私有仓库 https://github.com/LovRanRan/reflex 。提交前检查：`.venv` / `runs` / `sandbox` / `Claude outputs` 未入库，代码中无 API Key。
 - **决策**：仓库保持 Private，简历版里程碑转 Public；公开前删除 `docs/REFLEX_PROJECT_V0.1.md` §18 个人背景。
 - **谁写的**：Haichuan 操作，Claude 指导。
